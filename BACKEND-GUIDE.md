@@ -26,7 +26,7 @@ The E-Board MIS backend is built with **NestJS**, a progressive Node.js framewor
 - **RESTful API** with versioning (v1)
 - **JWT-based authentication** with refresh tokens
 - **Role-based access control** (RBAC)
-- **PostgreSQL database** with Prisma ORM
+- **PostgreSQL database** with Type ORM
 - **Swagger/OpenAPI** documentation
 - **Comprehensive validation** with class-validator
 - **Global error handling**
@@ -44,7 +44,7 @@ The E-Board MIS backend is built with **NestJS**, a progressive Node.js framewor
 | TypeScript        | 5.x     | Programming language      |
 | Node.js           | 18.x+   | Runtime environment       |
 | PostgreSQL        | 15.x    | Primary database          |
-| Prisma            | 5.x     | ORM and database toolkit  |
+| Type ORM           | 5.x     | ORM and database toolkit  |
 | Passport          | 0.7.x   | Authentication middleware |
 | JWT               | 9.x     | Token generation          |
 | class-validator   | 0.14.x  | DTO validation            |
