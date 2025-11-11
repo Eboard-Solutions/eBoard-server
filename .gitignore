@@ -1,0 +1,136 @@
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+package-lock.json?          # keep if you prefer to commit, remove this line to ignore
+.npmrc
+.npmignore
+
+# Logs
+logs/
+*.log
+*.log.*
+debug.log
+pids/
+*.pid
+*.seed
+
+# Runtime data
+tmp/
+temp/
+.cache/
+.nyc_output/
+
+# Build / output
+dist/
+build/
+out/
+lib/
+public/
+.next/
+.next/
+.nuxt/
+.cargo/
+target/
+*.tsbuildinfo
+
+# Coverage
+coverage/
+coverage-final.json
+lcov-report/
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+.env.production
+.env.development
+.env.test
+.env.*.secret
+secret.*.*
+secrets.json
+*.key
+*.pem
+*.crt
+
+# IDEs and editors
+.vscode/
+.idea/
+*.sublime-workspace
+*.sublime-project
+*.iml
+*.swp
+*~ 
+*.swo
+
+# JetBrains
+.idea/
+.idea/**/workspace.xml
+.idea/**/tasks.xml
+.idea/**/usage.statistics.xml
+.idea/**/shelf/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+pip-wheel-metadata/
+
+# Java
+*.class
+*.jar
+*.war
+*.ear
+target/
+
+# Go
+bin/
+vendor/
+
+# Rust
+target/
+**/*.rs.bk
+
+# Docker
+docker-compose.override.yml
+.env.docker
+.dockerignore
+
+# Kubernetes / Helm
+*.secret.yaml
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.crash
+override.tf
+
+# Misc
+*.csv
+*.tgz
+*.zip
+*.rar
+*.bak
+*.orig
+*.tmp
+.vagrant/
+coverage-browser/
+binary/
+.idea_modules/
+
+# VS Code workspace storage
+.history/
+
+# macOS Finder tags
+.AppleDouble
+.LSOverride
+
+# End of file
