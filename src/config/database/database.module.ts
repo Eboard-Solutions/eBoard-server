@@ -14,6 +14,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
         username: configService.getOrThrow<string>('PG_USERNAME'),
         password: configService.getOrThrow<string>('PG_PASSWORD'),
         database: configService.getOrThrow<string>('PG_DATABASE'),
+        db_url: configService.getOrThrow<string>('DATABASE_URL'),
         entities: [__dirname + '/../**/*.entity{.ts,.js}'],
         synchronize: configService.get<boolean>('PG_SYNCHRONIZE') || false,
         logging: configService.getOrThrow<boolean>('PG_LOGGING'),
