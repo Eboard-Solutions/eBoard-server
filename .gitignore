@@ -133,4 +133,9 @@ binary/
 .AppleDouble
 .LSOverride
 
+
+#my own files
+.b --- IGNORE ---
+BACKEND-ROADMAP.md
+
 # End of file

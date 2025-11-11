@@ -26,7 +26,7 @@ The E-Board MIS backend is built with **NestJS**, a progressive Node.js framewor
 - **RESTful API** with versioning (v1)
 - **JWT-based authentication** with refresh tokens
 - **Role-based access control** (RBAC)
-- **PostgreSQL database** with Type ORM
+- **PostgreSQL database** with TypeORM
 - **Swagger/OpenAPI** documentation
 - **Comprehensive validation** with class-validator
 - **Global error handling**
@@ -44,7 +44,7 @@ The E-Board MIS backend is built with **NestJS**, a progressive Node.js framewor
 | TypeScript        | 5.x     | Programming language      |
 | Node.js           | 18.x+   | Runtime environment       |
 | PostgreSQL        | 15.x    | Primary database          |
-| Type ORM           | 5.x     | ORM and database toolkit  |
+| TypeORM           | 5.x     | ORM and database toolkit  |
 | Passport          | 0.7.x   | Authentication middleware |
 | JWT               | 9.x     | Token generation          |
 | class-validator   | 0.14.x  | DTO validation            |
@@ -170,8 +170,8 @@ backend/
 │   │   └── constants/
 │   │       └── app.constants.ts
 │   │
-│   ├── prisma/                     # Prisma client
-│   │   └── prisma.service.ts
+│   ├── typeorm/                    # TypeORM datasource & entities
+│   │   └── data-source.ts
 │   │
 │   ├── app.module.ts              # Root module
 │   ├── app.controller.ts          # Health check
@@ -229,9 +229,9 @@ cd backend
 # Core dependencies
 npm install @nestjs/common @nestjs/core @nestjs/platform-express
 
-# Prisma ORM
-npm install @prisma/client
-npm install -D prisma
+# TypeORM
+npm install typeorm reflect-metadata pg
+npm install -D ts-node
 
 # Authentication
 npm install @nestjs/passport passport passport-local passport-jwt
@@ -303,32 +303,36 @@ SMTP_PASSWORD=
 FRONTEND_URL=http://localhost:3001
 ```
 
-#### 4. Initialize Prisma
+#### 4. Initialize TypeORM
 
 ```bash
-# Initialize Prisma
-npx prisma init
+# Install TypeORM and Postgres driver (if not already installed)
+npm install typeorm reflect-metadata pg
 
-# This creates:
-# - prisma/schema.prisma
-# - .env file (if doesn't exist)
+# Create a Data Source file (example: src/data-source.ts) and an entities folder
+# Example: src/typeorm/entities/*.ts for your entity definitions
+
+# Optionally install the TypeORM CLI for migrations (or use the npx entrypoint)
+npm install -D ts-node
 ```
 
 #### 5. Create Database Schema
 
-Edit `prisma/schema.prisma` (see Database Schema section below)
+Define your database schema using TypeORM entities under `src/typeorm/entities/` (see Database Schema section below). Create a `src/data-source.ts` (or `ormconfig`) to configure the database connection and migration settings.
 
 #### 6. Run Migrations
 
+Use the TypeORM CLI (or npx) to generate and run migrations. Examples vary by TypeORM setup; a common pattern is:
+
 ```bash
-# Generate Prisma Client
-npx prisma generate
+# Generate a migration (example using DataSource at src/data-source.ts)
+npx typeorm migration:generate -d src/data-source.ts ./src/migration/Init
 
-# Create and apply migration
-npx prisma migrate dev --name init
+# Run migrations
+npx typeorm migration:run -d src/data-source.ts
 
-# Seed database (optional)
-npx prisma db seed
+# Seed database (optional) — implement a seed script that uses your DataSource/Repository
+node ./scripts/seed.js
 ```
 
 #### 7. Start Development Server
@@ -347,310 +351,60 @@ API Docs: `http://localhost:3000/api/docs`
 
 ---
 
-## 🗄️ Database Schema
+### TypeORM Entities (src/typeorm/entities)
 
-### Prisma Schema (`prisma/schema.prisma`)
+Use TypeORM entities to model your database tables. Place entity classes under `src/typeorm/entities/` and configure a `src/data-source.ts` (or `ormconfig`) to connect to Postgres and run migrations.
 
-```prisma
-generator client {
-  provider = "prisma-client-js"
+Example: a minimal `User` entity using TypeORM decorators:
+
+```typescript
+// src/typeorm/entities/user.entity.ts
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+
+export enum UserRole {
+  SUPER_ADMIN = 'SUPER_ADMIN',
+  ADMIN = 'ADMIN',
+  CHAIRPERSON = 'CHAIRPERSON',
+  BOARD_MEMBER = 'BOARD_MEMBER',
+  SECRETARY = 'SECRETARY',
+  OBSERVER = 'OBSERVER',
 }
 
-datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
-}
+@Entity()
+export class User {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
 
-// Enums
-enum UserRole {
-  SUPER_ADMIN
-  ADMIN
-  CHAIRPERSON
-  BOARD_MEMBER
-  SECRETARY
-  OBSERVER
-}
+  @Column({ unique: true })
+  email: string;
 
-enum MeetingStatus {
-  DRAFT
-  SCHEDULED
-  IN_PROGRESS
-  COMPLETED
-  CANCELLED
-}
+  @Column()
+  password: string;
 
-enum ResolutionStatus {
-  DRAFT
-  OPEN
-  VOTING
-  APPROVED
-  REJECTED
-  DEFERRED
-}
+  @Column()
+  firstName: string;
 
-enum VoteType {
-  FOR
-  AGAINST
-  ABSTAIN
-}
+  @Column()
+  lastName: string;
 
-enum DocumentType {
-  AGENDA
-  MINUTES
-  REPORT
-  PRESENTATION
-  OTHER
-}
+  @Column({ type: 'enum', enum: UserRole, default: UserRole.BOARD_MEMBER })
+  role: UserRole;
 
-enum NotificationType {
-  MEETING_CREATED
-  MEETING_UPDATED
-  MEETING_CANCELLED
-  DOCUMENT_UPLOADED
-  RESOLUTION_CREATED
-  VOTE_CAST
-  COMMENT_ADDED
-}
+  @CreateDateColumn()
+  createdAt: Date;
 
-// Models
-model User {
-  id                String    @id @default(uuid())
-  email             String    @unique
-  password          String
-  firstName         String
-  lastName          String
-  role              UserRole  @default(BOARD_MEMBER)
-  phoneNumber       String?
-  profileImage      String?
-  isActive          Boolean   @default(true)
-  emailVerified     Boolean   @default(false)
-  lastLogin         DateTime?
-  refreshToken      String?
-
-  organizationId    String?
-  organization      Organization? @relation(fields: [organizationId], references: [id])
-
-  createdMeetings   Meeting[]         @relation("MeetingCreator")
-  attendances       MeetingAttendee[]
-  votes             Vote[]
-  documents         Document[]
-  notifications     Notification[]
-  auditLogs         AuditLog[]
-
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-
-  @@index([email])
-  @@index([organizationId])
-}
-
-model Organization {
-  id              String    @id @default(uuid())
-  name            String
-  description     String?
-  address         String?
-  phoneNumber     String?
-  email           String?
-  website         String?
-  logo            String?
-  isActive        Boolean   @default(true)
-
-  users           User[]
-  meetings        Meeting[]
-  documents       Document[]
-
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-}
-
-model Meeting {
-  id              String          @id @default(uuid())
-  title           String
-  description     String?
-  meetingDate     DateTime
-  startTime       DateTime
-  endTime         DateTime?
-  location        String?
-  meetingLink     String?
-  status          MeetingStatus   @default(DRAFT)
-
-  organizationId  String
-  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  createdById     String
-  createdBy       User            @relation("MeetingCreator", fields: [createdById], references: [id])
-
-  agendaItems     AgendaItem[]
-  minutes         Minutes?
-  attendees       MeetingAttendee[]
-  documents       Document[]
-  resolutions     Resolution[]
-
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-
-  @@index([organizationId])
-  @@index([createdById])
-  @@index([meetingDate])
-  @@index([status])
-}
-
-model AgendaItem {
-  id              String    @id @default(uuid())
-  title           String
-  description     String?
-  orderIndex      Int
-  duration        Int?      // in minutes
-  presenter       String?
-
-  meetingId       String
-  meeting         Meeting   @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  @@index([meetingId])
-}
-
-model Minutes {
-  id              String    @id @default(uuid())
-  content         String
-  summary         String?
-  recordedBy      String
-
-  meetingId       String    @unique
-  meeting         Meeting   @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-}
-
-model MeetingAttendee {
-  id              String    @id @default(uuid())
-  status          String    @default("INVITED") // INVITED, ACCEPTED, DECLINED, ATTENDED
-  responseDate    DateTime?
-  notes           String?
-
-  meetingId       String
-  meeting         Meeting   @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-
-  userId          String
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  @@unique([meetingId, userId])
-  @@index([meetingId])
-  @@index([userId])
-}
-
-model Document {
-  id              String        @id @default(uuid())
-  title           String
-  description     String?
-  fileName        String
-  fileSize        Int
-  fileType        String
-  fileUrl         String
-  documentType    DocumentType  @default(OTHER)
-  version         Int           @default(1)
-
-  organizationId  String
-  organization    Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-
-  meetingId       String?
-  meeting         Meeting?      @relation(fields: [meetingId], references: [id], onDelete: SetNull)
-
-  uploadedById    String
-  uploadedBy      User          @relation(fields: [uploadedById], references: [id])
-
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-
-  @@index([organizationId])
-  @@index([meetingId])
-  @@index([uploadedById])
-}
-
-model Resolution {
-  id              String            @id @default(uuid())
-  title           String
-  description     String
-  proposedBy      String
-  status          ResolutionStatus  @default(DRAFT)
-  votingStartDate DateTime?
-  votingEndDate   DateTime?
-  requiresQuorum  Boolean           @default(true)
-  quorumPercentage Int              @default(50)
-
-  meetingId       String
-  meeting         Meeting           @relation(fields: [meetingId], references: [id], onDelete: Cascade)
-
-  votes           Vote[]
-
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
-
-  @@index([meetingId])
-  @@index([status])
-}
-
-model Vote {
-  id              String    @id @default(uuid())
-  voteType        VoteType
-  comment         String?
-
-  resolutionId    String
-  resolution      Resolution @relation(fields: [resolutionId], references: [id], onDelete: Cascade)
-
-  userId          String
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  @@unique([resolutionId, userId])
-  @@index([resolutionId])
-  @@index([userId])
-}
-
-model Notification {
-  id              String            @id @default(uuid())
-  type            NotificationType
-  title           String
-  message         String
-  isRead          Boolean           @default(false)
-  data            Json?
-
-  userId          String
-  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  createdAt       DateTime          @default(now())
-
-  @@index([userId])
-  @@index([isRead])
-}
-
-model AuditLog {
-  id              String    @id @default(uuid())
-  action          String
-  entity          String
-  entityId        String
-  changes         Json?
-  ipAddress       String?
-  userAgent       String?
-
-  userId          String?
-  user            User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
-
-  createdAt       DateTime  @default(now())
-
-  @@index([userId])
-  @@index([entity])
-  @@index([createdAt])
+  @UpdateDateColumn()
+  updatedAt: Date;
 }
 ```
+
+Define the rest of your entities similarly (Meeting, AgendaItem, Document, Resolution, Vote, Notification, AuditLog). Use relationships (OneToMany, ManyToOne, OneToOne) to model associations and generate migrations using the TypeORM CLI.
 
 ### Database Relationships
 
@@ -681,7 +435,7 @@ module/
 │   ├── create-*.dto.ts    # Creation DTOs
 │   ├── update-*.dto.ts    # Update DTOs
 │   └── response-*.dto.ts  # Response DTOs
-├── entities/               # Prisma entities (optional)
+├── entities/               # TypeORM entity classes
 ├── *.controller.ts        # HTTP request handlers
 ├── *.service.ts           # Business logic
 ├── *.service.spec.ts      # Service tests
@@ -702,52 +456,52 @@ import {
   Delete,
   UseGuards,
   Query,
-} from "@nestjs/common";
-import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
-import { UsersService } from "./users.service";
-import { CreateUserDto } from "./dto/create-user.dto";
-import { UpdateUserDto } from "./dto/update-user.dto";
-import { JwtAuthGuard } from "../common/guards/jwt-auth.guard";
-import { RolesGuard } from "../common/guards/roles.guard";
-import { Roles } from "../common/decorators/roles.decorator";
-import { UserRole } from "@prisma/client";
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { UsersService } from './users.service';
+import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserDto } from './dto/update-user.dto';
+import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
+import { UserRole } from 'src/typeorm/entities/user.entity';
 
-@ApiTags("users")
+@ApiTags('users')
 @ApiBearerAuth()
-@Controller("api/v1/users")
+@Controller('api/v1/users')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Post()
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
-  @ApiOperation({ summary: "Create a new user" })
+  @ApiOperation({ summary: 'Create a new user' })
   create(@Body() createUserDto: CreateUserDto) {
     return this.usersService.create(createUserDto);
   }
 
   @Get()
-  @ApiOperation({ summary: "Get all users" })
-  findAll(@Query("page") page: number = 1, @Query("limit") limit: number = 10) {
+  @ApiOperation({ summary: 'Get all users' })
+  findAll(@Query('page') page: number = 1, @Query('limit') limit: number = 10) {
     return this.usersService.findAll(page, limit);
   }
 
-  @Get(":id")
-  @ApiOperation({ summary: "Get user by ID" })
-  findOne(@Param("id") id: string) {
+  @Get(':id')
+  @ApiOperation({ summary: 'Get user by ID' })
+  findOne(@Param('id') id: string) {
     return this.usersService.findOne(id);
   }
 
-  @Patch(":id")
-  @ApiOperation({ summary: "Update user" })
-  update(@Param("id") id: string, @Body() updateUserDto: UpdateUserDto) {
+  @Patch(':id')
+  @ApiOperation({ summary: 'Update user' })
+  update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
     return this.usersService.update(id, updateUserDto);
   }
 
-  @Delete(":id")
+  @Delete(':id')
   @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
-  @ApiOperation({ summary: "Delete user" })
-  remove(@Param("id") id: string) {
+  @ApiOperation({ summary: 'Delete user' })
+  remove(@Param('id') id: string) {
     return this.usersService.remove(id);
   }
 }
@@ -756,60 +510,53 @@ export class UsersController {
 ### Service Example
 
 ```typescript
-// users.service.ts
-import { Injectable, NotFoundException } from "@nestjs/common";
-import { PrismaService } from "../prisma/prisma.service";
-import { CreateUserDto } from "./dto/create-user.dto";
-import { UpdateUserDto } from "./dto/update-user.dto";
-import * as bcrypt from "bcrypt";
+// users.service.ts (TypeORM example)
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { Repository } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
+import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserDto } from './dto/update-user.dto';
+import * as bcrypt from 'bcrypt';
+import { User } from 'src/typeorm/entities/user.entity';
 
 @Injectable()
 export class UsersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+  ) {}
 
   async create(createUserDto: CreateUserDto) {
     const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
 
-    const user = await this.prisma.user.create({
-      data: {
-        ...createUserDto,
-        password: hashedPassword,
-      },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        role: true,
-        createdAt: true,
-      },
+    const user = this.userRepository.create({
+      ...createUserDto,
+      password: hashedPassword,
     });
 
-    return user;
+    await this.userRepository.save(user);
+
+    const { id, email, firstName, lastName, role, createdAt } = user as any;
+    return { id, email, firstName, lastName, role, createdAt };
   }
 
-  async findAll(page: number = 1, limit: number = 10) {
+  async findAll(page = 1, limit = 10) {
     const skip = (page - 1) * limit;
 
-    const [users, total] = await Promise.all([
-      this.prisma.user.findMany({
-        skip,
-        take: limit,
-        select: {
-          id: true,
-          email: true,
-          firstName: true,
-          lastName: true,
-          role: true,
-          isActive: true,
-          createdAt: true,
-        },
-        orderBy: {
-          createdAt: "desc",
-        },
-      }),
-      this.prisma.user.count(),
-    ]);
+    const [users, total] = await this.userRepository.findAndCount({
+      skip,
+      take: limit,
+      order: { createdAt: 'DESC' },
+      select: [
+        'id',
+        'email',
+        'firstName',
+        'lastName',
+        'role',
+        'isActive',
+        'createdAt',
+      ],
+    });
 
     return {
       data: users,
@@ -823,20 +570,9 @@ export class UsersService {
   }
 
   async findOne(id: string) {
-    const user = await this.prisma.user.findUnique({
+    const user = await this.userRepository.findOne({
       where: { id },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        role: true,
-        phoneNumber: true,
-        isActive: true,
-        organization: true,
-        createdAt: true,
-        updatedAt: true,
-      },
+      relations: ['organization'],
     });
 
     if (!user) {
@@ -849,30 +585,17 @@ export class UsersService {
   async update(id: string, updateUserDto: UpdateUserDto) {
     await this.findOne(id); // Check if exists
 
-    const user = await this.prisma.user.update({
-      where: { id },
-      data: updateUserDto,
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        role: true,
-        updatedAt: true,
-      },
-    });
+    await this.userRepository.update(id, updateUserDto as any);
 
-    return user;
+    return this.findOne(id);
   }
 
   async remove(id: string) {
     await this.findOne(id); // Check if exists
 
-    await this.prisma.user.delete({
-      where: { id },
-    });
+    await this.userRepository.delete(id);
 
-    return { message: "User deleted successfully" };
+    return { message: 'User deleted successfully' };
   }
 }
 ```
@@ -881,7 +604,7 @@ export class UsersService {
 
 ```typescript
 // create-user.dto.ts
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty } from '@nestjs/swagger';
 import {
   IsEmail,
   IsString,
@@ -889,26 +612,26 @@ import {
   IsOptional,
   MinLength,
   MaxLength,
-} from "class-validator";
-import { UserRole } from "@prisma/client";
+} from 'class-validator';
+import { UserRole } from 'src/typeorm/entities/user.entity';
 
 export class CreateUserDto {
-  @ApiProperty({ example: "john.doe@example.com" })
+  @ApiProperty({ example: 'john.doe@example.com' })
   @IsEmail()
   email: string;
 
-  @ApiProperty({ example: "Password123!", minLength: 8 })
+  @ApiProperty({ example: 'Password123!', minLength: 8 })
   @IsString()
   @MinLength(8)
   password: string;
 
-  @ApiProperty({ example: "John" })
+  @ApiProperty({ example: 'John' })
   @IsString()
   @MinLength(2)
   @MaxLength(50)
   firstName: string;
 
-  @ApiProperty({ example: "Doe" })
+  @ApiProperty({ example: 'Doe' })
   @IsString()
   @MinLength(2)
   @MaxLength(50)
@@ -939,39 +662,34 @@ export class CreateUserDto {
 
 ```typescript
 // jwt.strategy.ts
-import { Injectable, UnauthorizedException } from "@nestjs/common";
-import { PassportStrategy } from "@nestjs/passport";
-import { ExtractJwt, Strategy } from "passport-jwt";
-import { ConfigService } from "@nestjs/config";
-import { PrismaService } from "../../prisma/prisma.service";
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { PassportStrategy } from '@nestjs/passport';
+import { ExtractJwt, Strategy } from 'passport-jwt';
+import { ConfigService } from '@nestjs/config';
+import { Repository } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
+import { User } from 'src/typeorm/entities/user.entity';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     private configService: ConfigService,
-    private prisma: PrismaService
+    @InjectRepository(User)
+    private userRepository: Repository<User>,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: configService.get("JWT_SECRET"),
+      secretOrKey: configService.get('JWT_SECRET'),
     });
   }
 
   async validate(payload: any) {
-    const user = await this.prisma.user.findUnique({
+    const user = await this.userRepository.findOne({
       where: { id: payload.sub },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        role: true,
-        organizationId: true,
-      },
     });
 
-    if (!user || !user.isActive) {
+    if (!user || !(user as any).isActive) {
       throw new UnauthorizedException();
     }
 
@@ -984,33 +702,31 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
 ```typescript
 // auth.service.ts
-import { Injectable, UnauthorizedException } from "@nestjs/common";
-import { JwtService } from "@nestjs/jwt";
-import { PrismaService } from "../prisma/prisma.service";
-import * as bcrypt from "bcrypt";
-import { LoginDto } from "./dto/login.dto";
-import { RegisterDto } from "./dto/register.dto";
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { Repository } from 'typeorm';
+import { InjectRepository } from '@nestjs/typeorm';
+import { User } from 'src/typeorm/entities/user.entity';
+import * as bcrypt from 'bcrypt';
+import { LoginDto } from './dto/login.dto';
+import { RegisterDto } from './dto/register.dto';
 
 @Injectable()
 export class AuthService {
-  constructor(private prisma: PrismaService, private jwtService: JwtService) {}
+  constructor(
+    @InjectRepository(User)
+    private userRepository: Repository<User>,
+    private jwtService: JwtService,
+  ) {}
 
   async register(registerDto: RegisterDto) {
     const hashedPassword = await bcrypt.hash(registerDto.password, 10);
 
-    const user = await this.prisma.user.create({
-      data: {
-        ...registerDto,
-        password: hashedPassword,
-      },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        role: true,
-      },
+    const user = this.userRepository.create({
+      ...registerDto,
+      password: hashedPassword,
     });
+    await this.userRepository.save(user);
 
     const tokens = await this.generateTokens(user.id, user.email);
     await this.updateRefreshToken(user.id, tokens.refreshToken);
@@ -1022,30 +738,27 @@ export class AuthService {
   }
 
   async login(loginDto: LoginDto) {
-    const user = await this.prisma.user.findUnique({
+    const user = await this.userRepository.findOne({
       where: { email: loginDto.email },
     });
 
-    if (!user || !user.isActive) {
-      throw new UnauthorizedException("Invalid credentials");
+    if (!user || !(user as any).isActive) {
+      throw new UnauthorizedException('Invalid credentials');
     }
 
     const isPasswordValid = await bcrypt.compare(
       loginDto.password,
-      user.password
+      user.password,
     );
 
     if (!isPasswordValid) {
-      throw new UnauthorizedException("Invalid credentials");
+      throw new UnauthorizedException('Invalid credentials');
     }
 
     const tokens = await this.generateTokens(user.id, user.email);
     await this.updateRefreshToken(user.id, tokens.refreshToken);
 
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { lastLogin: new Date() },
-    });
+    await this.userRepository.update(user.id, { lastLogin: new Date() } as any);
 
     return {
       user: {
@@ -1060,21 +773,19 @@ export class AuthService {
   }
 
   async refreshTokens(userId: string, refreshToken: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-    });
+    const user = await this.userRepository.findOne({ where: { id: userId } });
 
-    if (!user || !user.refreshToken) {
-      throw new UnauthorizedException("Access denied");
+    if (!user || !(user as any).refreshToken) {
+      throw new UnauthorizedException('Access denied');
     }
 
     const isRefreshTokenValid = await bcrypt.compare(
       refreshToken,
-      user.refreshToken
+      user.refreshToken,
     );
 
     if (!isRefreshTokenValid) {
-      throw new UnauthorizedException("Access denied");
+      throw new UnauthorizedException('Access denied');
     }
 
     const tokens = await this.generateTokens(user.id, user.email);
@@ -1084,18 +795,15 @@ export class AuthService {
   }
 
   async logout(userId: string) {
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { refreshToken: null },
-    });
+    await this.userRepository.update(userId, { refreshToken: null } as any);
 
-    return { message: "Logged out successfully" };
+    return { message: 'Logged out successfully' };
   }
 
   private async generateTokens(userId: string, email: string) {
     const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync({ sub: userId, email }, { expiresIn: "15m" }),
-      this.jwtService.signAsync({ sub: userId, email }, { expiresIn: "7d" }),
+      this.jwtService.signAsync({ sub: userId, email }, { expiresIn: '15m' }),
+      this.jwtService.signAsync({ sub: userId, email }, { expiresIn: '7d' }),
     ]);
 
     return {
@@ -1106,10 +814,9 @@ export class AuthService {
 
   private async updateRefreshToken(userId: string, refreshToken: string) {
     const hashedRefreshToken = await bcrypt.hash(refreshToken, 10);
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { refreshToken: hashedRefreshToken },
-    });
+    await this.userRepository.update(userId, {
+      refreshToken: hashedRefreshToken,
+    } as any);
   }
 }
 ```
@@ -1118,9 +825,9 @@ export class AuthService {
 
 ```typescript
 // roles.guard.ts
-import { Injectable, CanActivate, ExecutionContext } from "@nestjs/common";
-import { Reflector } from "@nestjs/core";
-import { UserRole } from "@prisma/client";
+import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { UserRole } from 'src/typeorm/entities/user.entity';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -1128,8 +835,8 @@ export class RolesGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const requiredRoles = this.reflector.getAllAndOverride<UserRole[]>(
-      "roles",
-      [context.getHandler(), context.getClass()]
+      'roles',
+      [context.getHandler(), context.getClass()],
     );
 
     if (!requiredRoles) {
@@ -1146,10 +853,10 @@ export class RolesGuard implements CanActivate {
 
 ```typescript
 // roles.decorator.ts
-import { SetMetadata } from "@nestjs/common";
-import { UserRole } from "@prisma/client";
+import { SetMetadata } from '@nestjs/common';
+import { UserRole } from 'src/typeorm/entities/user.entity';
 
-export const Roles = (...roles: UserRole[]) => SetMetadata("roles", roles);
+export const Roles = (...roles: UserRole[]) => SetMetadata('roles', roles);
 ```
 
 ---
@@ -1253,7 +960,7 @@ export const Roles = (...roles: UserRole[]) => SetMetadata("roles", roles);
 
 ```typescript
 // main.ts
-import { ValidationPipe } from "@nestjs/common";
+import { ValidationPipe } from '@nestjs/common';
 
 app.useGlobalPipes(
   new ValidationPipe({
@@ -1263,7 +970,7 @@ app.useGlobalPipes(
     transformOptions: {
       enableImplicitConversion: true,
     },
-  })
+  }),
 );
 ```
 
@@ -1277,8 +984,8 @@ import {
   ArgumentsHost,
   HttpException,
   HttpStatus,
-} from "@nestjs/common";
-import { Response } from "express";
+} from '@nestjs/common';
+import { Response } from 'express';
 
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
@@ -1295,7 +1002,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const message =
       exception instanceof HttpException
         ? exception.getResponse()
-        : "Internal server error";
+        : 'Internal server error';
 
     response.status(status).json({
       statusCode: status,
@@ -1311,11 +1018,11 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
 ```typescript
 // custom exceptions
-import { HttpException, HttpStatus } from "@nestjs/common";
+import { HttpException, HttpStatus } from '@nestjs/common';
 
 export class UserAlreadyExistsException extends HttpException {
   constructor() {
-    super("User already exists", HttpStatus.CONFLICT);
+    super('User already exists', HttpStatus.CONFLICT);
   }
 }
 
@@ -1334,55 +1041,56 @@ export class ResourceNotFoundException extends HttpException {
 
 ```typescript
 // users.service.spec.ts
-import { Test, TestingModule } from "@nestjs/testing";
-import { UsersService } from "./users.service";
-import { PrismaService } from "../prisma/prisma.service";
+import { Test, TestingModule } from '@nestjs/testing';
+import { UsersService } from './users.service';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { User } from 'src/typeorm/entities/user.entity';
 
-describe("UsersService", () => {
+describe('UsersService', () => {
   let service: UsersService;
-  let prisma: PrismaService;
+  let userRepo: Repository<User>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UsersService,
         {
-          provide: PrismaService,
+          provide: getRepositoryToken(User),
           useValue: {
-            user: {
-              create: jest.fn(),
-              findMany: jest.fn(),
-              findUnique: jest.fn(),
-              update: jest.fn(),
-              delete: jest.fn(),
-              count: jest.fn(),
-            },
+            create: jest.fn(),
+            save: jest.fn(),
+            findAndCount: jest.fn(),
+            findOne: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn(),
           },
         },
       ],
     }).compile();
 
     service = module.get<UsersService>(UsersService);
-    prisma = module.get<PrismaService>(PrismaService);
+    userRepo = module.get<Repository<User>>(getRepositoryToken(User));
   });
 
-  it("should be defined", () => {
+  it('should be defined', () => {
     expect(service).toBeDefined();
   });
 
-  describe("findAll", () => {
-    it("should return paginated users", async () => {
+  describe('findAll', () => {
+    it('should return paginated users', async () => {
       const mockUsers = [
         {
-          id: "1",
-          email: "test@test.com",
-          firstName: "Test",
-          lastName: "User",
+          id: '1',
+          email: 'test@test.com',
+          firstName: 'Test',
+          lastName: 'User',
         },
       ];
 
-      jest.spyOn(prisma.user, "findMany").mockResolvedValue(mockUsers as any);
-      jest.spyOn(prisma.user, "count").mockResolvedValue(1);
+      jest
+        .spyOn(userRepo, 'findAndCount')
+        .mockResolvedValue([mockUsers as any, 1]);
 
       const result = await service.findAll(1, 10);
 
@@ -1397,12 +1105,12 @@ describe("UsersService", () => {
 
 ```typescript
 // app.e2e-spec.ts
-import { Test, TestingModule } from "@nestjs/testing";
-import { INestApplication } from "@nestjs/common";
-import * as request from "supertest";
-import { AppModule } from "./../src/app.module";
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
+import * as request from 'supertest';
+import { AppModule } from './../src/app.module';
 
-describe("AuthController (e2e)", () => {
+describe('AuthController (e2e)', () => {
   let app: INestApplication;
 
   beforeEach(async () => {
@@ -1414,19 +1122,19 @@ describe("AuthController (e2e)", () => {
     await app.init();
   });
 
-  it("/api/v1/auth/register (POST)", () => {
+  it('/api/v1/auth/register (POST)', () => {
     return request(app.getHttpServer())
-      .post("/api/v1/auth/register")
+      .post('/api/v1/auth/register')
       .send({
-        email: "test@example.com",
-        password: "Password123!",
-        firstName: "John",
-        lastName: "Doe",
+        email: 'test@example.com',
+        password: 'Password123!',
+        firstName: 'John',
+        lastName: 'Doe',
       })
       .expect(201)
       .expect((res) => {
-        expect(res.body).toHaveProperty("user");
-        expect(res.body).toHaveProperty("accessToken");
+        expect(res.body).toHaveProperty('user');
+        expect(res.body).toHaveProperty('accessToken');
       });
   });
 

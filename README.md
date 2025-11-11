@@ -24,7 +24,7 @@ The E-Board Management Information System is a comprehensive enterprise-grade ap
 - **Framework**: NestJS v10.x (Node.js framework)
 - **Language**: TypeScript v5.x
 - **Database**: PostgreSQL v15.x
-- **ORM**: Prisma v5.x
+- **ORM**: TypeORM
 - **Authentication**: JWT (JSON Web Tokens)
 - **Validation**: class-validator & class-transformer
 - **Documentation**: Swagger/OpenAPI v3
@@ -158,8 +158,8 @@ e-board-mis/
 │   │   ├── app.service.ts          # Root Service
 │   │   └── main.ts                 # Application Entry Point
 │   │
-│   ├── prisma/                     # Prisma ORM
-│   │   ├── schema.prisma          # Database Schema
+│   ├── typeorm/                    # TypeORM ORM
+│   │   ├── entities/              # TypeORM entity classes
 │   │   ├── migrations/            # Migration Files
 │   │   └── seed.ts                # Database Seeding
 │   │
@@ -289,7 +289,7 @@ The backend follows **NestJS Module-based Architecture** with clean separation o
 
 1. **Controllers**: Handle HTTP requests and responses
 2. **Services**: Business logic layer
-3. **Repositories (via Prisma)**: Data access layer
+3. **Repositories (via TypeORM)**: Data access layer
 4. **DTOs**: Data Transfer Objects for validation
 5. **Guards**: Authentication and authorization
 6. **Interceptors**: Cross-cutting concerns (logging, transformation)
@@ -308,7 +308,7 @@ The frontend uses **Component-based Architecture** with TanStack Start:
 
 ### Database Schema
 
-The system uses PostgreSQL with Prisma ORM. Key entities include:
+The system uses PostgreSQL with Type ORM. Key entities include:
 
 - **User**: System users with role-based access
 - **Organization**: Multi-tenant support
@@ -444,6 +444,8 @@ git clone https://github.com/your-org/e-board-mis.git
 cd e-board-mis
 ```
 
+npx prisma db seed
+
 #### 2. Backend Setup
 
 ```bash
@@ -456,14 +458,12 @@ npm install
 cp .env.example .env
 # Edit .env with your configuration
 
-# Generate Prisma Client
-npx prisma generate
+# If you're using TypeORM, run migrations using the TypeORM CLI (example using src/data-source.ts):
+npx typeorm migration:generate -d src/data-source.ts ./src/migration/Init
+npx typeorm migration:run -d src/data-source.ts
 
-# Run database migrations
-npx prisma migrate dev
-
-# Seed the database (optional)
-npx prisma db seed
+# Seed the database (optional) - implement a seed script that uses TypeORM repositories
+node ./scripts/seed.js
 
 # Start development server
 npm run start:dev
@@ -628,29 +628,23 @@ npm run test:watch
 
 ## 📦 Database Management
 
-### Prisma Commands
-
-```bash
-# Generate Prisma Client
-npx prisma generate
-
-# Create migration
-npx prisma migrate dev --name migration_name
-
-# Apply migrations
-npx prisma migrate deploy
-
-# Reset database (DEV ONLY!)
 npx prisma migrate reset
-
-# Open Prisma Studio (Database GUI)
 npx prisma studio
 
-# Seed database
-npx prisma db seed
+### TypeORM Commands (example)
 
-# Format schema
-npx prisma format
+```bash
+# Generate a migration (example using src/data-source.ts)
+npx typeorm migration:generate -d src/data-source.ts ./src/migration/SomeMigration
+
+# Run migrations
+npx typeorm migration:run -d src/data-source.ts
+
+# Revert last migration
+npx typeorm migration:revert -d src/data-source.ts
+
+# Seed the database (implement a script that uses TypeORM repositories)
+node ./scripts/seed.js
 ```
 
 ### Database Backup
@@ -818,28 +812,24 @@ Backend uses Winston logger:
 ## 🔒 Security Best Practices
 
 1. **Authentication**
-
    - Use strong JWT secrets
    - Implement token rotation
    - Secure password hashing (bcrypt)
    - Rate limiting on auth endpoints
 
 2. **Authorization**
-
    - Role-based access control
    - Resource-level permissions
    - Validate user access on every request
 
 3. **Data Protection**
-
    - Input validation on all endpoints
-   - SQL injection prevention (Prisma ORM)
+   - SQL injection prevention (TypeORM)
    - XSS protection
    - CSRF protection
    - Sanitize user input
 
 4. **API Security**
-
    - HTTPS only in production
    - CORS configuration
    - Rate limiting
@@ -901,7 +891,7 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 - [NestJS Documentation](https://docs.nestjs.com/)
 - [TanStack Start Documentation](https://tanstack.com/start)
-- [Prisma Documentation](https://www.prisma.io/docs)
+- [TypeORM Documentation](https://typeorm.io/)
 - [PostgreSQL Documentation](https://www.postgresql.org/docs/)
 - [TypeScript Handbook](https://www.typescriptlang.org/docs/)
 
