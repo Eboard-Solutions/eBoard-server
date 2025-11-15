@@ -1,8 +1,20 @@
 import { ConfigService } from '@nestjs/config';
-import { Passportstrategy } from 'passport-jwt';
+import { PassportStrategy } from '@nestjs/passport';
+import { Injectable } from '@nestjs/common';
+import { ExtractJwt, Strategy } from 'passport-jwt';
+import { JWTPayload } from 'src/common/types/jwt.types';
 
 @Injectable()
-export class AtStrategy extends Passportstrategy(Strategy, 'jwt-at') {
-  constructor(private readonly configService: ConfigService) {}
+export class AtStrategy extends PassportStrategy(Strategy, 'jwt-at') {
+  constructor(configService: ConfigService) {
+    super({
+      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      ignoreExpiration: false,
+      secretOrKey: configService.getOrThrow<string>('JWT_ACCESS_TOKEN'),
+    });
+  }
 
+  validate(payload: JWTPayload) {
+    return payload;
+  }
 }
