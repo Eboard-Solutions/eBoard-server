@@ -4,7 +4,7 @@ import { eROLE } from '../../../common/enums/role.enums';
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
-  id: string;
+  userId: string;
 
   @Column()
   firstName: string;
@@ -39,6 +39,9 @@ export class User {
 
   @Column({ nullable: true })
   lastLogin: Date;
+
+  @Column({ nullable: true })
+  refreshToken: string;
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createdAt: Date;
