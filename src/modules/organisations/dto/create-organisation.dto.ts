@@ -1,1 +1,11 @@
-export class CreateOrganisationDto {}
+import { IsNotEmpty, IsString } from 'class-validator';
+
+export class CreateOrganisationDto {
+  @IsString()
+  @IsNotEmpty()
+  name: string;
+
+  @IsString()
+  @IsNotEmpty()
+  orgCode: string;
+}
