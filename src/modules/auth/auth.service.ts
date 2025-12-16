@@ -1,26 +1,72 @@
-import { Injectable } from '@nestjs/common';
-import { CreateAuthDto } from './dto/create-auth.dto';
-import { UpdateAuthDto } from './dto/update-auth.dto';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { User } from '../users/entities/user.entity';
+import { Repository, DataSource } from 'typeorm';
+import { JwtService } from '@nestjs/jwt';
+import { eROLE } from 'src/common/enums/role.enums';
+import { ConfigService } from '@nestjs/config';
+import { hashData } from 'src/common/helper/hashdata.helper';
 
 @Injectable()
 export class AuthService {
-  create(createAuthDto: CreateAuthDto) {
-    return 'This action adds a new auth';
+  constructor(
+    @InjectRepository(User) private userRepository: Repository<User>,
+    private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
+    private dataSource: DataSource,
+  ) {}
+
+  //generate access tokens and refresh tokens
+  private async genTokens(userId: string, email: string, role: eROLE) {
+    const payload = {
+      sub: userId,
+      email: email,
+      role: role,
+    };
+
+    const [at, rt] = await Promise.all([
+      this.jwtService.signAsync(payload, {
+        secret: this.configService.getOrThrow<string>('JWT_ACCESS_TOKEN'),
+        expiresIn: this.configService.getOrThrow('JWT_ACCESS_EXPIRY'),
+      }),
+
+      this.jwtService.signAsync(payload, {
+        secret: this.configService.getOrThrow<string>('JWT_REFRESH_TOKEN'),
+        expiresIn: this.configService.getOrThrow('JWT_REFRESH_EXPIRY'),
+      }),
+    ]);
+
+    return { at, rt };
   }
 
-  findAll() {
-    return `This action returns all auth`;
+  //save refresh tokens
+  private async saveRt(userId: string, rt: string) {
+    const hashRt = await hashData(rt);
+    await this.userRepository.update(userId, { refreshToken: hashRt });
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} auth`;
-  }
+  //delete user
+  async deleteAccont(userId: string): Promise<void> {
+    const user = await this.userRepository.findOneBy({ userId: userId });
 
-  update(id: number, updateAuthDto: UpdateAuthDto) {
-    return `This action updates a #${id} auth`;
-  }
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
 
-  remove(id: number) {
-    return `This action removes a #${id} auth`;
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      //delete user
+      await queryRunner.manager.delete(User, userId);
+      console.log(`User with id ${userId} deleted successfully.`);
+      await queryRunner.commitTransaction();
+    } catch (error: any) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
   }
 }
