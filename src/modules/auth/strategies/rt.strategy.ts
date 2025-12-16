@@ -1,26 +1,26 @@
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JWTPayload } from 'src/common/types/jwt.types';
 import { Request } from 'express';
-
-export interface JwtPayloadWithRt extends JWTPayload {
-  refreshToken: string;
-}
 
 @Injectable()
 export class RtStrategy extends PassportStrategy(Strategy, 'jwt-rt') {
   constructor(configService: ConfigService) {
     super({
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      jwtFromRequest: ExtractJwt.fromBodyField('refreshToken'),
       secretOrKey: configService.getOrThrow<string>('JWT_REFRESH_TOKEN'),
       passReqToCallback: true,
     });
   }
 
-  validate(req: Request, payload: JWTPayload): JwtPayloadWithRt {
+  validate(req: Request, payload: JWTPayload) {
     const authHeader = req.get('Authorization');
+
+    if (payload.type !== 'refresh') {
+      throw new UnauthorizedException('Invalid token type');
+    }
 
     if (!authHeader) {
       throw new Error('No refresh token provided');
@@ -33,7 +33,8 @@ export class RtStrategy extends PassportStrategy(Strategy, 'jwt-rt') {
     }
 
     return {
-      ...payload,
+      userId: payload.sub,
+      organisationId: payload.organisationId,
       refreshToken,
     };
   }
