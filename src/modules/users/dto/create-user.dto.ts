@@ -1,9 +1,9 @@
 import {
   IsEmail,
   IsString,
-  MinLength,
   IsEnum,
   IsOptional,
+  IsNotEmpty,
 } from 'class-validator';
 import { eROLE } from 'src/common/enums/role.enums';
 export class CreateUserDto {
@@ -11,20 +11,17 @@ export class CreateUserDto {
   firstName: string;
 
   @IsString()
+  @IsNotEmpty()
   lastName: string;
 
   @IsEmail()
   email: string;
 
-  @IsString()
-  @MinLength(6)
-  password: string;
-
   @IsEnum(eROLE)
   role: eROLE;
 
   @IsString()
-  title: string;
+  title?: string;
 
   @IsOptional()
   @IsString()

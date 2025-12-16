@@ -4,6 +4,8 @@ import { UsersModule } from './modules/users/users.module';
 import { ConfigModule } from '@nestjs/config';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { DatabaseModule } from './config/database/database.module';
+import { OrganisationsModule } from './modules/organisations/organisations.module';
+import { MeetingsModule } from './modules/meetings/meetings.module';
 
 @Module({
   imports: [
@@ -12,6 +14,8 @@ import { DatabaseModule } from './config/database/database.module';
     UsersModule,
     NotificationsModule,
     DatabaseModule,
+    OrganisationsModule,
+    MeetingsModule,
   ],
   controllers: [],
   providers: [],

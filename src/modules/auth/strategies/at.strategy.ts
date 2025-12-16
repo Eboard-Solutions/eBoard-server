@@ -14,7 +14,16 @@ export class AtStrategy extends PassportStrategy(Strategy, 'jwt-at') {
     });
   }
 
+  //function to validate the jwt payload
   validate(payload: JWTPayload) {
-    return payload;
+    if (payload.type !== 'access') {
+      throw new Error('Invalid token type');
+    }
+
+    return {
+      userId: payload.sub,
+      organisationId: payload.organisationId,
+      role: payload.role,
+    };
   }
 }
