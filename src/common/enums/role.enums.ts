@@ -1,8 +1,6 @@
 export enum eROLE {
-  ADMIN = 'admin',
-  USER = 'user',
-  GUEST = 'guest',
+  SUPER_ADMIN = 'admin',
+  ORG_ADMIN = 'user',
   BOARD_MEMBER = 'board_member',
-  MODERATOR = 'moderator',
   SECRETARY = 'secretary',
 }
