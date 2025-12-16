@@ -2,9 +2,9 @@ import { eROLE } from '../enums/role.enums';
 
 export type JWTPayload = {
   sub: string;
-  email: string;
+  organisationId: string;
   role: eROLE;
+  type: 'access' | 'refresh';
   exp?: number;
   iat?: number;
-  organisation: string;
 };
