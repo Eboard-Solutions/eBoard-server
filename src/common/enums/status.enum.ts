@@ -3,3 +3,10 @@ export enum UserStatus {
   PENDING = 'pending',
   SUSPENDED = 'suspended',
 }
+
+export enum OrgStatus {
+  PENDING = 'pending',
+  APPROVED = 'approved',
+  REJECTED = 'rejected',
+  SUSPENDED = 'suspended',
+}
