@@ -1,11 +1,9 @@
-import bcrypt from 'bcrypt';
+import * as argon2 from 'argon2';
 
 //hash data
 export async function hashData(data: string): Promise<string> {
   try {
-    const saltRounds = 10;
-    const hashedData = await bcrypt.hash(data, saltRounds);
-    return hashedData;
+    return await argon2.hash(data);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     throw new Error('Error hashing data: ' + message);
@@ -18,8 +16,7 @@ export async function compareHashData(
   hash: string,
 ): Promise<boolean> {
   try {
-    const isMatch = await bcrypt.compare(data, hash);
-    return isMatch;
+    return await argon2.verify(hash, data);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown error';
     throw new Error('Error comparing hashed data: ' + message);
