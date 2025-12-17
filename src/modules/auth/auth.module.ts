@@ -5,17 +5,23 @@ import { UsersModule } from '../users/users.module';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from '../users/entities/user.entity';
+import { Organisation } from '../organisations/entities/organisation.entity';
+import { OrganisationsModule } from '../organisations/organisations.module';
+import { DatabaseModule } from 'src/config/database/database.module';
+import { AtStrategy } from './strategies';
 
 @Module({
   imports: [
     UsersModule,
-    TypeOrmModule.forFeature([User]),
+    OrganisationsModule,
+    DatabaseModule,
+    TypeOrmModule.forFeature([User, Organisation]),
     JwtModule.register({
       global: true,
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService],
+  providers: [AuthService, AtStrategy],
   exports: [AuthService],
 })
 export class AuthModule {}

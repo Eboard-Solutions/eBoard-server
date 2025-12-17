@@ -2,7 +2,6 @@ import {
   Column,
   CreateDateColumn,
   Entity,
-  PrimaryColumn,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { OneToMany } from 'typeorm/decorator/relations/OneToMany';
@@ -14,7 +13,7 @@ export class Organisation {
   @PrimaryGeneratedColumn('uuid')
   organisationId: string;
 
-  @PrimaryColumn({ unique: true })
+  @Column({ unique: true })
   OrgName: string;
 
   @Column({ unique: true })
