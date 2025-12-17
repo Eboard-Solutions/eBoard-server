@@ -3,7 +3,7 @@ import {
   Entity,
   Index,
   JoinColumn,
-  ManyToMany,
+  ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { eROLE } from '../../../common/enums/role.enums';
@@ -62,11 +62,19 @@ export class User {
   refreshToken: string;
 
   /**Tenant binding (NON-NEGOTIABLE) */
-  @Column()
-  organisationId: string;
+  @Column({ type: 'uuid', nullable: true })
+  organisationId: string | null;
 
-  @ManyToMany(() => Organisation, (org) => org.users, { eager: true })
-  @JoinColumn({ name: 'organisationId' })
+  @ManyToOne(() => Organisation, (org) => org.users, {
+    eager: true,
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({
+    name: 'organisationId',
+    referencedColumnName: 'organisationId',
+    foreignKeyConstraintName: 'fk_users_organisation',
+  })
   organisation: Organisation;
 
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })

@@ -21,7 +21,7 @@ export class CreateUserDto {
   @IsEmail()
   email: string;
 
-  @ApiProperty({ example: 'role of the user' })
+  @ApiProperty({ example: eROLE.ORG_ADMIN })
   @IsEnum(eROLE)
   role: eROLE;
 
