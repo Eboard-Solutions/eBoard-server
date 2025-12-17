@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Param, Post } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
+import { SuperAdminLoginDto } from './dto/superAdmin-login.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -9,6 +10,12 @@ export class AuthController {
   @Post('login')
   async login(@Body() dto: LoginDto) {
     return this.authService.loginUser(dto);
+  }
+
+  //login super admin
+  @Post('super-admin/login')
+  async superAdminLogin(@Body() dto: SuperAdminLoginDto) {
+    return this.authService.loginSuperAdmin(dto);
   }
 
   @Post('logout/:id')

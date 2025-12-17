@@ -12,6 +12,8 @@ import { compareHashData, hashData } from 'src/common/helper/hashdata.helper';
 import { Organisation } from '../organisations/entities/organisation.entity';
 import { LoginDto } from './dto/login.dto';
 import { OrgStatus, UserStatus } from 'src/common/enums/status.enum';
+import { SuperAdminLoginDto } from './dto/superAdmin-login.dto';
+import { eROLE } from 'src/common/enums/role.enums';
 
 @Injectable()
 export class AuthService {
@@ -111,7 +113,7 @@ export class AuthService {
       throw new UnauthorizedException('User account is not active');
     }
 
-    const passwordMatch = (await hashData(dto.password)) === user.password;
+    const passwordMatch = await compareHashData(dto.password, user.password);
 
     if (!passwordMatch) {
       throw new UnauthorizedException('Wrong Password');
@@ -129,6 +131,35 @@ export class AuthService {
 
     if (organisation.status !== OrgStatus.APPROVED) {
       throw new ForbiddenException('Organisation not approved');
+    }
+
+    user.lastLogin = new Date();
+    await this.userRepository.save(user);
+
+    return this.genTokens(user);
+  }
+
+  //login super admin
+  async loginSuperAdmin(dto: SuperAdminLoginDto) {
+    const user = await this.userRepository.findOne({
+      where: {
+        email: dto.email,
+        role: eROLE.SUPER_ADMIN,
+      },
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    if (user.status !== UserStatus.ACTIVE) {
+      throw new UnauthorizedException('User account is not active');
+    }
+
+    const passwordMatch = await compareHashData(dto.password, user.password);
+
+    if (!passwordMatch) {
+      throw new UnauthorizedException('Wrong Password');
     }
 
     user.lastLogin = new Date();
