@@ -1,7 +1,9 @@
 export enum UserStatus {
   ACTIVE = 'active',
-  PENDING = 'pending',
+  PENDING = 'pending', //to be discussed if to replace with INVITED
   SUSPENDED = 'suspended',
+  INVITED = 'invited',
+  DEACTIVATED = 'deactivated',
 }
 
 export enum OrgStatus {
