@@ -20,6 +20,7 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Post()
+  @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   async create(
     @Body() dto: CreateUserDto,
     @GetUser('organisationId') organisationId: string,
