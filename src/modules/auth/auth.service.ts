@@ -328,7 +328,7 @@ export class AuthService {
   }
 
   //reset password
-  async ressetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
+  async resetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
     // const hashedToken = await hashData(dto.token);
 
     //find user with valid token
@@ -374,7 +374,7 @@ export class AuthService {
   }
 
   //delete user
-  async deleteAccont(userId: string): Promise<void> {
+  async deleteAccount(userId: string): Promise<void> {
     const user = await this.userRepository.findOneBy({ userId: userId });
 
     if (!user) {
