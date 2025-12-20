@@ -48,12 +48,12 @@ export class AuthService {
     const [at, rt] = await Promise.all([
       this.jwtService.signAsync(payload, {
         secret: this.configService.getOrThrow<string>('JWT_ACCESS_TOKEN'),
-        expiresIn: this.configService.getOrThrow('JWT_ACCESS_EXPIRY'),
+        expiresIn: this.configService.getOrThrow('JWT_ACCESS_TOKEN_EXPIRY'),
       }),
 
       this.jwtService.signAsync(payload, {
         secret: this.configService.getOrThrow<string>('JWT_REFRESH_TOKEN'),
-        expiresIn: this.configService.getOrThrow('JWT_REFRESH_EXPIRY'),
+        expiresIn: this.configService.getOrThrow('JWT_REFRESH_TOKEN_EXPIRY'),
       }),
     ]);
 
@@ -169,55 +169,12 @@ export class AuthService {
 
   //login super admin
   async loginSuperAdmin(dto: SuperAdminLoginDto) {
-    //debugging log
-    //check if any super admin exists with given email
-    const userByEmail = await this.userRepository.findOne({
-      where: { email: dto.email },
-      select: ['userId', 'email', 'role', 'status'],
-    });
-
-    console.log('user search by email only:', {
-      found: !!userByEmail,
-      email: userByEmail?.email,
-      role: userByEmail?.role,
-      expectedRole: eROLE.SUPER_ADMIN,
-      rolesMatch: userByEmail?.role === eROLE.SUPER_ADMIN,
-    });
-
-    //check if any super admin exists (for verification)
-    const anySuperAdmin = await this.userRepository.findOne({
-      where: { role: eROLE.SUPER_ADMIN },
-      select: ['userId', 'email', 'role'],
-    });
-
-    console.log('Any super admin in DB:', {
-      exists: !!anySuperAdmin,
-      email: anySuperAdmin?.email,
-      user: anySuperAdmin?.userId,
-    });
-
     const user = await this.userRepository.findOne({
       where: {
         email: dto.email,
         role: eROLE.SUPER_ADMIN,
       },
       select: ['userId', 'email', 'password', 'status', 'role'],
-    });
-
-    //debugging log
-    console.log('Found user:', {
-      found: !!user,
-      userId: user?.userId,
-      email: user?.email,
-      hashedPassword: user?.password,
-      status: user?.status,
-      role: user?.role,
-    });
-
-    console.log('Password comparison:', {
-      inputPassword: dto.password,
-      hasStoredPassword: !!user?.password,
-      storedPasswordLength: user?.password?.length,
     });
 
     const invalidCredsError = new UnauthorizedException('Invalid credentials');
@@ -371,19 +328,19 @@ export class AuthService {
   }
 
   //reset password
-  async ressetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
-    const hashedToken = await hashData(dto.token);
+  async resetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
+    // const hashedToken = await hashData(dto.token);
 
     //find user with valid token
     const user = await this.userRepository
       .createQueryBuilder('user')
-      .where('user.passwordResetToken = :token', { token: hashedToken })
-      .andWhere('user.passwordResetExpiry > :now', { now: new Date() })
+      .where('user.passwordResetToken IS NOT NULL')
+      .andWhere('user.passwordResetTokenExpiry > :now', { now: new Date() })
       .select([
         'user.userId',
         'user.email',
         'user.passwordResetToken',
-        'user.passwordResetExpiry',
+        'user.passwordResetTokenExpiry',
         'user.status',
       ])
       .getOne();
@@ -417,7 +374,7 @@ export class AuthService {
   }
 
   //delete user
-  async deleteAccont(userId: string): Promise<void> {
+  async deleteAccount(userId: string): Promise<void> {
     const user = await this.userRepository.findOneBy({ userId: userId });
 
     if (!user) {

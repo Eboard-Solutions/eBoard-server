@@ -52,12 +52,12 @@ export class AuthController {
   @Public()
   @Post('reset-password')
   async resetPassword(@Body() dto: ResetPasswordDto) {
-    return this.authService.ressetPassword(dto);
+    return this.authService.resetPassword(dto);
   }
 
   @Delete('delete-account/:id')
   async deleteAccount(@Param('id') userId: string) {
-    await this.authService.deleteAccont(userId);
+    await this.authService.deleteAccount(userId);
     return { message: 'Account deleted successfully' };
   }
 }
