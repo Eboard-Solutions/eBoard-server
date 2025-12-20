@@ -89,67 +89,132 @@ export class AuthService {
 
   //login user
   async loginUser(dto: LoginDto) {
-    const org = await this.OrgRepo.findOne({
-      where: { orgCode: dto.orgCode, isActive: true },
-      // select: ['organisationId', 'orgCode', 'name', 'isActive', 'createdAt', 'updatedAt'],
-    });
+    //fetch org and user in parallel performance
+    const [org, user] = await Promise.all([
+      this.OrgRepo.findOne({
+        where: { orgCode: dto.orgCode, isActive: true },
+        select: ['organisationId', 'orgCode', 'status'],
+      }),
+      this.userRepository.findOne({
+        where: { email: dto.email },
+        select: [
+          'userId',
+          'email',
+          'password',
+          'organisationId',
+          'status',
+          'mustChangePassword',
+        ],
+      }),
+    ]);
+
+    //generic error message to prevent enumaration attacks
+    const invalidCredsError = new UnauthorizedException('Invalid credentials');
 
     if (!org) {
-      throw new UnauthorizedException('Invalid organisation code');
+      //constant-time comparison: always check password
+      await compareHashData(dto.password, '$2b$10$dummyHashToPreventTiming');
+      throw invalidCredsError;
     }
 
-    const user = await this.userRepository.findOne({
-      where: {
-        email: dto.email,
-        organisationId: org.organisationId,
-      },
-    });
+    if (!user || user.organisationId !== org.organisationId) {
+      await compareHashData(dto.password, '$2b$10$dummyHashToPreventTiming');
+      throw invalidCredsError;
+    }
 
-    if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
+    //check organisation approval before user validation
+    if (org.status !== OrgStatus.APPROVED) {
+      throw new ForbiddenException('Organisation access suspended');
+    }
+    // validate user account status
+    if (user.status === UserStatus.INVITED) {
+      throw new ForbiddenException(
+        'Account activation required. Please check your email.',
+      );
     }
 
     if (user.status !== UserStatus.ACTIVE) {
-      throw new UnauthorizedException('User account is not active');
+      throw new UnauthorizedException('Account is not active');
+    }
+
+    if (user.mustChangePassword) {
+      throw new ForbiddenException(
+        'Password change required. Please reset your password.',
+      );
     }
 
     const passwordMatch = await compareHashData(dto.password, user.password);
-
     if (!passwordMatch) {
-      throw new UnauthorizedException('Wrong Password');
+      //TODO: Implement rate limiting/account lockout here
+      //await this.loginAttemptService.recordFailure(user.userId);
+      throw invalidCredsError;
     }
 
-    const organisation = await this.OrgRepo.findOne({
-      where: {
-        organisationId: org.organisationId,
-      },
-    });
-
-    if (!organisation) {
-      throw new UnauthorizedException('Organisation not found');
-    }
-
-    if (organisation.status !== OrgStatus.APPROVED) {
-      throw new ForbiddenException('Organisation not approved');
-    }
-
-    user.lastLogin = new Date();
-    await this.userRepository.save(user);
+    //update lastlogin automatically to avoid race conditions
+    await this.userRepository.update(user.userId, { lastLogin: new Date() });
 
     return this.genTokens(user);
   }
 
   //login super admin
   async loginSuperAdmin(dto: SuperAdminLoginDto) {
+    //debugging log
+    //check if any super admin exists with given email
+    const userByEmail = await this.userRepository.findOne({
+      where: { email: dto.email },
+      select: ['userId', 'email', 'role', 'status'],
+    });
+
+    console.log('user search by email only:', {
+      found: !!userByEmail,
+      email: userByEmail?.email,
+      role: userByEmail?.role,
+      expectedRole: eROLE.SUPER_ADMIN,
+      rolesMatch: userByEmail?.role === eROLE.SUPER_ADMIN,
+    });
+
+    //check if any super admin exists (for verification)
+    const anySuperAdmin = await this.userRepository.findOne({
+      where: { role: eROLE.SUPER_ADMIN },
+      select: ['userId', 'email', 'role'],
+    });
+
+    console.log('Any super admin in DB:', {
+      exists: !!anySuperAdmin,
+      email: anySuperAdmin?.email,
+      user: anySuperAdmin?.userId,
+    });
+
     const user = await this.userRepository.findOne({
       where: {
         email: dto.email,
         role: eROLE.SUPER_ADMIN,
       },
+      select: ['userId', 'email', 'password', 'status', 'role'],
     });
 
+    //debugging log
+    console.log('Found user:', {
+      found: !!user,
+      userId: user?.userId,
+      email: user?.email,
+      hashedPassword: user?.password,
+      status: user?.status,
+      role: user?.role,
+    });
+
+    console.log('Password comparison:', {
+      inputPassword: dto.password,
+      hasStoredPassword: !!user?.password,
+      storedPasswordLength: user?.password?.length,
+    });
+
+    const invalidCredsError = new UnauthorizedException('Invalid credentials');
+
     if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
+      //timing-safe dummy comparison
+      await compareHashData(dto.password, '$2b$10$dummyHashToPreventTiming');
+      throw invalidCredsError;
     }
 
     if (user.status !== UserStatus.ACTIVE) {
@@ -158,13 +223,13 @@ export class AuthService {
 
     const passwordMatch = await compareHashData(dto.password, user.password);
 
+    console.log('Password match result:', passwordMatch);
+
     if (!passwordMatch) {
-      throw new UnauthorizedException('Wrong Password');
+      throw invalidCredsError;
     }
 
-    user.lastLogin = new Date();
-    await this.userRepository.save(user);
-
+    await this.userRepository.update(user.userId, { lastLogin: new Date() });
     return this.genTokens(user);
   }
 
