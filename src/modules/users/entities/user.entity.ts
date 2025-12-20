@@ -30,6 +30,16 @@ export class User {
   @Column({ nullable: true })
   password: string;
 
+  @Column({ default: false })
+  mustChangePassword: boolean;
+
+  @Column({
+    nullable: true,
+    type: 'timestamp',
+    default: () => 'CURRENT_TIMESTAMP',
+  })
+  passwordChangeAt: Date;
+
   @Column({
     type: 'enum',
     enum: eROLE,
