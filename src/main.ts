@@ -22,6 +22,16 @@ async function bootstrap() {
     .setDescription('The eBoard API description')
     .setVersion('1.0')
     .addTag('eBoard')
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        name: 'Authorization',
+        in: 'header',
+      },
+      'access-token',
+    )
     .build();
 
   const documentFactory = () => SwaggerModule.createDocument(app, config);
