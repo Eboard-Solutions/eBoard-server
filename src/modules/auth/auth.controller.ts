@@ -2,6 +2,10 @@ import { Body, Controller, Delete, Param, Post } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { SuperAdminLoginDto } from './dto/superAdmin-login.dto';
+import { ForgotPasswordDto } from './dto/fogotPassword.dto';
+import { ForgotPasswordSuperAdminDto } from './dto/fogotPassword.dto';
+import { Public } from './decorators/public.decorator';
+import { ResetPasswordDto } from './dto/resetPassword.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -30,6 +34,25 @@ export class AuthController {
     rt: string,
   ): Promise<{ rt: string }> {
     return this.authService.refreshTokens(userId, rt);
+  }
+
+  //forgot password: normal user
+  @Post('forgot-password')
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
+  }
+
+  //forgot password: super admin
+  @Post('forgot-password/super-admin')
+  async ForgotPasswordSuperAdmin(@Body() dto: ForgotPasswordSuperAdminDto) {
+    return this.authService.ForgotPasswordSuperAdmin(dto);
+  }
+
+  //reset password( common endpoint)
+  @Public()
+  @Post('reset-password')
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.ressetPassword(dto);
   }
 
   @Delete('delete-account/:id')
