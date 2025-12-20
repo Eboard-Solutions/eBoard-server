@@ -14,6 +14,12 @@ import { LoginDto } from './dto/login.dto';
 import { OrgStatus, UserStatus } from 'src/common/enums/status.enum';
 import { SuperAdminLoginDto } from './dto/superAdmin-login.dto';
 import { eROLE } from 'src/common/enums/role.enums';
+import {
+  ForgotPasswordDto,
+  ForgotPasswordSuperAdminDto,
+} from './dto/fogotPassword.dto';
+import { ResetPasswordDto } from './dto/resetPassword.dto';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class AuthService {
@@ -24,6 +30,11 @@ export class AuthService {
     private readonly configService: ConfigService,
     private dataSource: DataSource,
   ) {}
+
+  //generate reset token
+  private generateResetToken(): string {
+    return crypto.randomBytes(32).toString('hex');
+  }
 
   //generate access tokens and refresh tokens
   private async genTokens(user: User): Promise<{ at: string; rt: string }> {
@@ -241,6 +252,168 @@ export class AuthService {
       throw new UnauthorizedException('User not found');
     }
     await this.userRepository.update(userId, { refreshToken: undefined });
+  }
+
+  //forgot password for normal user
+  async forgotPassword(
+    forgotDto: ForgotPasswordDto,
+  ): Promise<{ message: string }> {
+    const [org, user] = await Promise.all([
+      this.OrgRepo.findOne({
+        where: { orgCode: forgotDto.orgCode, isActive: true },
+        select: ['organisationId', 'orgCode', 'status'],
+      }),
+      this.userRepository.findOne({
+        where: { email: forgotDto.email },
+        select: [
+          'userId',
+          'email',
+          'organisationId',
+          'status',
+          'firstName',
+          'lastName',
+        ],
+      }),
+    ]);
+
+    //generic response message to prevent enumeration attacks
+    const successMessage = {
+      message:
+        'If the email is registered, a password reset link has been sent.',
+    };
+
+    //check if org exists
+    if (!org) {
+      console.log(
+        `Password reset requested for non-existing org code: ${forgotDto.orgCode}`,
+      );
+      return successMessage;
+    }
+
+    //check if user exists and belongs to the org
+    if (!user || user.organisationId !== org.organisationId) {
+      console.log(
+        `Password reset requested for non-existing user or mismatched org. Email: ${forgotDto.email}, OrgCode: ${forgotDto.orgCode}`,
+      );
+      return successMessage;
+    }
+
+    //don't allow password reset for non-active users
+    if (user.status !== UserStatus.ACTIVE) {
+      console.log(
+        `Password reset requested for non-active user. UserId: ${user.userId}, Status: ${user.status}`,
+      );
+      return successMessage;
+    }
+
+    //generate reset token
+    const resetToken = this.generateResetToken();
+    const hashedToken = await hashData(resetToken);
+    const expiryDate = new Date(Date.now() + 60 * 60 * 1000); // 1 hour from now
+
+    await this.userRepository.update(user.userId, {
+      passwordResetToken: hashedToken,
+      passwordResetTokenExpiry: expiryDate, //1 hour expiry
+    });
+
+    //TODO: Send password reset email with the resetToken
+    console.log(
+      `Password reset token for userId ${user.userId}: ${resetToken} (valid for 1 hour)`,
+    );
+
+    return successMessage;
+  }
+
+  //forgot password for super admin
+  async ForgotPasswordSuperAdmin(
+    dto: ForgotPasswordSuperAdminDto,
+  ): Promise<{ message: string }> {
+    const user = await this.userRepository.findOne({
+      where: { email: dto.email, role: eROLE.SUPER_ADMIN },
+      select: ['userId', 'email', 'status', 'firstName', 'lastName'],
+    });
+
+    //generic msg
+    const successMessage = {
+      message:
+        'if the user exists a password reset has been sent to there email',
+    };
+
+    if (!user) {
+      console.log(
+        `Super admin password reset attempted for non-existing user: ${dto.email}`,
+      );
+      return successMessage;
+    }
+    if (user.status !== UserStatus.ACTIVE) {
+      console.log(
+        `Super admin password reset attempted for ${user.status} user: ${dto.email}`,
+      );
+      return successMessage;
+    }
+
+    const resetToken = this.generateResetToken();
+    const hashedToken = await hashData(resetToken);
+    const expiryDate = new Date(Date.now() + 60 * 60 * 1000);
+
+    await this.userRepository.update(user.userId, {
+      passwordResetToken: hashedToken,
+      passwordResetTokenExpiry: expiryDate,
+    });
+
+    //TODO: send email
+    console.log(
+      `Super admin password reset token generated for: ${user.email}`,
+    );
+    console.debug(`Reset token for ${user.email}: ${resetToken}`);
+
+    return successMessage;
+  }
+
+  //reset password
+  async ressetPassword(dto: ResetPasswordDto): Promise<{ message: string }> {
+    const hashedToken = await hashData(dto.token);
+
+    //find user with valid token
+    const user = await this.userRepository
+      .createQueryBuilder('user')
+      .where('user.passwordResetToken = :token', { token: hashedToken })
+      .andWhere('user.passwordResetExpiry > :now', { now: new Date() })
+      .select([
+        'user.userId',
+        'user.email',
+        'user.passwordResetToken',
+        'user.passwordResetExpiry',
+        'user.status',
+      ])
+      .getOne();
+
+    if (!user) {
+      throw new UnauthorizedException('Invalid or expired reset');
+    }
+
+    if (user.status !== UserStatus.ACTIVE) {
+      throw new UnauthorizedException('Account is not active');
+    }
+
+    //hash new password
+    const hashedPassword = await hashData(dto.newPassword);
+
+    //update password and clear reset token
+    await this.userRepository.update(user.userId, {
+      password: hashedPassword,
+      passwordResetToken: undefined,
+      passwordResetTokenExpiry: undefined,
+      mustChangePassword: false,
+      passwordChangeAt: new Date(),
+      //clear rt to force re-login
+      refreshToken: undefined,
+    });
+
+    console.log(`Password reset successful for user: ${user.email}`);
+    return {
+      message: 'Password reset succesful. please login with your new password',
+    };
   }
 
   //delete user
