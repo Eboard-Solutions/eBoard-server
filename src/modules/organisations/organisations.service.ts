@@ -1,7 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 // import { UpdateOrganisationDto } from './dto/update-organisation.dto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { Organisation } from './entities/organisation.entity';
 import { User } from '../users/entities/user.entity';
 import { RegisterOrganisationDto } from './dto/register-organisation.dto';
@@ -9,6 +14,7 @@ import { OrgStatus, UserStatus } from 'src/common/enums/status.enum';
 import { randomBytes } from 'crypto';
 import { eROLE } from 'src/common/enums/role.enums';
 import * as bcrypt from 'bcrypt';
+import { ApproveOrganisationDto } from './dto/approve-organisation.dto';
 
 function generateOrgCode(): string {
   const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -31,61 +37,191 @@ export class OrganisationsService {
     @InjectRepository(User) private readonly userRepo: Repository<User>,
   ) {}
 
-  // Create a new organisation
-  async registerOrganisation(dto: RegisterOrganisationDto) {
-    const organisation = this.orgRepo.create({
+  //register organisation
+  async registerOrganisation(
+    userId: string,
+    dto: RegisterOrganisationDto,
+  ): Promise<{ message: string; organisationId: string }> {
+    //verify user is an orgAdmin with no organisation yet
+    const user = await this.userRepo.findOne({
+      where: { userId },
+      select: [
+        'userId',
+        'email',
+        'role',
+        'organisationId',
+        'status',
+        'firstName',
+      ],
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    if (user.role !== eROLE.ORG_ADMIN) {
+      throw new NotFoundException(
+        'Only organisation admins can register an organisation',
+      );
+    }
+
+    if (user.organisationId) {
+      throw new NotFoundException(
+        'You are already associated with an organisation',
+      );
+    }
+
+    //check if org name or email already exists
+    const existsOrg = await this.orgRepo.findOne({
+      where: { OrgName: dto.organisationName },
+    });
+
+    if (existsOrg) {
+      throw new NotFoundException('Organisation name already exists');
+    }
+
+    //create pending organisation
+    const newOrganisation = this.orgRepo.create({
       OrgName: dto.organisationName,
-      orgCode: generateOrgCode(),
+      description: dto.description,
+      address: dto.address,
+      OrgEmail: dto.OrgEmail,
+      phoneNumber: dto.phoneNumber,
+      websiteUrl: dto.websiteUrl,
+      logoUrl: dto.logoUrl,
+      orgCode: null, //to be generated upon approval
       status: OrgStatus.PENDING,
     });
 
-    await this.orgRepo.save(organisation);
+    const savedOrg = await this.orgRepo.save(newOrganisation);
 
-    const tempPassword = randomBytes(8).toString('hex');
-
-    const adminUser = this.userRepo.create({
-      firstName: dto.adminFirstName,
-      lastName: dto.adminLastName,
-      email: dto.adminEmail,
-      role: eROLE.ORG_ADMIN,
-      isOrganisationAdmin: true,
-      organisationId: organisation.organisationId,
-      password: await bcrypt.hash(tempPassword, 10),
+    //link user to organisation
+    await this.userRepo.update(userId, {
+      organisationId: savedOrg.organisationId,
       status: UserStatus.PENDING,
     });
 
-    await this.userRepo.save(adminUser);
+    console.log(
+      `Organisation registered: ${dto.organisationName} by ${user.email} (status: PENDING)`,
+    );
 
-    //TODO: email admin + notify superAdmin
-    console.log('Temp admin password:', tempPassword);
+    //TODO: send notification to superadmins for approval
+    console.log(
+      `Notification: New organisation registration pending approval: ${dto.organisationName}`,
+    );
 
     return {
-      message: 'Organisation submitted for approval',
+      message: 'Organization registered successfully. Awaiting admin approval.',
+      organisationId: savedOrg.organisationId,
     };
   }
 
   //approve organisation
-  async approveOrganisation(organisationId: string) {
-    const organisation = await this.orgRepo.findOneBy({ organisationId });
+  async approveOrganisation(
+    superAdminId: string,
+    organisationId: string,
+    dto: ApproveOrganisationDto,
+  ): Promise<{ message: string; orgCode?: string }> {
+    //verify superadmin
+    const superAdmin = await this.userRepo.findOne({
+      where: { userId: superAdminId, role: eROLE.SUPER_ADMIN },
+    });
 
-    if (!organisation) {
-      throw new Error('Organisation not found');
+    if (!superAdmin) {
+      throw new ForbiddenException(
+        'Only super admins can approve organisations',
+      );
     }
 
-    organisation.status = OrgStatus.APPROVED;
-    await this.orgRepo.save(organisation);
+    //fetch organisation
+    const organisation = await this.orgRepo.findOne({
+      where: { organisationId },
+      relations: ['users'],
+    });
 
-    await this.userRepo.update(
-      {
-        organisationId,
-        isOrganisationAdmin: true,
-      },
-      {
-        status: UserStatus.ACTIVE,
-      },
-    );
+    if (!organisation) {
+      throw new NotFoundException('Organisation not found');
+    }
 
-    return { message: 'Organisation approved successfully' };
+    if (organisation.status !== OrgStatus.PENDING) {
+      throw new BadRequestException(
+        `Organisation is already ${organisation.status.toLowerCase()}`,
+      );
+    }
+
+    //validate rejection reason
+    if (dto.status === OrgStatus.REJECTED && !dto.rejectionReason) {
+      throw new BadRequestException('Rejection reason is required');
+    }
+
+    let orgCode: string | null = null;
+
+    if (dto.status === OrgStatus.APPROVED) {
+      //generate unique org code
+      orgCode = generateOrgCode();
+
+      //update organisation
+      await this.orgRepo.update(organisationId, {
+        status: OrgStatus.APPROVED,
+        orgCode,
+        approvedBy: superAdminId,
+        approvedAt: new Date(),
+      });
+
+      await this.userRepo.update(
+        {
+          organisationId,
+          role: eROLE.ORG_ADMIN,
+        },
+        {
+          status: UserStatus.ACTIVE,
+        },
+      );
+
+      console.log(
+        `Organisation approved: ${organisation.OrgName} (OrgCode: ${orgCode}) by ${superAdmin.email}`,
+      );
+
+      //send approval email to org admin
+      const orgAdmins = organisation.users.filter(
+        (u) => u.role === eROLE.ORG_ADMIN,
+      );
+
+      for (const admin of orgAdmins) {
+        //TODO: send Approval email
+        console.log(
+          `Email sent to ${admin.email}: Your organisation "${organisation.OrgName}" has been approved. Your organisation code is ${orgCode}.`,
+        );
+      }
+
+      return { message: 'Organisation approved successfully', orgCode };
+    } else {
+      //reject organisation
+      await this.orgRepo.update(organisationId, {
+        status: OrgStatus.REJECTED,
+        rejectionReason: dto.rejectionReason,
+        approvedBy: superAdminId,
+        approvedAt: new Date(),
+      });
+
+      console.log(
+        `Organisation rejected: ${organisation.OrgName} by ${superAdmin.email}. Reason: ${dto.rejectionReason}`,
+      );
+
+      //send rejection email to org admin
+      const orgAdmins = organisation.users.filter(
+        (u) => u.role === eROLE.ORG_ADMIN,
+      );
+
+      for (const admin of orgAdmins) {
+        //TODO: send Rejection email
+        console.log(
+          `Email sent to ${admin.email}: Your organisation "${organisation.OrgName}" has been rejected. Reason: ${dto.rejectionReason}.`,
+        );
+      }
+
+      return { message: 'Organisation rejected successfully' };
+    }
   }
 
   async findAll(): Promise<Organisation[]> {
