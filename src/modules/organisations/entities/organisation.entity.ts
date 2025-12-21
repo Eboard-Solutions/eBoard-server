@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { OneToMany } from 'typeorm/decorator/relations/OneToMany';
@@ -16,8 +17,12 @@ export class Organisation {
   @Column({ unique: true })
   OrgName: string;
 
-  @Column({ unique: true })
-  orgCode: string;
+  @Column({ unique: true, nullable: true })
+  @Index()
+  orgCode: string | null;
+
+  @Column({ unique: true, nullable: true })
+  OrgEmail: string;
 
   @Column({
     nullable: true,
@@ -31,7 +36,7 @@ export class Organisation {
   phoneNumber: string;
 
   @Column({ nullable: true })
-  website_url: string;
+  websiteUrl: string;
 
   @Column({ nullable: true })
   logoUrl: string;
@@ -53,6 +58,16 @@ export class Organisation {
     default: OrgStatus.PENDING,
   })
   status: OrgStatus;
+
+  //Approval metadata
+  @Column({ nullable: true, type: 'uuid' })
+  approvedBy: string | null;
+
+  @Column({ nullable: true, type: 'timestamp' })
+  approvedAt: Date | null;
+
+  @Column({ nullable: true, type: 'uuid' })
+  rejectionReason: string | null;
 
   @CreateDateColumn({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   createdAt: Date;
