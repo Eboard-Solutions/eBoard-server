@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   UnauthorizedException,
@@ -20,6 +21,7 @@ import {
 } from './dto/fogotPassword.dto';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
 import * as crypto from 'crypto';
+import { RegisterOrgAdminDto } from './dto/registerOrgAdmin.dto';
 
 @Injectable()
 export class AuthService {
@@ -98,13 +100,49 @@ export class AuthService {
     return this.genTokens(foundUser);
   }
 
+  //register organisation admin
+  async signup(dto: RegisterOrgAdminDto): Promise<{ message: string }> {
+    //check if email exists(global check)
+    const existingUser = await this.userRepository.findOne({
+      where: { email: dto.email },
+    });
+
+    if (existingUser) {
+      throw new ConflictException('Email already registered');
+    }
+
+    //hash password
+    const hashedPassword = await hashData(dto.password);
+
+    //create pending org (no organisation yet)
+    const orgAdmin = this.userRepository.create({
+      firstName: dto.firstName,
+      lastName: dto.lastName,
+      email: dto.email,
+      password: hashedPassword,
+      role: eROLE.ORG_ADMIN,
+      status: UserStatus.PENDING,
+      organisationId: null,
+      mustChangePassword: false,
+    });
+
+    await this.userRepository.save(orgAdmin);
+
+    console.log(`OrgAdmin registered: ${dto.email} (pending org creation)`);
+
+    return {
+      message:
+        'Account created successfully. please your organisation to continue.',
+    };
+  }
+
   //login user
   async loginUser(dto: LoginDto) {
     //fetch org and user in parallel performance
     const [org, user] = await Promise.all([
       this.OrgRepo.findOne({
         where: { orgCode: dto.orgCode, isActive: true },
-        select: ['organisationId', 'orgCode', 'status'],
+        select: ['organisationId', 'orgCode', 'OrgName', 'status'],
       }),
       this.userRepository.findOne({
         where: { email: dto.email },
@@ -114,6 +152,7 @@ export class AuthService {
           'password',
           'organisationId',
           'status',
+          'role',
           'mustChangePassword',
         ],
       }),
@@ -135,7 +174,9 @@ export class AuthService {
 
     //check organisation approval before user validation
     if (org.status !== OrgStatus.APPROVED) {
-      throw new ForbiddenException('Organisation access suspended');
+      throw new ForbiddenException(
+        `Organisation access ${org.status.toLowerCase()}. please contact support`,
+      );
     }
     // validate user account status
     if (user.status === UserStatus.INVITED) {
