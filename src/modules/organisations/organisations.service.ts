@@ -6,14 +6,12 @@ import {
 } from '@nestjs/common';
 // import { UpdateOrganisationDto } from './dto/update-organisation.dto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Not, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { Organisation } from './entities/organisation.entity';
 import { User } from '../users/entities/user.entity';
 import { RegisterOrganisationDto } from './dto/register-organisation.dto';
 import { OrgStatus, UserStatus } from 'src/common/enums/status.enum';
-import { randomBytes } from 'crypto';
 import { eROLE } from 'src/common/enums/role.enums';
-import * as bcrypt from 'bcrypt';
 import { ApproveOrganisationDto } from './dto/approve-organisation.dto';
 
 function generateOrgCode(): string {
@@ -168,6 +166,7 @@ export class OrganisationsService {
         approvedAt: new Date(),
       });
 
+      //activate all org admins
       await this.userRepo.update(
         {
           organisationId,
@@ -224,17 +223,41 @@ export class OrganisationsService {
     }
   }
 
+  //get pending organisations
+  async getPendingOrganisations(): Promise<Organisation[]> {
+    return this.orgRepo.find({
+      where: { status: OrgStatus.PENDING },
+      relations: ['users'],
+      select: [
+        'organisationId',
+        'OrgName',
+        'description',
+        'address',
+        'OrgEmail',
+        'phoneNumber',
+        'websiteUrl',
+        'createdAt',
+      ],
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  //get organisation by id
+  async getOrganisation(organisationId: string) {
+    const org = await this.orgRepo.findOne({
+      where: { organisationId },
+      relations: ['users'],
+    });
+
+    if (!org) throw new NotFoundException('Organisation not found');
+
+    return org;
+  }
+
+  //get all organisations
   async findAll(): Promise<Organisation[]> {
     return this.orgRepo.find();
   }
-
-  findOne(id: number) {
-    return `This action returns a #${id} organisation`;
-  }
-
-  // update(id: number, updateOrganisationDto: UpdateOrganisationDto) {
-  //   return `This action updates a #${id} organisation`;
-  // }
 
   remove(id: number) {
     return `This action removes a #${id} organisation`;
