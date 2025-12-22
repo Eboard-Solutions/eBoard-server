@@ -132,7 +132,7 @@ export class AuthService {
 
     return {
       message:
-        'Account created successfully. please your organisation to continue.',
+        'Account created successfully. please register your organisation to continue.',
     };
   }
 
