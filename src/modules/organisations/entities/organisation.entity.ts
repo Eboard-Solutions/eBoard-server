@@ -17,7 +17,7 @@ export class Organisation {
   @Column({ unique: true })
   OrgName: string;
 
-  @Column({ unique: true, nullable: true })
+  @Column({ unique: true, nullable: true, type: 'varchar', length: 20 })
   @Index()
   orgCode: string | null;
 
@@ -25,6 +25,7 @@ export class Organisation {
   OrgEmail: string;
 
   @Column({
+    type: 'text',
     nullable: true,
   })
   description: string;

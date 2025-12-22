@@ -12,6 +12,7 @@ import { RegisterOrganisationDto } from './dto/register-organisation.dto';
 import { ApproveOrganisationDto } from './dto/approve-organisation.dto';
 import { eROLE } from 'src/common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { GetUser } from '../auth/decorators/get-user.decorator';
 // import { UpdateOrganisationDto } from './dto/update-organisation.dto';
 
 @Controller('organisations')
@@ -19,24 +20,45 @@ export class OrganisationsController {
   constructor(private readonly organisationsService: OrganisationsService) {}
 
   @Post('register')
-  register(@Body() dto: RegisterOrganisationDto) {
-    return this.organisationsService.registerOrganisation(dto);
+  @Roles(eROLE.ORG_ADMIN)
+  registerOrganisation(
+    @GetUser('userId') userId: string,
+    @Body() dto: RegisterOrganisationDto,
+  ) {
+    return this.organisationsService.registerOrganisation(userId, dto);
   }
 
   @Roles(eROLE.SUPER_ADMIN)
-  @Patch('organisations/approve')
-  approve(@Body() dto: ApproveOrganisationDto) {
-    return this.organisationsService.approveOrganisation(dto.organisationId);
+  @Patch(':id/approve')
+  async approveOrganisation(
+    @GetUser('userId') superAdminId: string,
+    @Param('id') organisationId: string,
+    @Body() dto: ApproveOrganisationDto,
+  ) {
+    return this.organisationsService.approveOrganisation(
+      superAdminId,
+      organisationId,
+      dto,
+    );
+  }
+
+  //get pending organisations
+  @Get('pending')
+  @Roles(eROLE.SUPER_ADMIN)
+  async getPendingOrganisations() {
+    return this.organisationsService.getPendingOrganisations();
+  }
+
+  //get organisation details
+  @Get(':id')
+  @Roles(eROLE.SUPER_ADMIN)
+  async getOrganisation(@Param('id') organisationId: string) {
+    return this.organisationsService.getOrganisation(organisationId);
   }
 
   @Get()
   findAll() {
     return this.organisationsService.findAll();
-  }
-
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.organisationsService.findOne(+id);
   }
 
   @Patch(':id')

@@ -6,10 +6,17 @@ import { ForgotPasswordDto } from './dto/fogotPassword.dto';
 import { ForgotPasswordSuperAdminDto } from './dto/fogotPassword.dto';
 import { Public } from './decorators/public.decorator';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
+import { RegisterOrgAdminDto } from './dto/registerOrgAdmin.dto';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Public()
+  @Post('register/org-admin')
+  async registerOrgAdmin(@Body() dto: RegisterOrgAdminDto) {
+    return this.authService.signup(dto);
+  }
 
   @Post('login')
   async login(@Body() dto: LoginDto) {
