@@ -22,6 +22,7 @@ import {
 import { ResetPasswordDto } from './dto/resetPassword.dto';
 import * as crypto from 'crypto';
 import { RegisterOrgAdminDto } from './dto/registerOrgAdmin.dto';
+import { LoginOrgAdminDto } from './dto/loginOrgAdmin.dto';
 
 @Injectable()
 export class AuthService {
@@ -114,14 +115,14 @@ export class AuthService {
     //hash password
     const hashedPassword = await hashData(dto.password);
 
-    //create pending org (no organisation yet)
+    //create active org (no organisation yet)
     const orgAdmin = this.userRepository.create({
       firstName: dto.firstName,
       lastName: dto.lastName,
       email: dto.email,
       password: hashedPassword,
       role: eROLE.ORG_ADMIN,
-      status: UserStatus.PENDING,
+      status: UserStatus.ACTIVE,
       organisationId: null,
       mustChangePassword: false,
     });
@@ -185,6 +186,13 @@ export class AuthService {
       );
     }
 
+    // Check user status
+    if (user.status === UserStatus.PENDING) {
+      throw new ForbiddenException(
+        'Your organization is pending approval. You will be notified once approved.',
+      );
+    }
+
     if (user.status !== UserStatus.ACTIVE) {
       throw new UnauthorizedException('Account is not active');
     }
@@ -206,6 +214,70 @@ export class AuthService {
     await this.userRepository.update(user.userId, { lastLogin: new Date() });
 
     return this.genTokens(user);
+  }
+
+  //login Org admin
+  async loginOrgAdmin(dto: LoginOrgAdminDto) {
+    const user = await this.userRepository.findOne({
+      where: {
+        email: dto.email,
+        role: eROLE.ORG_ADMIN,
+      },
+      select: [
+        'userId',
+        'email',
+        'password',
+        'status',
+        'role',
+        'organisationId',
+        'mustChangePassword',
+        'firstName',
+        'lastName',
+      ],
+      relations: ['organisation'],
+    });
+
+    const invalidCredsError = new UnauthorizedException('Invalid credentials');
+
+    if (!user) {
+      await compareHashData(dto.password, '$2b$10$dummyHashToPreventTiming');
+      throw invalidCredsError;
+    }
+
+    //allow login regardless of org status
+    if (
+      user.status === UserStatus.PENDING ||
+      user.status === UserStatus.SUSPENDED
+    ) {
+      throw new UnauthorizedException('Account is not active');
+    }
+
+    if (user.mustChangePassword) {
+      throw new ForbiddenException('Password change required');
+    }
+
+    const passwordMatch = await compareHashData(dto.password, user.password);
+
+    if (!passwordMatch) throw invalidCredsError;
+
+    await this.userRepository.update(user.userId, { lastLogin: new Date() });
+
+    //generate tokens for additional metadata
+    const tokens = await this.genTokens(user);
+
+    return {
+      ...tokens,
+      user: {
+        userId: user.userId,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        role: user.role,
+        hasOrganisation: !!user.organisationId,
+        organisationStatus: user.organisation?.status || null,
+        orgCode: user.organisation?.orgCode || null,
+      },
+    };
   }
 
   //login super admin
