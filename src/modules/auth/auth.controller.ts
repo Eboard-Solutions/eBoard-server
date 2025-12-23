@@ -7,6 +7,7 @@ import { ForgotPasswordSuperAdminDto } from './dto/fogotPassword.dto';
 import { Public } from './decorators/public.decorator';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { RegisterOrgAdminDto } from './dto/registerOrgAdmin.dto';
+import { LoginOrgAdminDto } from './dto/loginOrgAdmin.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -27,6 +28,12 @@ export class AuthController {
   @Post('super-admin/login')
   async superAdminLogin(@Body() dto: SuperAdminLoginDto) {
     return this.authService.loginSuperAdmin(dto);
+  }
+
+  //orgAdmin login
+  @Post('org-admin/login')
+  async loginOrgAdmin(@Body() dto: LoginOrgAdminDto) {
+    return this.authService.loginOrgAdmin(dto);
   }
 
   @Post('logout/:id')
