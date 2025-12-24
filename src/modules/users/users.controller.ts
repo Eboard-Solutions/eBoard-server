@@ -9,11 +9,13 @@ import { CreateSuperAdminDto } from './dto/create-superAdmin.dto';
 import { Public } from '../auth/decorators/public.decorator';
 import { eROLE } from 'src/common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { ApiBearerAuth } from '@nestjs/swagger';
 // import { ApiTags } from '@nestjs/swagger';
 // import { InjectRepository } from '@nestjs/typeorm';
 // import { Repository } from 'typeorm';
 // import { User } from './entities/user.entity';
 
+@ApiBearerAuth('access-token')
 @Controller('user')
 @UseGuards(AtGuard, RolesGuard)
 export class UsersController {
