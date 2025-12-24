@@ -72,11 +72,11 @@ export class AuthService {
   }
 
   //refresh tokens
-  async refreshTokens(
-    userId: string,
-    rt: string,
-  ): Promise<{ at: string; rt: string }> {
-    const foundUser = await this.userRepository.findOneBy({ userId: userId });
+  async refreshTokens(userId: string, rt: string) {
+    const foundUser = await this.userRepository.findOne({
+      where: { userId },
+      select: ['userId', 'email', 'role', 'refreshToken', 'status'],
+    });
 
     if (!foundUser || !foundUser.refreshToken) {
       throw new UnauthorizedException('Access Denied');
@@ -98,6 +98,9 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
+    await this.userRepository.update(foundUser.userId, {
+      lastLogin: new Date(),
+    });
     return this.genTokens(foundUser);
   }
 
@@ -213,7 +216,7 @@ export class AuthService {
     //update lastlogin automatically to avoid race conditions
     await this.userRepository.update(user.userId, { lastLogin: new Date() });
 
-    return this.genTokens(user);
+    // return this.genTokens(user);
   }
 
   //login Org admin
@@ -244,12 +247,18 @@ export class AuthService {
       throw invalidCredsError;
     }
 
-    //allow login regardless of org status
-    if (
-      user.status === UserStatus.PENDING ||
-      user.status === UserStatus.SUSPENDED
-    ) {
-      throw new UnauthorizedException('Account is not active');
+    // //allow login regardless of org status
+    // if (
+    //   user.status === UserStatus.PENDING ||
+    //   user.status === UserStatus.SUSPENDED
+    // ) {
+    //   throw new UnauthorizedException('Account is not active');
+    // }
+    const allowedStatuses = [UserStatus.ACTIVE, UserStatus.PENDING];
+
+    if (!allowedStatuses.includes(user.status)) {
+      throw new UnauthorizedException(`
+        Account is ${user.status.toLowerCase()}. Please contact support.`);
     }
 
     if (user.mustChangePassword) {
