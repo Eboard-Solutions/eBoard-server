@@ -1,4 +1,12 @@
-import { Body, Controller, Delete, Param, Post } from '@nestjs/common';
+import {
+  // BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { SuperAdminLoginDto } from './dto/superAdmin-login.dto';
@@ -8,7 +16,9 @@ import { Public } from './decorators/public.decorator';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
 import { RegisterOrgAdminDto } from './dto/registerOrgAdmin.dto';
 import { LoginOrgAdminDto } from './dto/loginOrgAdmin.dto';
-
+// import { ApiQuery } from '@nestjs/swagger';
+import { RtGuard } from './guards';
+import { GetUser } from './decorators/get-user.decorator';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -42,13 +52,25 @@ export class AuthController {
     return { message: 'Logged out successfully' };
   }
 
-  @Post('refresh-tokens/:id')
+  @Public()
+  @UseGuards(RtGuard)
+  @Post('refresh-tokens')
   refreshTokens(
-    @Param('id') userId: string,
+    @GetUser('userId') userId: string,
     rt: string,
   ): Promise<{ rt: string }> {
     return this.authService.refreshTokens(userId, rt);
   }
+
+  // @Public()
+  // @ApiQuery({ name: 'id', type: String, description: 'user id' })
+  // @Post('/refresh-token')
+  // async refeshTokens(@Body() refreshBody: { userId: string; rt: string }) {
+  //   if (!refreshBody.userId || !refreshBody.rt) {
+  //     throw new BadRequestException('userId and refreshToken are required');
+  //   }
+  //   return this.authService.refreshTokens(refreshBody.userId, refreshBody.rt);
+  // }
 
   //forgot password: normal user
   @Post('forgot-password')

@@ -3,7 +3,7 @@ import { Transform } from 'class-transformer';
 import { IsEmail, IsString } from 'class-validator';
 
 export class LoginOrgAdminDto {
-  @ApiProperty({ example: "jane@example.com" })
+  @ApiProperty({ example: 'jane@example.com' })
   @IsEmail()
   @Transform(({ value }: { value: string }) => value?.toLowerCase())
   email: string;

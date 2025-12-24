@@ -40,6 +40,10 @@ export class OrganisationsService {
     userId: string,
     dto: RegisterOrganisationDto,
   ): Promise<{ message: string; organisationId: string }> {
+    //validate userId parameter
+    if (!userId) {
+      throw new BadRequestException('User ID is required');
+    }
     //verify user is an orgAdmin with no organisation yet
     const user = await this.userRepo.findOne({
       where: { userId },
@@ -94,10 +98,13 @@ export class OrganisationsService {
     const savedOrg = await this.orgRepo.save(newOrganisation);
 
     //link user to organisation
-    await this.userRepo.update(userId, {
-      organisationId: savedOrg.organisationId,
-      status: UserStatus.PENDING,
-    });
+    await this.userRepo.update(
+      { userId },
+      {
+        organisationId: savedOrg.organisationId,
+        status: UserStatus.PENDING,
+      },
+    );
 
     console.log(
       `Organisation registered: ${dto.organisationName} by ${user.email} (status: PENDING)`,

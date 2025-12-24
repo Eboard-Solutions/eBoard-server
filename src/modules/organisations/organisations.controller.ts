@@ -6,6 +6,8 @@ import {
   Patch,
   Param,
   Delete,
+  BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 import { OrganisationsService } from './organisations.service';
 import { RegisterOrganisationDto } from './dto/register-organisation.dto';
@@ -13,9 +15,13 @@ import { ApproveOrganisationDto } from './dto/approve-organisation.dto';
 import { eROLE } from 'src/common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { GetUser } from '../auth/decorators/get-user.decorator';
+import { ApiBearerAuth } from '@nestjs/swagger';
+import { AtGuard, RolesGuard } from '../auth/guards';
 // import { UpdateOrganisationDto } from './dto/update-organisation.dto';
 
+@ApiBearerAuth('access-token')
 @Controller('organisations')
+@UseGuards(AtGuard, RolesGuard)
 export class OrganisationsController {
   constructor(private readonly organisationsService: OrganisationsService) {}
 
@@ -23,8 +29,17 @@ export class OrganisationsController {
   @Roles(eROLE.ORG_ADMIN)
   registerOrganisation(
     @GetUser('userId') userId: string,
+    @GetUser() fullUser: any, //for debugging to be removed
     @Body() dto: RegisterOrganisationDto,
   ) {
+    //console logs
+    console.log('Register org - userId:', userId);
+    console.log('Register org - fullUser:', fullUser);
+
+    if (!userId) {
+      throw new BadRequestException('User Id not found in token');
+    }
+
     return this.organisationsService.registerOrganisation(userId, dto);
   }
 
