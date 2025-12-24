@@ -7,8 +7,8 @@ import { User } from './entities/user.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { CreateUserDto } from './dto/create-user.dto';
-import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
+import { hashData } from '../../common/helper/hashdata.helper';
 import { OrgStatus, UserStatus } from 'src/common/enums/status.enum';
 import { CreateSuperAdminDto } from './dto/create-superAdmin.dto';
 import { eROLE } from 'src/common/enums/role.enums';
@@ -22,12 +22,6 @@ export class UsersService {
     @InjectRepository(Organisation)
     private organisationService: Repository<Organisation>,
   ) {}
-
-  //hash password utility
-  private async hashPassword(password: string): Promise<string> {
-    const salt = await bcrypt.genSalt(10);
-    return await bcrypt.hash(password, salt);
-  }
 
   //remove sensitive data
   private removeSensitiveData(
@@ -66,7 +60,7 @@ export class UsersService {
 
     //generate temporary password
     const tempPassword = this.generateTempPassword();
-    const hashedPassword = await this.hashPassword(tempPassword);
+    const hashedPassword = await hashData(tempPassword);
 
     //create new user
     const newUser = this.userRepository.create({
@@ -110,7 +104,7 @@ export class UsersService {
     await queryRunner.startTransaction();
 
     try {
-      const hashedPassword = await this.hashPassword(dto.password);
+      const hashedPassword = await hashData(dto.password);
 
       const superAdmin = this.userRepository.create({
         firstName: dto.firstName,
