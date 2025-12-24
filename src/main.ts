@@ -1,6 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { ClassSerializerInterceptor } from '@nestjs/common';
+import { ClassSerializerInterceptor, ValidationPipe } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 // import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
@@ -12,6 +12,18 @@ async function bootstrap() {
   //api versioning
   app.setGlobalPrefix('api/v1');
 
+  //validation pipe
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true, //strip properties that do not have any decorators
+      forbidNonWhitelisted: true,
+      transform: true,
+      transformOptions: {
+        enableImplicitConversion: true, //allows implicit conversion of types
+      },
+    }),
+  );
+
   //global exception filters
   // app.useGlobalFilters(new AllExceptionsFilter());
   app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
@@ -22,6 +34,7 @@ async function bootstrap() {
     .setDescription('The eBoard API description')
     .setVersion('1.0')
     .addTag('eBoard')
+    .addTag('Auth', '🔐 Authentication endpoints')
     .addBearerAuth(
       {
         type: 'http',
