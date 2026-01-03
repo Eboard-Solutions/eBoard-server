@@ -19,6 +19,7 @@ import { LoginOrgAdminDto } from './dto/loginOrgAdmin.dto';
 // import { ApiQuery } from '@nestjs/swagger';
 import { RtGuard } from './guards';
 import { GetUser } from './decorators/get-user.decorator';
+import { Throttle } from '@nestjs/throttler';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -29,6 +30,7 @@ export class AuthController {
     return this.authService.signup(dto);
   }
 
+  @Throttle({ auth: { limit: 5, ttl: 60000 } })
   @Post('login')
   async login(@Body() dto: LoginDto) {
     return this.authService.loginUser(dto);
@@ -73,12 +75,15 @@ export class AuthController {
   // }
 
   //forgot password: normal user
+
+  @Throttle({ auth: { limit: 3, ttl: 60000 } })
   @Post('forgot-password')
   async forgotPassword(@Body() dto: ForgotPasswordDto) {
     return this.authService.forgotPassword(dto);
   }
 
   //forgot password: super admin
+  @Throttle({ auth: { limit: 3, ttl: 60000 } })
   @Post('forgot-password/super-admin')
   async ForgotPasswordSuperAdmin(@Body() dto: ForgotPasswordSuperAdminDto) {
     return this.authService.ForgotPasswordSuperAdmin(dto);
