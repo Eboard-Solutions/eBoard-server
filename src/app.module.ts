@@ -6,9 +6,34 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { DatabaseModule } from './config/database/database.module';
 import { OrganisationsModule } from './modules/organisations/organisations.module';
 import { MeetingsModule } from './modules/meetings/meetings.module';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+import { AtGuard, RolesGuard } from './modules/auth/guards';
 
 @Module({
   imports: [
+    ThrottlerModule.forRoot([
+      {
+        name: 'long',
+        ttl: 180000,
+        limit: 100,
+      },
+      {
+        name: 'medium',
+        ttl: 100000,
+        limit: 20,
+      },
+      {
+        name: 'short',
+        ttl: 60000,
+        limit: 3,
+      },
+      {
+        name: 'auth',
+        ttl: 60000,
+        limit: 5,
+      },
+    ]),
     ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
     AuthModule,
     UsersModule,
@@ -18,6 +43,15 @@ import { MeetingsModule } from './modules/meetings/meetings.module';
     MeetingsModule,
   ],
   controllers: [],
-  providers: [],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: AtGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
+    },
+  ],
 })
 export class AppModule {}
