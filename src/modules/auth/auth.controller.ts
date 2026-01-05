@@ -22,7 +22,7 @@ import { GetUser } from './decorators/get-user.decorator';
 import { Throttle } from '@nestjs/throttler';
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService) { }
 
   @Public()
   @Post('register/org-admin')
@@ -30,6 +30,7 @@ export class AuthController {
     return this.authService.signup(dto);
   }
 
+  @Public()
   @Throttle({ auth: { limit: 5, ttl: 60000 } })
   @Post('login')
   async login(@Body() dto: LoginDto) {
@@ -37,12 +38,16 @@ export class AuthController {
   }
 
   //login super admin
+  @Public()
+  @Throttle({ auth: { limit: 5, ttl: 60000 } })
   @Post('super-admin/login')
   async superAdminLogin(@Body() dto: SuperAdminLoginDto) {
     return this.authService.loginSuperAdmin(dto);
   }
 
   //orgAdmin login
+  @Public()
+  @Throttle({ auth: { limit: 5, ttl: 60000 } })
   @Post('org-admin/login')
   async loginOrgAdmin(@Body() dto: LoginOrgAdminDto) {
     return this.authService.loginOrgAdmin(dto);
@@ -76,6 +81,7 @@ export class AuthController {
 
   //forgot password: normal user
 
+  @Public()
   @Throttle({ auth: { limit: 3, ttl: 60000 } })
   @Post('forgot-password')
   async forgotPassword(@Body() dto: ForgotPasswordDto) {
@@ -83,6 +89,7 @@ export class AuthController {
   }
 
   //forgot password: super admin
+  @Public()
   @Throttle({ auth: { limit: 3, ttl: 60000 } })
   @Post('forgot-password/super-admin')
   async ForgotPasswordSuperAdmin(@Body() dto: ForgotPasswordSuperAdminDto) {
@@ -96,6 +103,7 @@ export class AuthController {
     return this.authService.resetPassword(dto);
   }
 
+  @Public()
   @Delete('delete-account/:id')
   async deleteAccount(@Param('id') userId: string) {
     await this.authService.deleteAccount(userId);
