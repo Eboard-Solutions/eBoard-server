@@ -13,11 +13,13 @@ import { OrgStatus, UserStatus } from 'src/common/enums/status.enum';
 import { CreateSuperAdminDto } from './dto/create-superAdmin.dto';
 import { eROLE } from 'src/common/enums/role.enums';
 import { Organisation } from '../organisations/entities/organisation.entity';
+import { AuditService } from '../audit/audit.service';
 
 @Injectable()
 export class UsersService {
   constructor(
     @InjectRepository(User) private userRepository: Repository<User>,
+    private auditService: AuditService,
     private dataSource: DataSource,
     @InjectRepository(Organisation)
     private organisationService: Repository<Organisation>,
@@ -38,7 +40,11 @@ export class UsersService {
   }
 
   //create user
-  async createUser(organisationId: string, userDto: CreateUserDto) {
+  async createUser(
+    organisationId: string,
+    userDto: CreateUserDto,
+    actorId: string,
+  ) {
     //check if organisation was approved
     const org = await this.organisationService.findOneBy({ organisationId });
 
@@ -73,6 +79,20 @@ export class UsersService {
     });
 
     const savedUser = await this.userRepository.save(newUser);
+
+    await this.auditService.recordEvent({
+      eventType: 'USER_CREATED',
+      performedBy: actorId,
+      affectedUser: savedUser.userId,
+      affectedEmail: savedUser.email,
+      relatedOrg: savedUser.organisationId,
+      description: `New user ${savedUser.email} created in organisation`,
+      metadata: {
+        role: dto.role,
+        status: savedUser.status,
+      },
+      success: true,
+    });
 
     //send onboarding email with temp password
     //TODO: Implement email service to send temp password to user
