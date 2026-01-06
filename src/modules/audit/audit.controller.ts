@@ -1,34 +1,57 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Query, Get, Param, UseGuards } from '@nestjs/common';
 import { AuditService } from './audit.service';
-import { CreateAuditDto } from './dto/create-audit.dto';
-import { UpdateAuditDto } from './dto/update-audit.dto';
+import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { AtGuard, RolesGuard } from '../auth/guards';
+import { eROLE } from 'src/common/enums/role.enums';
+import { Roles } from '../auth/decorators/roles.decorator';
+// import { CreateAuditDto } from './dto/create-audit.dto';
 
+@ApiTags('audit')
+@ApiBearerAuth('access-token')
+@UseGuards(AtGuard, RolesGuard)
+@Roles(eROLE.SUPER_ADMIN)
 @Controller('audit')
 export class AuditController {
-  constructor(private readonly auditService: AuditService) {}
+  constructor(private readonly auditService: AuditService) { }
 
-  @Post()
-  create(@Body() createAuditDto: CreateAuditDto) {
-    return this.auditService.create(createAuditDto);
+  @Get('user/:userId')
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  async getUserAuditLogs(
+    @Param('userId') userId: string,
+    @Query('limit') limit?: number,
+  ) {
+    return this.auditService.getByUser(userId, limit);
   }
 
-  @Get()
-  findAll() {
-    return this.auditService.findAll();
+  @Get('organisation/:orgId')
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  async getOrganisationAuditLogs(
+    @Param('orgId') orgId: string,
+    @Query('limit') limit?: number,
+  ) {
+    return this.auditService.getByOrganisation(orgId, limit);
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.auditService.findOne(+id);
+  @Get('event-type/:type')
+  @ApiQuery({ name: 'limit', required: false, type: Number })
+  async getByEventType(
+    @Param('type') eventType: string,
+    @Query('limit') limit?: number,
+  ) {
+    return this.auditService.getByEventType(eventType, limit);
   }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateAuditDto: UpdateAuditDto) {
-    return this.auditService.update(+id, updateAuditDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.auditService.remove(+id);
+  @Get('failures')
+  @ApiQuery({ name: 'eventType', required: false, type: String })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+  })
+  async getFailedEvents(
+    @Query('eventType') eventType?: string,
+    @Query('limit') limit?: number,
+  ) {
+    return this.auditService.getFailedEvents(eventType, limit);
   }
 }
