@@ -6,7 +6,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-@Entity('audit')
+@Entity('audit_logs')
 export class Audit {
   @PrimaryGeneratedColumn('uuid')
   logId: string;
