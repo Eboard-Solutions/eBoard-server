@@ -13,38 +13,26 @@ import { OrgStatus, UserStatus } from 'src/common/enums/status.enum';
 import { CreateSuperAdminDto } from './dto/create-superAdmin.dto';
 import { eROLE } from 'src/common/enums/role.enums';
 import { Organisation } from '../organisations/entities/organisation.entity';
-import { AuditService } from '../audit/audit.service';
+import { UpdateUserDto } from './dto/update-user.dto';
+import { removeSensitiveData } from 'src/common/helper/user.helper';
+// import { AuditService } from '../audit/audit.service';
 
 @Injectable()
 export class UsersService {
   constructor(
     @InjectRepository(User) private userRepository: Repository<User>,
-    private auditService: AuditService,
+    // private auditService: AuditService,
     private dataSource: DataSource,
     @InjectRepository(Organisation)
     private organisationService: Repository<Organisation>,
   ) {}
-
-  //remove sensitive data
-  private removeSensitiveData(
-    user: User,
-  ): Omit<User, 'password' | 'refreshToken'> {
-    const { password, refreshToken, ...safeData } = user;
-    void password;
-    void refreshToken;
-    return safeData;
-  }
 
   private generateTempPassword(): string {
     return crypto.randomBytes(8).toString('hex');
   }
 
   //create user
-  async createUser(
-    organisationId: string,
-    userDto: CreateUserDto,
-    actorId: string,
-  ) {
+  async createUser(organisationId: string, userDto: CreateUserDto) {
     //check if organisation was approved
     const org = await this.organisationService.findOneBy({ organisationId });
 
@@ -80,25 +68,11 @@ export class UsersService {
 
     const savedUser = await this.userRepository.save(newUser);
 
-    await this.auditService.recordEvent({
-      eventType: 'USER_CREATED',
-      performedBy: actorId,
-      affectedUser: savedUser.userId,
-      affectedEmail: savedUser.email,
-      relatedOrg: savedUser.organisationId,
-      description: `New user ${savedUser.email} created in organisation`,
-      metadata: {
-        role: dto.role,
-        status: savedUser.status,
-      },
-      success: true,
-    });
-
     //send onboarding email with temp password
     //TODO: Implement email service to send temp password to user
     console.log(`Temporary password for ${userDto.email}: ${tempPassword}`);
 
-    return this.removeSensitiveData(savedUser);
+    return removeSensitiveData(savedUser);
   }
 
   //create super admin user
@@ -140,7 +114,7 @@ export class UsersService {
       const savedSuperAdmin = await queryRunner.manager.save(superAdmin);
       await queryRunner.commitTransaction();
 
-      return this.removeSensitiveData(savedSuperAdmin);
+      return removeSensitiveData(savedSuperAdmin);
     } catch (error) {
       await queryRunner.rollbackTransaction();
       const message = error instanceof Error ? error.message : 'Unknown error';
@@ -151,20 +125,42 @@ export class UsersService {
   }
   //find all users
   async findAll(): Promise<User[]> {
-    const users = await this.userRepository.find();
+    const users = await this.userRepository.find({
+      select: {
+        userId: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        role: true,
+        isOrganisationAdmin: true,
+        title: true,
+        phoneNumber: true,
+      },
+    });
 
     if (!users) {
       throw new Error('No users found');
     }
-
     return users;
   }
 
   //find user by id
   async findUser(organisationId: string, userId: string): Promise<User> {
-    const user = await this.userRepository.findOneBy({
-      organisationId,
-      userId,
+    const user = await this.userRepository.findOne({
+      where: {
+        organisationId,
+        userId,
+      },
+      select: {
+        userId: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        role: true,
+        isOrganisationAdmin: true,
+        title: true,
+        phoneNumber: true,
+      },
     });
 
     if (!user) {
@@ -176,12 +172,42 @@ export class UsersService {
 
   //find users in an organisation
   async findOrganisationUsers(organisationId: string): Promise<User[]> {
-    const users = await this.userRepository.findBy({ organisationId });
+    const users = await this.userRepository.find({
+      where: {
+        organisationId,
+      },
+      select: {
+        userId: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        role: true,
+        isOrganisationAdmin: true,
+        title: true,
+        phoneNumber: true,
+      },
+    });
 
     if (!users) {
       throw new Error('No users found for this organisation');
     }
 
     return users;
+  }
+
+  //update users
+  async updateUser(userId: string, updateUserDto: UpdateUserDto) {
+    return await this.userRepository
+      .update({ userId }, updateUserDto)
+      .then((result) => {
+        if (result.affected === 0) {
+          return `User with ID ${userId} not found`;
+        }
+        return `User with ID ${userId} successfully updated`;
+      })
+      .catch((error) => {
+        console.error('Error updating user:', error);
+        throw new Error(`Failed to update user with id ${userId}`);
+      });
   }
 }
