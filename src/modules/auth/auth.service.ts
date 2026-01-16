@@ -23,6 +23,7 @@ import { ResetPasswordDto } from './dto/resetPassword.dto';
 import * as crypto from 'crypto';
 import { RegisterOrgAdminDto } from './dto/registerOrgAdmin.dto';
 import { LoginOrgAdminDto } from './dto/loginOrgAdmin.dto';
+import { safeData, removeSensitiveData } from 'src/common/helper/user.helper';
 
 @Injectable()
 export class AuthService {
@@ -105,7 +106,9 @@ export class AuthService {
   }
 
   //register organisation admin
-  async signup(dto: RegisterOrgAdminDto): Promise<{ message: string }> {
+  async signup(
+    dto: RegisterOrgAdminDto,
+  ): Promise<{ user: safeData; message: string }> {
     //check if email exists(global check)
     const existingUser = await this.userRepository.findOne({
       where: { email: dto.email },
@@ -130,11 +133,14 @@ export class AuthService {
       mustChangePassword: false,
     });
 
-    await this.userRepository.save(orgAdmin);
+    //remove sensitive data before saving
+
+    const savedOrgAdmin = await this.userRepository.save(orgAdmin);
 
     console.log(`OrgAdmin registered: ${dto.email} (pending org creation)`);
 
     return {
+      user: removeSensitiveData(savedOrgAdmin),
       message:
         'Account created successfully. please register your organisation to continue.',
     };
@@ -216,7 +222,7 @@ export class AuthService {
     //update lastlogin automatically to avoid race conditions
     await this.userRepository.update(user.userId, { lastLogin: new Date() });
 
-    // return this.genTokens(user);
+    return this.genTokens(user);
   }
 
   //login Org admin
@@ -324,13 +330,9 @@ export class AuthService {
   }
 
   //logout user
-  async logoutUser(userId: string) {
-    const user = await this.userRepository.findOneBy({ userId });
-
-    if (!user) {
-      throw new UnauthorizedException('User not found');
-    }
+  async logoutUser(userId: string): Promise<{ message: string }> {
     await this.userRepository.update(userId, { refreshToken: undefined });
+    return { message: 'Logged out successfuly' };
   }
 
   //forgot password for normal user
