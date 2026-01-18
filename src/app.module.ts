@@ -10,6 +10,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { AtGuard, RolesGuard } from './modules/auth/guards';
 // import { AuditModule } from './modules/audit/audit.module';
+import { CustomRolesModule } from './modules/custom-roles/custom-roles.module';
 @Module({
   imports: [
     ThrottlerModule.forRoot([
@@ -41,6 +42,7 @@ import { AtGuard, RolesGuard } from './modules/auth/guards';
     DatabaseModule,
     OrganisationsModule,
     MeetingsModule,
+    CustomRolesModule,
     // AuditModule,
   ],
   controllers: [],

@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { User } from './entities/user.entity';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -145,12 +146,9 @@ export class UsersService {
   }
 
   //find user by id
-  async findUser(organisationId: string, userId: string): Promise<User> {
+  async findUser(userId: string): Promise<User> {
     const user = await this.userRepository.findOne({
-      where: {
-        organisationId,
-        userId,
-      },
+      where: { userId },
       select: {
         userId: true,
         firstName: true,
@@ -160,7 +158,14 @@ export class UsersService {
         isOrganisationAdmin: true,
         title: true,
         phoneNumber: true,
+        profilePictureUrl: true,
+        status: true,
+        lastLogin: true,
+        createdAt: true,
+        updatedAt: true,
+        organisationId: true,
       },
+      relations: ['organisation'],
     });
 
     if (!user) {
@@ -209,5 +214,120 @@ export class UsersService {
         console.error('Error updating user:', error);
         throw new Error(`Failed to update user with id ${userId}`);
       });
+  }
+
+  //activate or deactivate user
+  async toggleUserStatus(
+    userId: string,
+    activate: boolean,
+  ): Promise<{ message: string; user: Partial<User> }> {
+    const user = await this.userRepository.findOne({
+      where: { userId },
+      select: ['userId', 'email', 'status', 'firstName', 'lastName'],
+    });
+
+    if (!user) {
+      throw new NotFoundException(`User with ID ${userId} not found`);
+    }
+
+    //prevent status change if user is invited(must activate account first)
+    if (user.status == UserStatus.INVITED) {
+      throw new ForbiddenException(
+        'Cannot change status of invited user. User must activate account first',
+      );
+    }
+
+    const newStatus = activate ? UserStatus.ACTIVE : UserStatus.DEACTIVATED;
+
+    //check if already in desired state
+    if (user.status === newStatus) {
+      return {
+        message: `User is already ${newStatus}`,
+        user: removeSensitiveData(user),
+      };
+    }
+
+    //clear refresh token
+    const updateData: Partial<User> = {
+      status: newStatus,
+      ...(activate ? {} : { refreshToken: undefined }),
+    };
+
+    await this.userRepository.update(userId, updateData);
+
+    const updatedUser = await this.userRepository.findOne({
+      where: { userId },
+      select: ['userId', 'email', 'status', 'firstName', 'lastName'],
+    });
+
+    if (!updatedUser) {
+      throw new NotFoundException(
+        `User with ID ${userId} not found after update`,
+      );
+    }
+
+    console.log(
+      `User ${user.email} ${activate ? 'activated' : 'deactivated'} successfully`,
+    );
+
+    return {
+      message: `User ${activate ? 'activated' : 'deactivated'} successfully`,
+      user: removeSensitiveData(updatedUser),
+    };
+  }
+
+  //change user role
+  async changeUserRole(
+    userId: string,
+    newRole: eROLE,
+  ): Promise<{ message: string; user: Partial<User> }> {
+    const user = await this.userRepository.findOne({
+      where: { userId },
+      select: ['userId', 'email', 'role', 'firstName', 'lastName', 'status'],
+    });
+
+    if (!user) {
+      throw new NotFoundException(`User with ${userId} not found`);
+    }
+
+    //prevent role change for super admin
+    if (user.role === eROLE.SUPER_ADMIN) {
+      throw new ForbiddenException('Cannot change role of super Admin');
+    }
+
+    //prevent changing to super admin role
+    if (newRole === eROLE.SUPER_ADMIN) {
+      throw new ForbiddenException('Cannot assign super Admin role');
+    }
+
+    //check if already has new role
+    if (user.role === newRole) {
+      return {
+        message: `User already has role: ${newRole}`,
+        user: removeSensitiveData(user),
+      };
+    }
+
+    await this.userRepository.update(userId, { role: newRole });
+
+    const updatedUser = await this.userRepository.findOne({
+      where: { userId },
+      select: ['userId', 'email', 'role', 'firstName', 'lastName'],
+    });
+
+    if (!updatedUser) {
+      throw new NotFoundException(
+        `User with ID ${userId} not found after update`,
+      );
+    }
+
+    console.log(
+      `User ${user.email} role changed from ${user.role} to ${newRole}`,
+    );
+
+    return {
+      message: `User role changed to ${newRole} successfully`,
+      user: removeSensitiveData(updatedUser),
+    };
   }
 }
