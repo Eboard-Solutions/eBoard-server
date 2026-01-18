@@ -4,3 +4,8 @@ export enum eROLE {
   BOARD_MEMBER = 'BoardMember',
   SECRETARY = 'secretary',
 }
+
+export enum RoleType {
+  SYSYTEM = 'system',
+  CUSTOM = 'custom',
+}
