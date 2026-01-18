@@ -20,6 +20,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { AuthService } from '../auth/auth.service';
+import { ChangeRoleDto } from './dto/change-role.dto';
 // import { ApiTags } from '@nestjs/swagger';
 // import { InjectRepository } from '@nestjs/typeorm';
 // import { Repository } from 'typeorm';
@@ -48,6 +49,38 @@ export class UsersController {
   @Post('super-admin')
   async createSuperAdmin(@Body() dto: CreateSuperAdminDto) {
     return this.usersService.createSuperAdmin(dto);
+  }
+
+  //get user by id
+  @ApiBearerAuth('access-token')
+  @Get(':userId')
+  @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Get single user by Id' })
+  async getUserById(@Param('userId', ParseUUIDPipe) userId: string) {
+    return this.usersService.findUser(userId);
+  }
+
+  //toggle user status
+  @ApiBearerAuth('access-token')
+  @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Activate or deactivate user' })
+  @Patch(':userId/toggle-status')
+  async toggleUserStatus(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() activate: boolean,
+  ) {
+    return this.usersService.toggleUserStatus(userId, activate);
+  }
+
+  //change user role
+  @Patch(':userId/change-role')
+  @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
+  @ApiOperation({ summary: 'Change user role' })
+  async changeRole(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @Body() dto: ChangeRoleDto,
+  ) {
+    return this.usersService.changeUserRole(userId, dto.role);
   }
 
   // @Roles(eROLE.SUPER_ADMIN)
