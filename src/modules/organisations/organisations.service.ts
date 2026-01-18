@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 // import { UpdateOrganisationDto } from './dto/update-organisation.dto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { Organisation } from './entities/organisation.entity';
 import { User } from '../users/entities/user.entity';
 import { RegisterOrganisationDto } from './dto/register-organisation.dto';
@@ -32,7 +32,9 @@ export class OrganisationsService {
   constructor(
     @InjectRepository(Organisation)
     private readonly orgRepo: Repository<Organisation>,
-    @InjectRepository(User) private readonly userRepo: Repository<User>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
+    private dataSource: DataSource,
   ) {}
 
   //register organisation
@@ -266,7 +268,39 @@ export class OrganisationsService {
     return this.orgRepo.find();
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} organisation`;
+  //delete database with queryrunner
+  async deleteOrganisation(organisationId: string): Promise<void> {
+    const org = await this.orgRepo.findOneBy({ organisationId });
+
+    if (!org) {
+      throw new NotFoundException('Organisation not found');
+    }
+
+    const queryrunner = this.dataSource.createQueryRunner();
+    await queryrunner.connect();
+    await queryrunner.startTransaction();
+
+    try {
+      //delete users associated with organisation
+      await queryrunner.manager.delete(User, {
+        organisationId: organisationId,
+      });
+
+      //delete organisation
+      await queryrunner.manager.delete(Organisation, {
+        organisationId: organisationId,
+      });
+
+      await queryrunner.commitTransaction();
+      console.log(
+        `Organisation ${org.OrgName} and its users have been deleted.`,
+      );
+    } catch (error) {
+      await queryrunner.rollbackTransaction();
+      console.error('Error deleting organisation:', error);
+      throw new BadRequestException('Failed to delete organisation');
+    } finally {
+      await queryrunner.release();
+    }
   }
 }

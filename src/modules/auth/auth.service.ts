@@ -2,6 +2,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -24,6 +25,8 @@ import * as crypto from 'crypto';
 import { RegisterOrgAdminDto } from './dto/registerOrgAdmin.dto';
 import { LoginOrgAdminDto } from './dto/loginOrgAdmin.dto';
 import { safeData, removeSensitiveData } from 'src/common/helper/user.helper';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { ActivateAccountDto } from './dto/activate-account.dto';
 
 @Injectable()
 export class AuthService {
@@ -103,6 +106,52 @@ export class AuthService {
       lastLogin: new Date(),
     });
     return this.genTokens(foundUser);
+  }
+
+  //introspect token
+  async introspectToken(token: string): Promise<{
+    active: boolean;
+    userId?: string;
+    email?: string;
+    role?: eROLE;
+    organisationId?: string;
+    exp?: number;
+  }> {
+    try {
+      const payload = await this.jwtService.verifyAsync<{
+        sub: string;
+        email: string;
+        role: eROLE;
+        organisationId: string;
+        exp: number;
+      }>(token, {
+        secret: this.configService.getOrThrow<string>('JWT_ACCESS_TOKEN'),
+      });
+
+      //check if user still exist and is active
+      const user = await this.userRepository.findOne({
+        where: { userId: payload.sub },
+        select: ['userId', 'status'],
+      });
+
+      if (!user || user.status !== UserStatus.ACTIVE) {
+        return { active: false };
+      }
+
+      return {
+        active: true,
+        userId: payload.sub,
+        email: payload.email,
+        role: payload.role,
+        organisationId: payload.organisationId,
+        exp: payload.exp,
+      };
+    } catch (error) {
+      console.log('Token introspection failed:', error);
+      return {
+        active: false,
+      };
+    }
   }
 
   //register organisation admin
@@ -331,6 +380,16 @@ export class AuthService {
 
   //logout user
   async logoutUser(userId: string): Promise<{ message: string }> {
+    const user = await this.userRepository.findOne({
+      where: { userId },
+      select: ['userId', 'email'],
+    });
+
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    //clear refresh token to invalidate all sessions
     await this.userRepository.update(userId, { refreshToken: undefined });
     return { message: 'Logged out successfuly' };
   }
@@ -494,6 +553,106 @@ export class AuthService {
     console.log(`Password reset successful for user: ${user.email}`);
     return {
       message: 'Password reset succesful. please login with your new password',
+    };
+  }
+
+  //change password
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDto,
+  ): Promise<{ message: string }> {
+    const user = await this.userRepository.findOne({
+      where: { userId },
+      select: ['userId', 'email', 'password', 'status', 'role'],
+    });
+
+    if (!user) {
+      throw new NotFoundException('user not found');
+    }
+
+    if (user.status !== UserStatus.ACTIVE) {
+      throw new UnauthorizedException('Account is not active');
+    }
+
+    //verify current password
+    const passwordMatch = await compareHashData(
+      dto.currentPassword,
+      user.password,
+    );
+
+    if (!passwordMatch) {
+      throw new UnauthorizedException('current password is incorrect');
+    }
+
+    //check if new password is same as current
+    const samePassword = await compareHashData(dto.newPassword, user.password);
+    if (samePassword) {
+      throw new ForbiddenException(
+        'New password must be different from current password',
+      );
+    }
+
+    //hash new password
+    const hashedPassword = await hashData(dto.newPassword);
+
+    //update password
+    await this.userRepository.update(userId, {
+      password: hashedPassword,
+      mustChangePassword: false,
+      passwordChangeAt: new Date(),
+    });
+
+    //TODO: send email to the user
+    console.log(`Password changed successfully for user: ${user.email}`);
+
+    return {
+      message: 'Password changed successfully',
+    };
+  }
+
+  //activate account (email verification)
+  async activateAccount(
+    dto: ActivateAccountDto,
+  ): Promise<{ message: string; at: string; rt: string }> {
+    //find user with valid activation token
+    const user = await this.userRepository
+      .createQueryBuilder('user')
+      .where('user.passwordResetToken = :token', { token: dto.token })
+      .andWhere('user.status = :status', { status: UserStatus.INVITED })
+      .select([
+        'user.userId',
+        'user.email',
+        'user.status',
+        'user.role',
+        'user.organisationId',
+      ])
+      .getOne();
+
+    if (!user) {
+      throw new UnauthorizedException('Invalid or expired activation token');
+    }
+
+    //hash the new password
+    const hashedPassword = await hashData(dto.password);
+
+    //activate user and set password
+    await this.userRepository.update(user.userId, {
+      password: hashedPassword,
+      status: UserStatus.ACTIVE,
+      mustChangePassword: false,
+      passwordChangeAt: new Date(),
+      passwordResetToken: undefined,
+      passwordResetTokenExpiry: undefined,
+    });
+
+    //generat tokens for immediate login
+    const tokens = await this.genTokens(user);
+
+    console.log(`Account activated successfully for user: ${user.email}`);
+
+    return {
+      message: 'Account activated successfully',
+      ...tokens,
     };
   }
 

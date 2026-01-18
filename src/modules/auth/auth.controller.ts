@@ -20,9 +20,20 @@ import { LoginOrgAdminDto } from './dto/loginOrgAdmin.dto';
 import { RtGuard } from './guards';
 import { GetUser } from './decorators/get-user.decorator';
 import { Throttle } from '@nestjs/throttler';
+import { IntrospectTokenDto } from './dto/introspect-token.dto';
+import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { ActivateAccountDto } from './dto/activate-account.dto';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Post('introspect')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'verify token validity' })
+  async introspectToken(@Body() dto: IntrospectTokenDto) {
+    return this.authService.introspectToken(dto.token);
+  }
 
   @Public()
   @Post('register/org-admin')
@@ -53,8 +64,8 @@ export class AuthController {
     return this.authService.loginOrgAdmin(dto);
   }
 
-  @Post('logout/:id')
-  async logout(@Param('id') userId: string) {
+  @Post('logout/:userId')
+  async logout(@Param('userId') userId: string) {
     await this.authService.logoutUser(userId);
     return { message: 'Logged out successfully' };
   }
@@ -101,6 +112,22 @@ export class AuthController {
   @Post('reset-password')
   async resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto);
+  }
+
+  //change password
+  @Post('change-password')
+  async changePassword(
+    @GetUser('userId') userId: string,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(userId, dto);
+  }
+
+  @Public()
+  @Post('activate-account')
+  @ApiOperation({ summary: 'Activate account with token and set password' })
+  async activateAccount(@Body() dto: ActivateAccountDto) {
+    return this.authService.activateAccount(dto);
   }
 
   @Public()
