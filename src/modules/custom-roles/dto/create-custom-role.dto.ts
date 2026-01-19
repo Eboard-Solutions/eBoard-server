@@ -12,7 +12,7 @@ export class CreateCustomRoleDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
-  name: string;
+  roleName: string;
 
   @ApiProperty({ example: 'Manages financial documents and reports' })
   @IsString()
