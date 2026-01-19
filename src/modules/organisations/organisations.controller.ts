@@ -71,6 +71,7 @@ export class OrganisationsController {
     return this.organisationsService.getOrganisation(organisationId);
   }
 
+  @Roles(eROLE.SUPER_ADMIN)
   @Get()
   findAll() {
     return this.organisationsService.findAll();
@@ -84,7 +85,7 @@ export class OrganisationsController {
   //   return this.organisationsService.update(+id, updateOrganisationDto);
   // }
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.organisationsService.remove(+id);
+  remove(@Param('id') organisationId: string) {
+    return this.organisationsService.deleteOrganisation(organisationId);
   }
 }

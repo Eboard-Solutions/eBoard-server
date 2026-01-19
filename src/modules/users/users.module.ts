@@ -6,9 +6,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from './entities/user.entity';
 import { Organisation } from '../organisations/entities/organisation.entity';
 import { AuthService } from '../auth/auth.service';
+import { CustomRole } from '../custom-roles/entities/custom-role.entity';
 
 @Module({
-  imports: [DatabaseModule, TypeOrmModule.forFeature([User, Organisation])],
+  imports: [
+    DatabaseModule,
+    TypeOrmModule.forFeature([User, Organisation, CustomRole]),
+  ],
   controllers: [UsersController],
   providers: [UsersService, AuthService],
 })

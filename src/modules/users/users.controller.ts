@@ -21,6 +21,7 @@ import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { AuthService } from '../auth/auth.service';
 import { ChangeRoleDto } from './dto/change-role.dto';
+import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
 // import { ApiTags } from '@nestjs/swagger';
 // import { InjectRepository } from '@nestjs/typeorm';
 // import { Repository } from 'typeorm';
@@ -107,6 +108,26 @@ export class UsersController {
     //TODO: audit log
   ) {
     return this.usersService.updateUser(userId, dto);
+  }
+
+  @ApiBearerAuth('access-token')
+  @Post(':userId/assign-role')
+  @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Assign system or custom role to user' })
+  async assignRole(
+    @Param('userId', ParseUUIDPipe) userId: string,
+    @GetUser('userId') assignedBy: string,
+    @Body() dto: AssignRoleDto,
+  ) {
+    return this.usersService.assignRole(userId, dto, assignedBy);
+  }
+
+  @ApiBearerAuth('access-token')
+  @Get(':userId/permissions')
+  @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Get user effective permissions' })
+  async getUserPermissions(@Param('userId', ParseUUIDPipe) userId: string) {
+    return await this.usersService.getUserPermissions(userId);
   }
 
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
