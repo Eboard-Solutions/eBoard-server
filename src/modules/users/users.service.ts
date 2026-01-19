@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -16,6 +17,8 @@ import { eROLE } from 'src/common/enums/role.enums';
 import { Organisation } from '../organisations/entities/organisation.entity';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { removeSensitiveData } from 'src/common/helper/user.helper';
+import { CustomRole } from '../custom-roles/entities/custom-role.entity';
+import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
 // import { AuditService } from '../audit/audit.service';
 
 @Injectable()
@@ -26,6 +29,8 @@ export class UsersService {
     private dataSource: DataSource,
     @InjectRepository(Organisation)
     private organisationService: Repository<Organisation>,
+    @InjectRepository(CustomRole)
+    private customRoleRepository: Repository<CustomRole>,
   ) {}
 
   private generateTempPassword(): string {
@@ -329,5 +334,208 @@ export class UsersService {
       message: `User role changed to ${newRole} successfully`,
       user: removeSensitiveData(updatedUser),
     };
+  }
+
+  //assign role to user (system or custom)
+  async assignRole(
+    userId: string,
+    dto: AssignRoleDto,
+    assignedBy: string,
+  ): Promise<{ message: string; user: Partial<User> }> {
+    const user = await this.userRepository.findOne({
+      where: { userId },
+      select: [
+        'userId',
+        'email',
+        'role',
+        'customRoleId',
+        'firstName',
+        'lastName',
+        'organisationId',
+      ],
+    });
+    if (!user) {
+      throw new NotFoundException(`User with ID ${userId} not found`);
+    }
+
+    //prevent role change for super admin
+    if (user.role === eROLE.SUPER_ADMIN) {
+      throw new ForbiddenException('Cannot change role of super Admin');
+    }
+
+    if (dto.roleType === 'system') {
+      if (!dto.systemRole) {
+        throw new BadRequestException(
+          'systemRole is required when roleType is system',
+        );
+      }
+
+      //prevent assigning superAdmin role
+      if (dto.systemRole === eROLE.SUPER_ADMIN) {
+        throw new ForbiddenException('cannot assign super admin role');
+      }
+
+      await this.userRepository.update(userId, {
+        role: dto.systemRole,
+        customRoleId: null,
+      });
+
+      console.log(
+        `User ${user.email} assigned system role: ${dto.systemRole} by ${assignedBy}`,
+      );
+
+      const updatedUser = await this.userRepository.findOne({
+        where: { userId },
+      });
+      if (!updatedUser) {
+        throw new NotFoundException(
+          `User with ID ${userId} not found after update`,
+        );
+      }
+
+      return {
+        message: `System role ${dto.systemRole} assigned successfully`,
+        user: removeSensitiveData(updatedUser),
+      };
+    } else if (dto.roleType === 'custom') {
+      if (!dto.customRoleId) {
+        throw new BadRequestException(
+          'customRoleId is required when roleType is custom',
+        );
+      }
+
+      //verify custom role exists and belongs to user's organisation
+      const customRole = await this.customRoleRepository.findOne({
+        where: {
+          roleId: dto.customRoleId,
+          organisationId: user.organisationId!,
+          isActive: true,
+        },
+      });
+
+      if (!customRole) {
+        throw new NotFoundException(
+          'Custom role not found or not active in this organisation',
+        );
+      }
+
+      await this.userRepository.update(userId, {
+        customRoleId: dto.customRoleId,
+        role: eROLE.BOARD_MEMBER, //keep a default system role as fallback
+      });
+
+      console.log(
+        `User ${user.email} assigned custom role: ${customRole.roleName} by ${assignedBy}`,
+      );
+
+      const updatedUser = await this.userRepository.findOne({
+        where: { userId },
+        relations: ['customRole'],
+      });
+      if (!updatedUser) {
+        throw new NotFoundException(
+          `User with ID ${userId} not found after update`,
+        );
+      }
+
+      return {
+        message: `Custom role ${customRole.roleName} assigned successfully`,
+        user: removeSensitiveData(updatedUser),
+      };
+    }
+
+    throw new BadRequestException('Invalid roleType');
+  }
+
+  //get user's effective permissions
+  async getUserPermissions(userId: string): Promise<any> {
+    const user = await this.userRepository.findOne({
+      where: { userId },
+      relations: ['customRole'],
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    //if user has custom role, return those permissions
+    if (user.customRole) {
+      return {
+        roleType: 'custom',
+        roleName: user.customRole.roleName,
+        permissions: user.customRole.permissions,
+      };
+    }
+
+    //otherwise return system role permissions (you can define these)
+    return {
+      roleType: 'system',
+      roleName: user.role,
+      permissions: this.getSystemRolePermissions(user.role),
+    };
+  }
+
+  //helper method for system role permissions
+  private getSystemRolePermissions(role: eROLE): any {
+    const permissionsMap = {
+      [eROLE.SUPER_ADMIN]: { all: true },
+      [eROLE.ORG_ADMIN]: {
+        meetings: { create: true, read: true, update: true, delete: true },
+        documents: { create: true, read: true, update: true, delete: true },
+        users: { create: true, read: true, update: true, delete: true },
+        resolutions: { create: true, read: true, update: true, delete: true },
+        reports: { view: true, export: true },
+      },
+      // [eROLE.CHAIRPERSON]: {
+      //   meetings: {
+      //     create: true,
+      //     read: true,
+      //     update: true,
+      //     delete: false,
+      //     approve: true,
+      //   },
+      //   documents: { create: true, read: true, update: true, delete: false },
+      //   resolutions: {
+      //     create: true,
+      //     read: true,
+      //     update: true,
+      //     delete: false,
+      //     vote: true,
+      //   },
+      //   reports: { view: true, export: true },
+      // },
+      [eROLE.SECRETARY]: {
+        meetings: { create: true, read: true, update: true, delete: false },
+        documents: { create: true, read: true, update: true, delete: false },
+        resolutions: {
+          create: false,
+          read: true,
+          update: false,
+          delete: false,
+          vote: false,
+        },
+        reports: { view: true, export: false },
+      },
+      [eROLE.BOARD_MEMBER]: {
+        meetings: { read: true, create: false, update: false, delete: false },
+        documents: { read: true, create: false, update: false, delete: false },
+        resolutions: {
+          read: true,
+          create: false,
+          vote: true,
+          update: false,
+          delete: false,
+        },
+        reports: { view: true, export: false },
+      },
+      // [eROLE.OBSERVER]: {
+      //   meetings: { read: true },
+      //   documents: { read: true },
+      //   resolutions: { read: true },
+      //   reports: { view: true },
+      // },
+    };
+
+    return permissionsMap[role] || {};
   }
 }
