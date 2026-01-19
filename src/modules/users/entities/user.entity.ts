@@ -9,6 +9,7 @@ import {
 import { eROLE } from '../../../common/enums/role.enums';
 import { UserStatus } from '../../../common/enums/status.enum';
 import { Organisation } from 'src/modules/organisations/entities/organisation.entity';
+import { CustomRole } from 'src/modules/custom-roles/entities/custom-role.entity';
 
 @Entity('users')
 @Index(['email', 'organisationId'], { unique: true })
@@ -45,6 +46,13 @@ export class User {
     enum: eROLE,
   })
   role: eROLE;
+
+  @Column({ type: 'uuid', nullable: true })
+  customRoleId: string | null;
+
+  @ManyToOne(() => CustomRole, { nullable: true })
+  @JoinColumn({ name: 'customRoleId' })
+  customRole: CustomRole | null;
 
   @Column({ default: false })
   isOrganisationAdmin: boolean;
