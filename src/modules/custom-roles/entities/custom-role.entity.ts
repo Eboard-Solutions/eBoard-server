@@ -9,13 +9,14 @@ import {
 import { Organisation } from '../../../modules/organisations/entities/organisation.entity';
 import { RoleType } from '../../../common/enums/role.enums';
 
-@Entity('customRoles')
-@Index(['name', 'organisationId'], { unique: true })
+@Entity('custom_roles')
+@Index(['roleName', 'organisationId'], { unique: true })
 export class CustomRole {
   @PrimaryGeneratedColumn('uuid')
   roleId: string;
 
-  @Column()
+  @Column({ type: 'varchar', unique: true })
+  @Index()
   roleName: string;
 
   @Column()
