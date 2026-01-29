@@ -16,6 +16,14 @@ export class RegisterOrgAdminDto {
   email: string;
 
   @IsString()
+  @ApiProperty({ example: 'TechCorp' })
+  organisationName: string;
+
+  @IsString()
+  @ApiProperty({ example: '+1234567890' })
+  phoneNumber: string;
+
+  @IsString()
   @MinLength(8)
   // @Matches(/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d@$!%*#?&]{8,}$/, {
   //   message:

@@ -15,7 +15,7 @@ export class Organisation {
   organisationId: string;
 
   @Column({ unique: true })
-  OrgName: string;
+  OrganisationName: string;
 
   @Column({ unique: true, nullable: true, type: 'varchar', length: 20 })
   @Index()
