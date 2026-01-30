@@ -201,7 +201,7 @@ export class AuthService {
     const [org, user] = await Promise.all([
       this.OrgRepo.findOne({
         where: { orgCode: dto.orgCode, isActive: true },
-        select: ['organisationId', 'orgCode', 'OrgName', 'status'],
+        select: ['organisationId', 'orgCode', 'organisationName', 'status'],
       }),
       this.userRepository.findOne({
         where: { email: dto.email },

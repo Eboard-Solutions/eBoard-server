@@ -77,7 +77,7 @@ export class OrganisationsService {
 
     //check if org name or email already exists
     const existsOrg = await this.orgRepo.findOne({
-      where: { OrgName: dto.organisationName },
+      where: { organisationName: dto.organisationName },
     });
 
     if (existsOrg) {
@@ -86,7 +86,7 @@ export class OrganisationsService {
 
     //create pending organisation
     const newOrganisation = this.orgRepo.create({
-      OrgName: dto.organisationName,
+      organisationName: dto.organisationName,
       description: dto.description,
       address: dto.address,
       OrgEmail: dto.OrgEmail,
@@ -187,7 +187,7 @@ export class OrganisationsService {
       );
 
       console.log(
-        `Organisation approved: ${organisation.OrgName} (OrgCode: ${orgCode}) by ${superAdmin.email}`,
+        `Organisation approved: ${organisation.organisationName} (OrgCode: ${orgCode}) by ${superAdmin.email}`,
       );
 
       //send approval email to org admin
@@ -198,7 +198,7 @@ export class OrganisationsService {
       for (const admin of orgAdmins) {
         //TODO: send Approval email
         console.log(
-          `Email sent to ${admin.email}: Your organisation "${organisation.OrgName}" has been approved. Your organisation code is ${orgCode}.`,
+          `Email sent to ${admin.email}: Your organisation "${organisation.organisationName}" has been approved. Your organisation code is ${orgCode}.`,
         );
       }
 
@@ -213,7 +213,7 @@ export class OrganisationsService {
       });
 
       console.log(
-        `Organisation rejected: ${organisation.OrgName} by ${superAdmin.email}. Reason: ${dto.rejectionReason}`,
+        `Organisation rejected: ${organisation.organisationName} by ${superAdmin.email}. Reason: ${dto.rejectionReason}`,
       );
 
       //send rejection email to org admin
@@ -224,7 +224,7 @@ export class OrganisationsService {
       for (const admin of orgAdmins) {
         //TODO: send Rejection email
         console.log(
-          `Email sent to ${admin.email}: Your organisation "${organisation.OrgName}" has been rejected. Reason: ${dto.rejectionReason}.`,
+          `Email sent to ${admin.email}: Your organisation "${organisation.organisationName}" has been rejected. Reason: ${dto.rejectionReason}.`,
         );
       }
 
@@ -239,7 +239,7 @@ export class OrganisationsService {
       relations: ['users'],
       select: [
         'organisationId',
-        'OrgName',
+        'organisationName',
         'description',
         'address',
         'OrgEmail',
@@ -293,7 +293,7 @@ export class OrganisationsService {
 
       await queryrunner.commitTransaction();
       console.log(
-        `Organisation ${org.OrgName} and its users have been deleted.`,
+        `Organisation ${org.organisationName} and its users have been deleted.`,
       );
     } catch (error) {
       await queryrunner.rollbackTransaction();
