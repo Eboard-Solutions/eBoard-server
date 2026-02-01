@@ -11,12 +11,12 @@ import {
 } from '@nestjs/common';
 import { OrganisationsService } from './organisations.service';
 import { RegisterOrganisationDto } from './dto/register-organisation.dto';
-import { ApproveOrganisationDto } from './dto/approve-organisation.dto';
 import { eROLE } from 'src/common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { GetUser } from '../auth/decorators/get-user.decorator';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { AtGuard, RolesGuard } from '../auth/guards';
+import { UpdateOrganisationDto } from './dto/update-organisation.dto';
 // import { UpdateOrganisationDto } from './dto/update-organisation.dto';
 
 @ApiBearerAuth('access-token')
@@ -43,20 +43,6 @@ export class OrganisationsController {
     return this.organisationsService.registerOrganisation(userId, dto);
   }
 
-  @Roles(eROLE.SUPER_ADMIN)
-  @Patch(':id/approve')
-  async approveOrganisation(
-    @GetUser('userId') superAdminId: string,
-    @Param('id') organisationId: string,
-    @Body() dto: ApproveOrganisationDto,
-  ) {
-    return this.organisationsService.approveOrganisation(
-      superAdminId,
-      organisationId,
-      dto,
-    );
-  }
-
   //get pending organisations
   @Get('pending')
   @Roles(eROLE.SUPER_ADMIN)
@@ -77,13 +63,16 @@ export class OrganisationsController {
     return this.organisationsService.findAll();
   }
 
+  @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
   @Patch(':id')
-  // update(
-  //   @Param('id') id: string,
-  //   @Body() updateOrganisationDto: UpdateOrganisationDto,
-  // ) {
-  //   return this.organisationsService.update(+id, updateOrganisationDto);
-  // }
+  async update(
+    @Param('id') organisationId: string,
+    @Body() dto: UpdateOrganisationDto,
+  ) {
+    return this.organisationsService.updateOrganisation(organisationId, dto);
+  }
+
+  @Roles(eROLE.SUPER_ADMIN)
   @Delete(':id')
   remove(@Param('id') organisationId: string) {
     return this.organisationsService.deleteOrganisation(organisationId);
