@@ -4,8 +4,10 @@ import {
   Controller,
   Delete,
   Param,
+  Get,
   Post,
   UseGuards,
+  Patch,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
@@ -24,6 +26,7 @@ import { IntrospectTokenDto } from './dto/introspect-token.dto';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ActivateAccountDto } from './dto/activate-account.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -35,12 +38,14 @@ export class AuthController {
     return this.authService.introspectToken(dto.token);
   }
 
+  //register organisation admin
   @Public()
   @Post('register/org-admin')
   async registerOrgAdmin(@Body() dto: RegisterOrgAdminDto) {
     return this.authService.signup(dto);
   }
 
+  //login normal user
   @Public()
   @Throttle({ auth: { limit: 5, ttl: 60000 } })
   @Post('login')
@@ -64,6 +69,24 @@ export class AuthController {
     return this.authService.loginOrgAdmin(dto);
   }
 
+  //get me data (currentUser)
+  @ApiBearerAuth('access-token')
+  @Get('me')
+  async GetCurrentUser(@GetUser('userId') userId: string) {
+    return this.authService.getCurrentUser(userId);
+  }
+
+  //update profile
+  @Patch('me')
+  @ApiBearerAuth('access-token')
+  async updateProfile(
+    @GetUser('userId') userId: string,
+    @Body() update: UpdateProfileDto,
+  ) {
+    return this.authService.updateMyProfile(userId, update);
+  }
+
+  //logout
   @Post('logout/:userId')
   async logout(@Param('userId') userId: string) {
     await this.authService.logoutUser(userId);
@@ -91,7 +114,6 @@ export class AuthController {
   // }
 
   //forgot password: normal user
-
   @Public()
   @Throttle({ auth: { limit: 3, ttl: 60000 } })
   @Post('forgot-password')
