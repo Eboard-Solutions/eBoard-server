@@ -13,6 +13,7 @@ import { RegisterOrganisationDto } from './dto/register-organisation.dto';
 import { OrgStatus, UserStatus } from 'src/common/enums/status.enum';
 import { eROLE } from 'src/common/enums/role.enums';
 import { ApproveOrganisationDto } from './dto/approve-organisation.dto';
+import { UpdateOrganisationDto } from './dto/update-organisation.dto';
 
 function generateOrgCode(): string {
   const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -268,6 +269,36 @@ export class OrganisationsService {
     return this.orgRepo.find();
   }
 
+  //update organisation
+  async updateOrganisation(
+    organisationId: string,
+    updateDto: UpdateOrganisationDto,
+  ): Promise<Organisation> {
+    const org = await this.orgRepo.findOne({
+      where: { organisationId },
+    });
+
+    if (!org) throw new NotFoundException('Organisation not found');
+
+    //check if there are any fields to update
+    const fieldsToUpdate = Object.keys(updateDto).filter(
+      (key) => updateDto[key] !== undefined,
+    );
+
+    if (fieldsToUpdate.length === 0)
+      throw new BadRequestException('No fields provided for update');
+
+    await this.orgRepo.update(organisationId, updateDto);
+
+    const updatedOrg = await this.orgRepo.findOne({
+      where: { organisationId },
+    });
+
+    if (!updatedOrg)
+      throw new NotFoundException('Organisation not found after update');
+
+    return updatedOrg;
+  }
   //delete database with queryrunner
   async deleteOrganisation(organisationId: string): Promise<void> {
     const org = await this.orgRepo.findOneBy({ organisationId });

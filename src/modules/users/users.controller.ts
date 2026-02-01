@@ -86,7 +86,7 @@ export class UsersController {
 
   // @Roles(eROLE.SUPER_ADMIN)
   @Public()
-  @Get()
+  @Get('user')
   findAll() {
     return this.usersService.findAll();
   }

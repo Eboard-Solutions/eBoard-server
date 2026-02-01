@@ -10,5 +10,6 @@ import { User } from '../users/entities/user.entity';
   imports: [DatabaseModule, TypeOrmModule.forFeature([Organisation, User])],
   controllers: [OrganisationsController],
   providers: [OrganisationsService],
+  exports: [OrganisationsService],
 })
 export class OrganisationsModule {}

@@ -1,4 +1,6 @@
 import {
+  BadGatewayException,
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -27,6 +29,7 @@ import { LoginOrgAdminDto } from './dto/loginOrgAdmin.dto';
 import { safeData, removeSensitiveData } from 'src/common/helper/user.helper';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ActivateAccountDto } from './dto/activate-account.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
 @Injectable()
 export class AuthService {
@@ -376,6 +379,87 @@ export class AuthService {
 
     await this.userRepository.update(user.userId, { lastLogin: new Date() });
     return this.genTokens(user);
+  }
+
+  //get current user
+  async getCurrentUser(userId: string): Promise<Partial<User>> {
+    const user = await this.userRepository.findOne({
+      where: { userId },
+      select: [
+        'userId',
+        'email',
+        'firstName',
+        'lastName',
+        'role',
+        'phoneNumber',
+        'profilePictureUrl',
+        'title',
+        'organisation',
+        'organisationId',
+        'status',
+        'lastLogin',
+        'createdAt',
+      ],
+      relations: ['organisation'],
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    if (user.status !== UserStatus.ACTIVE)
+      throw new UnauthorizedException('Account not active');
+
+    return removeSensitiveData(user);
+  }
+
+  //update user profile
+  async updateMyProfile(
+    userId: string,
+    updateDto: UpdateProfileDto,
+  ): Promise<{ messsage: string; user: Partial<User> }> {
+    const user = await this.userRepository.findOne({
+      where: { userId },
+      select: ['userId', 'email', 'status'],
+    });
+
+    if (!user) throw new UnauthorizedException('user not authorized');
+
+    if (user.status !== UserStatus.ACTIVE)
+      throw new UnauthorizedException('Account not active');
+
+    //check if there are any fields to update
+    const fieldsToUpdate = Object.keys(updateDto).filter(
+      (key) => updateDto[key] !== undefined,
+    );
+
+    if (fieldsToUpdate.length == 0)
+      throw new BadRequestException('No fields  provided for update');
+
+    //update only allowed fields
+    await this.userRepository.update(userId, updateDto);
+
+    const updateUser = await this.userRepository.findOne({
+      where: { userId },
+      select: [
+        'userId',
+        'firstName',
+        'lastName',
+        'email',
+        'role',
+        'title',
+        'phoneNumber',
+        'profilePictureUrl',
+        'status',
+      ],
+    });
+
+    if (!updateUser)
+      throw new BadGatewayException('Error fetching updated user');
+
+    console.log(`User ${user.email} updated their profile`);
+
+    return {
+      messsage: 'Profile updated successfully',
+      user: removeSensitiveData(updateUser),
+    };
   }
 
   //logout user

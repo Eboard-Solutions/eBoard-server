@@ -11,6 +11,8 @@ import { APP_GUARD } from '@nestjs/core';
 import { AtGuard, RolesGuard } from './modules/auth/guards';
 // import { AuditModule } from './modules/audit/audit.module';
 import { CustomRolesModule } from './modules/custom-roles/custom-roles.module';
+import { AdminController } from './modules/admin/admin.controller';
+import { AdminModule } from './modules/admin/admin.module';
 @Module({
   imports: [
     ThrottlerModule.forRoot([
@@ -43,9 +45,10 @@ import { CustomRolesModule } from './modules/custom-roles/custom-roles.module';
     OrganisationsModule,
     MeetingsModule,
     CustomRolesModule,
+    AdminModule,
     // AuditModule,
   ],
-  controllers: [],
+  controllers: [AdminController],
   providers: [
     {
       provide: APP_GUARD,

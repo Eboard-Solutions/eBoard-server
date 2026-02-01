@@ -206,19 +206,38 @@ export class UsersService {
   }
 
   //update users
-  async updateUser(userId: string, updateUserDto: UpdateUserDto) {
-    return await this.userRepository
-      .update({ userId }, updateUserDto)
-      .then((result) => {
-        if (result.affected === 0) {
-          return `User with ID ${userId} not found`;
-        }
-        return `User with ID ${userId} successfully updated`;
-      })
-      .catch((error) => {
-        console.error('Error updating user:', error);
-        throw new Error(`Failed to update user with id ${userId}`);
-      });
+  async updateUser(
+    userId: string,
+    updateDto: UpdateUserDto,
+  ): Promise<{ message: string; user: Partial<User> }> {
+    const user = await this.userRepository.findOne({
+      where: { userId },
+    });
+
+    if (!user) throw new NotFoundException(`User with ID ${userId} not found`);
+
+    //prevent updating SUPER_ADMIN
+    if (user.role === eROLE.SUPER_ADMIN)
+      throw new ForbiddenException('Cannot update Super Admin user');
+
+    //check if there are any fields to update
+    const fieldsToUpdate = Object.keys(updateDto).filter(
+      (key) => updateDto[key] !== undefined,
+    );
+
+    //update user
+    Object.assign(user, updateDto);
+    const updatedUser = await this.userRepository.save(user);
+
+    if (fieldsToUpdate.length === 0)
+      throw new BadRequestException('No fields provided for update');
+
+    console.log(`User ${userId} updated by admin`);
+
+    return {
+      message: `User with ID ${userId} updated successfully`,
+      user: removeSensitiveData(updatedUser),
+    };
   }
 
   //activate or deactivate user
