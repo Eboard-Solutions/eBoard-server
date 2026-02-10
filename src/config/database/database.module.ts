@@ -10,7 +10,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
       imports: [ConfigModule],
       useFactory: (configService: ConfigService) => {
         const shouldSync =
-          configService.getOrThrow<string>('PG_SYNCHRONIZE') === 'true';
+          configService.getOrThrow<string>('PG_SYNCHRONIZE') === 'false';
         return {
           type: 'postgres',
           host: configService.getOrThrow<string>('PG_HOST'),
@@ -19,6 +19,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
           password: configService.getOrThrow<string>('PG_PASSWORD'),
           database: configService.getOrThrow<string>('PG_DATABASE'),
           db_url: configService.getOrThrow<string>('DATABASE_URL'),
+          ssl:
+            configService.getOrThrow<string>('PGSSLMODE') === 'require'
+              ? { rejectUnauthorized: false }
+              : false,
+          channelBinding:
+            configService.getOrThrow<string>('PGCHANNELBINDING') === 'requires'
+              ? 'require'
+              : 'none',
           entities: [__dirname + '/../**/*.entity{.ts,.js}'],
           synchronize: shouldSync,
           logging: configService.getOrThrow<boolean>('PG_LOGGING'),
