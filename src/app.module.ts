@@ -13,6 +13,8 @@ import { AtGuard, RolesGuard } from './modules/auth/guards';
 import { CustomRolesModule } from './modules/custom-roles/custom-roles.module';
 import { AdminController } from './modules/admin/admin.controller';
 import { AdminModule } from './modules/admin/admin.module';
+import { AppController } from './app.controller';
+
 @Module({
   imports: [
     ThrottlerModule.forRoot([
@@ -48,7 +50,7 @@ import { AdminModule } from './modules/admin/admin.module';
     AdminModule,
     // AuditModule,
   ],
-  controllers: [AdminController],
+  controllers: [AdminController, AppController],
   providers: [
     {
       provide: APP_GUARD,
