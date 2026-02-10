@@ -6,6 +6,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
+import { ConfigService } from '@nestjs/config';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -38,6 +39,9 @@ async function bootstrap() {
     }),
   );
 
+  const configService = app.get(ConfigService);
+  const PORT: number = configService.getOrThrow<number>('PORT') || 3000;
+
   //swagger setup
   const config = new DocumentBuilder()
     .setTitle('eBoard API')
@@ -60,7 +64,11 @@ async function bootstrap() {
   const documentFactory = () => SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, documentFactory());
 
-  await app.listen(process.env.PORT ?? 3000);
-  console.log(`Application is running on: ${await app.getUrl()}/api/docs`);
+  await app.listen(PORT, () => {
+    console.log(`Server is running on http://localhost:${PORT}`);
+    console.log(
+      `API documentation available at http://localhost:${PORT}/api/docs`,
+    );
+  });
 }
 bootstrap();
