@@ -1,6 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString, IsOptional, IsEnum, IsDateString } from 'class-validator';
-import { eFREQUENCY, eMEETING_FORMAT } from 'src/common/enums/meeting.enum';
+import {
+  eFREQUENCY,
+  eMEETING_FORMAT,
+  eMEETING_PRIORITY,
+  eMEETING_TYPE,
+} from 'src/common/enums/meeting.enum';
 import { User } from 'src/modules/users/entities/user.entity';
 export class CreateMeetingDto {
   @ApiProperty({ description: 'Title of the meeting' })
@@ -18,7 +23,7 @@ export class CreateMeetingDto {
     default: eMEETING_FORMAT.ONLINE,
   })
   @IsEnum(eMEETING_FORMAT)
-  format?: eMEETING_FORMAT;
+  meetingFormat: eMEETING_FORMAT;
 
   @ApiProperty({
     description: 'Frequency of the meeting',
@@ -27,6 +32,22 @@ export class CreateMeetingDto {
   })
   @IsEnum(eFREQUENCY)
   meetingFrequency?: eFREQUENCY;
+
+  @IsEnum(eMEETING_TYPE)
+  @ApiProperty({
+    description: 'Type of the meeting',
+    enum: eMEETING_TYPE,
+    default: eMEETING_TYPE.REGULAR,
+  })
+  meetingType?: eMEETING_TYPE;
+
+  @ApiProperty({
+    description: 'Priority of the meeting',
+    enum: eMEETING_PRIORITY,
+    default: eMEETING_PRIORITY.MEDIUM,
+  })
+  @IsEnum(eMEETING_PRIORITY)
+  meetingPriority?: eMEETING_PRIORITY;
 
   @ApiProperty({ description: 'Location of the meeting', required: false })
   @IsOptional()
