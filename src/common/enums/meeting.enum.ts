@@ -5,15 +5,16 @@ export enum eMEETING_FORMAT {
 
 export enum eMEETING_STATUS {
   SCHEDULED = 'scheduled',
+  INPROGRESS = 'inProgress',
   COMPLETED = 'completed',
   CANCELLED = 'cancelled',
 }
 
 export enum eMEETING_TYPE {
-  TEAM_MEETING = 'team_meeting',
-  CLIENT_MEETING = 'client_meeting',
-  BOARD_MEETING = 'board_meeting',
-  OTHER = 'other',
+  REGULAR = 'regular',
+  SPECIAL = 'special',
+  EMERGENCY = 'emergency',
+  ANNUAL = 'annual',
 }
 
 export enum eMEETING_PRIORITY {
@@ -28,4 +29,13 @@ export enum eFREQUENCY {
   MONTHLY = 'monthly',
   YEARLY = 'yearly',
   CUSTOM = 'custom',
+}
+
+export enum eATTENDANCE_STATUS {
+  INVITED = 'invited',
+  ACCEPTED = 'accepted',
+  DECLINED = 'declined',
+  TENTATIVE = 'tentative',
+  ATTENDED = 'attended',
+  ABSENT = 'absent',
 }
