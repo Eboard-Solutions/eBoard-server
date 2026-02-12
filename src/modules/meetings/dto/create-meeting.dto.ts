@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsOptional, IsArray, IsEnum } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsDateString } from 'class-validator';
 import { eFREQUENCY, eMEETING_FORMAT } from 'src/common/enums/meeting.enum';
 import { User } from 'src/modules/users/entities/user.entity';
 export class CreateMeetingDto {
@@ -12,13 +12,21 @@ export class CreateMeetingDto {
   @IsString()
   description?: string;
 
-  @ApiProperty({ description: 'Format of the meeting' })
+  @ApiProperty({
+    description: 'Format of the meeting',
+    enum: eMEETING_FORMAT,
+    default: eMEETING_FORMAT.ONLINE,
+  })
   @IsEnum(eMEETING_FORMAT)
-  format: eMEETING_FORMAT;
+  format?: eMEETING_FORMAT;
 
-  @ApiProperty({ description: 'Frequency of the meeting' })
+  @ApiProperty({
+    description: 'Frequency of the meeting',
+    enum: eFREQUENCY,
+    default: eFREQUENCY.ONCE,
+  })
   @IsEnum(eFREQUENCY)
-  meetingFrequency: eFREQUENCY;
+  meetingFrequency?: eFREQUENCY;
 
   @ApiProperty({ description: 'Location of the meeting', required: false })
   @IsOptional()
@@ -30,10 +38,23 @@ export class CreateMeetingDto {
   @IsString()
   onlineMeetingLink?: string;
 
-  @ApiProperty({ description: 'Participants of the meeting' })
-  @IsArray()
-  @IsString({ each: true })
-  participants: string[];
+  @ApiProperty({ description: 'Date and time of the meeting' })
+  @IsDateString()
+  date: Date;
+
+  @IsDateString()
+  @ApiProperty({
+    description: 'Start time of the meeting',
+    example: '2023-10-01T10:00:00Z',
+  })
+  startTime: string;
+
+  @IsDateString()
+  @ApiProperty({
+    description: 'End time of the meeting',
+    example: '2023-10-01T11:00:00Z',
+  })
+  endTime: string;
 
   @ApiProperty({ description: 'User who created the meeting' })
   @IsString()
