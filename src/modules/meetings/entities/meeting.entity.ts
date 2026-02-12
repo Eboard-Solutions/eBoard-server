@@ -1,4 +1,10 @@
-import { eFREQUENCY, eMEETING_FORMAT } from 'src/common/enums/meeting.enum';
+import {
+  eFREQUENCY,
+  eMEETING_FORMAT,
+  eMEETING_PRIORITY,
+  eMEETING_STATUS,
+  eMEETING_TYPE,
+} from 'src/common/enums/meeting.enum';
 import { Organisation } from 'src/modules/organisations/entities/organisation.entity';
 import { User } from 'src/modules/users/entities/user.entity';
 import {
@@ -14,7 +20,7 @@ import {
 import { MeetingAttendees } from './meeting-attendees.entity';
 
 @Entity('meetings')
-@Index(['organisationId', 'date'])
+@Index(['organisationId', 'scheduledDate'])
 @Index(['organisationId', 'createdAt'])
 export class Meeting {
   @PrimaryGeneratedColumn('uuid')
@@ -45,7 +51,7 @@ export class Meeting {
     enum: eMEETING_FORMAT,
     default: eMEETING_FORMAT.ONLINE,
   })
-  format: eMEETING_FORMAT;
+  meetingFormat: eMEETING_FORMAT;
 
   @Column({
     type: 'enum',
@@ -54,31 +60,49 @@ export class Meeting {
   })
   meetingFrequency: eFREQUENCY;
 
+  @Column({
+    type: 'enum',
+    enum: eMEETING_TYPE,
+    default: eMEETING_TYPE.REGULAR,
+  })
+  meetingType: eMEETING_TYPE;
+
+  @Column({
+    type: 'enum',
+    enum: eMEETING_STATUS,
+    default: eMEETING_STATUS.SCHEDULED,
+  })
+  meetingStatus: eMEETING_STATUS;
+
+  @Column({
+    type: 'enum',
+    enum: eMEETING_PRIORITY,
+    default: eMEETING_PRIORITY.MEDIUM,
+  })
+  meetingPriority: eMEETING_PRIORITY;
+
   @Column({ nullable: true })
   location?: string;
 
   @Column({ nullable: true })
   onlineMeetingLink?: string;
 
-  @Column('timestampz')
-  date: Date;
+  @Column('timestamp')
+  scheduledDate: Date;
 
-  @Column('timestampz')
+  @Column({ type: 'time' })
   startTime: Date;
 
-  @Column('timestampz')
+  @Column({ type: 'time' })
   endTime: Date;
 
   //=== CREATED BY (User relation) ===
-  @ManyToOne(() => User, (user) => user.meetings, {
-    onDelete: 'SET NULL',
-    nullable: true,
-  })
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
   @JoinColumn({
     name: 'createdBy',
     referencedColumnName: 'userId',
   })
-  createdByUser: User;
+  creator: User;
 
   @OneToMany(() => MeetingAttendees, (attendee) => attendee.meeting)
   attendees: MeetingAttendees[];
