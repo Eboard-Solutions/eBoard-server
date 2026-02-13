@@ -14,7 +14,8 @@ import { CustomRolesModule } from './modules/custom-roles/custom-roles.module';
 import { AdminController } from './modules/admin/admin.controller';
 import { AdminModule } from './modules/admin/admin.module';
 import { AppController } from './app.controller';
-import { KeepAliveModule } from './utils/keep-alive.module';
+import { KeepAliveModule } from './common/utils/keep-alive.module';
+import { DatabaseService } from './config/database/database.service';
 
 @Module({
   imports: [
@@ -62,6 +63,7 @@ import { KeepAliveModule } from './utils/keep-alive.module';
       provide: APP_GUARD,
       useClass: RolesGuard,
     },
+    DatabaseService,
   ],
 })
 export class AppModule {}
