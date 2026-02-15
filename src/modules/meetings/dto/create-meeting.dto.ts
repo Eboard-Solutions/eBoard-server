@@ -68,16 +68,18 @@ export class CreateMeetingDto {
     description: 'Start time of the meeting',
     example: '2023-10-01T10:00:00Z',
   })
-  startTime: string;
+  startTime: Date;
 
   @IsDateString()
   @ApiProperty({
     description: 'End time of the meeting',
     example: '2023-10-01T11:00:00Z',
   })
-  endTime: string;
+  endTime: Date;
 
   @ApiProperty({ description: 'User who created the meeting' })
   @IsString()
   createdByUser: User;
+
+  attendeeIds?: string[];
 }
