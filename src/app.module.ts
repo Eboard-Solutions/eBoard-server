@@ -16,7 +16,6 @@ import { AdminModule } from './modules/admin/admin.module';
 import { AppController } from './app.controller';
 import { KeepAliveModule } from './common/utils/keep-alive.module';
 import { DatabaseService } from './config/database/database.service';
-
 @Module({
   imports: [
     ThrottlerModule.forRoot([
