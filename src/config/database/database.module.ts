@@ -9,8 +9,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: (configService: ConfigService) => {
-        const shouldSync =
-          configService.getOrThrow<string>('PG_SYNCHRONIZE') === 'false';
+        const shouldSync = configService.getOrThrow<string>('PG_SYNCHRONIZE') === 'false';
         return {
           type: 'postgres',
           host: configService.getOrThrow<string>('PG_HOST'),

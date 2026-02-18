@@ -1,4 +1,4 @@
-export class Meeting {
+export class MeetingEntity {
   meetingId: string;
   title: string;
   description?: string;
