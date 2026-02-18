@@ -107,6 +107,16 @@ export class Meeting {
   @OneToMany(() => MeetingAttendees, (attendee) => attendee.meeting)
   attendees: MeetingAttendees[];
 
+  @Column({ type: 'jsonb', nullable: true })
+  minutes?: {
+    content: string;
+    summary: string;
+    recordedBy: string;
+    recordedAt: Date;
+    updatedBy?: string;
+    updatedAt?: Date;
+  };
+
   @Column({ nullable: true })
   updatedBy?: string;
 
