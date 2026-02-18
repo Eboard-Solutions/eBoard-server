@@ -87,6 +87,10 @@ export class Meeting {
   @Column({ nullable: true })
   onlineMeetingLink?: string;
 
+  //for digital check-in at physical venue
+  @Column({ nullable: true })
+  checkInCode?: string;
+
   @Column('timestamp')
   scheduledDate: Date;
 
@@ -107,15 +111,22 @@ export class Meeting {
   @OneToMany(() => MeetingAttendees, (attendee) => attendee.meeting)
   attendees: MeetingAttendees[];
 
-  @Column({ type: 'jsonb', nullable: true })
-  minutes?: {
-    content: string;
-    summary: string;
-    recordedBy: string;
-    recordedAt: Date;
-    updatedBy?: string;
-    updatedAt?: Date;
-  };
+  //Quorum settings
+  @Column({ type: 'int', nullable: true })
+  quorumRequired?: number;
+
+  @Column({ type: 'boolean', default: false })
+  quorumMet?: boolean;
+
+  // @Column({ type: 'jsonb', nullable: true })
+  // minutes?: {
+  //   content: string;
+  //   summary: string;
+  //   recordedBy: string;
+  //   recordedAt: Date;
+  //   updatedBy?: string;
+  //   updatedAt?: Date;
+  // };
 
   @Column({ nullable: true })
   updatedBy?: string;
