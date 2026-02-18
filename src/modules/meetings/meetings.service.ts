@@ -12,8 +12,6 @@ import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MeetingAttendees } from './entities';
 import { eMEETING_STATUS } from 'src/common/enums/meeting.enum';
-import { CreateMinutesDto } from './dto/meeting-minutes.dto';
-import { UpdateMinutesDto } from './dto/meeting-minutes.dto';
 
 @Injectable()
 export class MeetingsService {
@@ -106,7 +104,7 @@ export class MeetingsService {
     updateDto: UpdateMeetingDto,
     updatedBy: string,
   ): Promise<Meeting> {
-    const meeting = await this.findOne(organisationId, meetingId);
+    const meeting = await this.findOneMeeting(organisationId, meetingId);
 
     //prevent updating completed or cancelled meetings
     if (
@@ -146,7 +144,7 @@ export class MeetingsService {
     meetingId: string,
     // userId: string
   ): Promise<Meeting> {
-    const meeting = await this.findOne(organisationId, meetingId);
+    const meeting = await this.findOneMeeting(organisationId, meetingId);
 
     if (meeting.meetingStatus === eMEETING_STATUS.COMPLETED)
       throw new ForbiddenException('Cannot cancel completed meetings');
@@ -162,7 +160,7 @@ export class MeetingsService {
     organisationId: string,
     meetingId: string,
   ): Promise<Meeting> {
-    const meeting = await this.findOne(organisationId, meetingId);
+    const meeting = await this.findOneMeeting(organisationId, meetingId);
 
     if (meeting.meetingStatus !== eMEETING_STATUS.SCHEDULED)
       throw new BadRequestException('only scheduled meetings can be started');
@@ -175,7 +173,7 @@ export class MeetingsService {
     organisationId: string,
     meetingId: string,
   ): Promise<Meeting> {
-    const meeting = await this.findOne(organisationId, meetingId);
+    const meeting = await this.findOneMeeting(organisationId, meetingId);
 
     if (meeting.meetingStatus !== eMEETING_STATUS.INPROGRESS)
       throw new BadRequestException(
@@ -195,7 +193,7 @@ export class MeetingsService {
     organisationId: string,
     meetingId: string,
   ): Promise<void> {
-    const meeting = await this.findOne(organisationId, meetingId);
+    const meeting = await this.findOneMeeting(organisationId, meetingId);
 
     //only allow deletion of scheduled meetings
     if (meeting.meetingStatus !== eMEETING_STATUS.SCHEDULED)
@@ -204,47 +202,5 @@ export class MeetingsService {
       );
 
     await this.meetingRepo.delete(meetingId);
-  }
-
-  //-------------minutes management----------
-  async addMinutes(
-    organisationId: string,
-    meetingId: string,
-    dto: CreateMinutesDto,
-    secretaryId: string,
-  ): Promise<Meeting> {
-    const meeting = await this.findOneMeeting(organisationId, meetingId);
-
-    //store minutes in a JSON column or create separate minutes entity
-    (meeting as any).minutes = {
-      content: dto.content,
-      summary: dto.summary,
-      recordedAt: new Date(),
-    };
-
-    return this.meetingRepo.save(meeting);
-  }
-
-  async updateMinutes(
-    organisationId: string,
-    meetingId: string,
-    dto: UpdateMinutesDto,
-    secretaryId: string,
-  ): Promise<Meeting> {
-    const meeting = await this.findOneMeeting(organisationId, meetingId);
-
-    if (!(meeting as any).minutes) {
-      throw new NotFoundException('No minutes found for this meeting');
-    }
-
-    (meeting as any).minutes = {
-      ...(meeting as any).minutes,
-      content: dto.content,
-      summary: dto.summary,
-      updatedBy: secretaryId,
-      updatedAt: new Date(),
-    };
-
-    return this.meetingRepo.save(meeting);
   }
 }
