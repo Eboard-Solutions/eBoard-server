@@ -16,6 +16,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { AppController } from './app.controller';
 import { KeepAliveModule } from './common/utils/keep-alive.module';
 import { DatabaseService } from './config/database/database.service';
+import { MinutesModule } from './modules/minutes/minutes.module';
 @Module({
   imports: [
     ThrottlerModule.forRoot([
@@ -50,6 +51,7 @@ import { DatabaseService } from './config/database/database.service';
     CustomRolesModule,
     AdminModule,
     KeepAliveModule,
+    MinutesModule,
     // AuditModule,
   ],
   controllers: [AdminController, AppController],
