@@ -18,13 +18,12 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const request = ctx.getRequest<Request>();
 
     const statusCode = this.getStatusCode(exception);
+    
     const errorResponse = this.buildErrorResponse(
       exception,
-      request,
       statusCode,
     );
 
-    //log error details
     this.logException(exception, request, statusCode);
 
     response.status(statusCode).json(errorResponse);
@@ -39,31 +38,27 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
   private buildErrorResponse(
     exception: unknown,
-    request: Request,
     statusCode: number,
   ) {
     let errorMessage = 'Internal server error';
-    let errorType = 'InternalServerError';
 
     if (exception instanceof HttpException) {
       const exceptionResponse = exception.getResponse();
-      errorMessage =
-        typeof exceptionResponse === 'string'
-          ? exceptionResponse
-          : (exceptionResponse as { message: string }).message;
-      errorType = exception.name;
+
+      if (typeof exceptionResponse === 'object' && exceptionResponse !== null) {
+        const msg = (exceptionResponse as any).message;
+        errorMessage = Array.isArray(msg) ? msg[0] : msg;
+      } else if (typeof exceptionResponse === 'string') {
+        errorMessage = exceptionResponse;
+      }
     } else if (exception instanceof Error) {
       errorMessage = exception.message;
-      errorType = exception.name;
     }
 
     return {
-      statusCode,
-      error: errorType,
+      statusCode: statusCode, 
       message: errorMessage,
-      path: request.url,
-      method: request.method,
-      timestamp: new Date().toISOString(),
+      data: null,             
     };
   }
 
@@ -73,8 +68,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     statusCode: number,
   ) {
     const userId =
-      (request as Request & { user?: { userId: string } }).user?.userId ||
-      'anonymous';
+      (request as any).user?.userId || (request as any).user?.id || 'anonymous';
 
     const logDetails = {
       method: request.method,
@@ -91,7 +85,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         exception.stack,
       );
     } else {
-      this.logger.error(`Exception occcured - ${JSON.stringify(logDetails)}`);
+      this.logger.error(`Exception occurred - ${JSON.stringify(logDetails)}`);
     }
   }
 }

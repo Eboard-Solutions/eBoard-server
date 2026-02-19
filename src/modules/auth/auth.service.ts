@@ -764,4 +764,10 @@ export class AuthService {
       await queryRunner.release();
     }
   }
+
+  getAuthData():{organizationId:string}{
+    return {
+      organizationId: "orgoo1"
+    }
+  }
 }

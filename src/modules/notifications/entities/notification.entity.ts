@@ -1,33 +1,83 @@
-import { User } from 'src/modules/users/entities/user.entity';
-import { Column, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { NotificationCategory } from "src/common/enums/notification-category.enum"
+import { NotificationPriority } from "src/common/enums/notification-priority.enum"
+import { BeforeInsert, Column, Entity, PrimaryGeneratedColumn } from "typeorm"
 
-@Entity('notifications')
-export class Notification {
-  @PrimaryGeneratedColumn('uuid')
-  notificationId: string;
+@Entity()
+export class NotificationEntity {
+    @PrimaryGeneratedColumn('uuid')
+    id: string
 
-  @ManyToOne(() => User, (user) => user.notifications, {
-    eager: true,
-    onDelete: 'CASCADE',
-  })
-  user: User;
+    @Column({ select: false })
+    organisationId: string
 
-  @Column({ type: 'varchar', length: 100 })
-  type: string;
+    @Column()
+    title: string
 
-  @Column({ type: 'text' })
-  content: string;
+    @Column({ type: 'text' })
+    message: string
 
-  @Column({ type: 'boolean', default: false })
-  isRead: boolean;
+    @Column({
+        type: 'bigint',
+        transformer: {
+            to: (value: number) => value,
+            from: (value: string) => parseInt(value, 10),
+        },
+    })
+    timestamp: number
 
-  @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
-  createdAt: Date;
+    @BeforeInsert()
+    setTimestamp() {
+        if (!this.timestamp) {
+            this.timestamp = Date.now();
+        }
+    }
 
-  @Column({
-    type: 'timestamp',
-    default: () => 'CURRENT_TIMESTAMP',
-    onUpdate: 'CURRENT_TIMESTAMP',
-  })
-  updatedAt: Date;
+    @Column({ default: false })
+    isRead: boolean
+
+    @Column({ default: false })
+    isFlagged: boolean
+
+    @Column({
+        type: 'enum',
+        enum: NotificationCategory
+    })
+    category: NotificationCategory
+
+    @Column({
+        type: 'enum',
+        enum: NotificationPriority,
+        default: NotificationPriority.NORMAL
+    })
+    priority: NotificationPriority
+
+    @Column({ nullable: true })
+    targetRoute?: string
+
+    @Column({ nullable: true })
+    actionLabel?: string
+
+    @Column()
+    senderName: string
+
+    @Column()
+    senderId: string
+
+    @Column()
+    recipientId: string
+
+    @Column({ nullable: true })
+    attachmentId?: string
+
+    @Column({ nullable: true })
+    attachmentType?: string
+
+    @Column({
+        type: "bigint",
+        nullable: true
+    })
+    expiresAt: number
+
+    @Column({ default: 1, select: false })
+    version: number
 }

@@ -21,7 +21,7 @@ import { AtStrategy } from './strategies';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, AtStrategy],
+  providers: [AuthService, AtStrategy, JwtModule],
   exports: [AuthService],
 })
 export class AuthModule {}

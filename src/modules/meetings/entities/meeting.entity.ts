@@ -1,3 +1,6 @@
+<<<<<<< HEAD
+export class MeetingEntity {
+=======
 import {
   eFREQUENCY,
   eMEETING_FORMAT,
@@ -24,6 +27,7 @@ import { MeetingAttendees } from './meeting-attendees.entity';
 @Index(['organisationId', 'createdAt'])
 export class Meeting {
   @PrimaryGeneratedColumn('uuid')
+>>>>>>> ac5a54a5452337a3968c395ff5f8cd13b56f59e8
   meetingId: string;
 
   //=== TENANT ISOLATION ===

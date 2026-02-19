@@ -1,5 +1,5 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-interface RequestWithUser {
+export interface RequestWithUser {
   userId: string;
   email: string;
   organisationId: string;

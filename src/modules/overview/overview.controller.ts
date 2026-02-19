@@ -1,0 +1,24 @@
+import { Controller, Get } from '@nestjs/common';
+import { OverviewService } from './overview.service';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { GetUser, RequestWithUser } from '../auth/decorators/get-user.decorator';
+
+@ApiTags('Overview')
+@Controller('overview')
+export class OverviewController {
+  constructor(private readonly overviewService: OverviewService) {}
+
+  @Get('finance')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Get financial overview and budget data' })
+  getFinance(@GetUser() user: RequestWithUser) {
+    return this.overviewService.getFinanceData(user);
+  }
+
+  @Get('analytics')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Get dashboard statistics and trends' })
+  getAnalytics(@GetUser() user: RequestWithUser) {
+    return this.overviewService.getDashboardStats(user);
+  }
+}
