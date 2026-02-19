@@ -12,11 +12,11 @@ export class StorageService {
   ) {}
 
   async uploadFile(
+    organizationId:string,
     file: Express.Multer.File, 
     directory: StorageDirectory
   ): Promise<{ url: string; fileName: string, folder: string }> {
     
-    const organizationId = this.authService.getAuthData().organizationId;
     const folder = path.join("uploads", directory, organizationId);
 
     if (!fs.existsSync(folder)) {

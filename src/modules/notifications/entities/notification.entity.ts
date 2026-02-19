@@ -7,6 +7,9 @@ export class NotificationEntity {
     @PrimaryGeneratedColumn('uuid')
     id: string
 
+    @Column({ select: false })
+    organisationId: string
+
     @Column()
     title: string
 
@@ -75,6 +78,6 @@ export class NotificationEntity {
     })
     expiresAt: number
 
-    @Column({ default: 1 })
+    @Column({ default: 1, select: false })
     version: number
 }

@@ -11,29 +11,30 @@ import {
 } from '@nestjs/common';
 import { SettingService } from './setting.service';
 import { UpdateOrganizationSettingDto } from './dto/update-organization-setting.dto';
-import { Public } from '../auth/decorators/public.decorator';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags, ApiConsumes } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ParseJsonPipe } from 'src/common/pipe/parse-json.pipe';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
+import { GetUser, RequestWithUser } from '../auth/decorators/get-user.decorator';
 
-@Public()
 @ApiTags('Settings')
 @Controller('settings')
 export class SettingController {
   constructor(private readonly settingService: SettingService) { }
 
   @Get('organizations/get-all')
+  @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get all organization settings' })
   findAll() {
     return this.settingService.findAllOrganizationSettings();
   }
 
-   @Get('organizations/get-default')
+  @Get('organizations/get-default')
+  @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get single default organization settings extracted from access token' })
-  findOrganizationDefault() {
-    return this.settingService.findOrganizationDefaultSettings();
+  findOrganizationDefault(@GetUser() user: RequestWithUser) {
+    return this.settingService.findOrganizationDefaultSettings(user);
   }
 
   @Get('organizations/:id')
@@ -45,9 +46,11 @@ export class SettingController {
 
   @Patch('organizations/update')
   @ApiBearerAuth('access-token')
+  @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Update organization application settings' })
   @UseInterceptors(FileInterceptor('file'))
   async update(
+    @GetUser() user: RequestWithUser,
     @Body(ParseJsonPipe) settingsRaw: any,
     @UploadedFile() file?: Express.Multer.File
   ) {
@@ -57,6 +60,6 @@ export class SettingController {
     if (errors.length > 0) {
       throw new BadRequestException(errors);
     }
-    return this.settingService.updateOrganizationSettings(updateSettingDto, file);
+    return this.settingService.updateOrganizationSettings(user, updateSettingDto, file);
   }
 }

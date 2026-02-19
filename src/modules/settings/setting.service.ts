@@ -5,6 +5,7 @@ import { Repository } from 'typeorm';
 import { OrganizationSettingEntity } from './entities/organization-setting.entity';
 import { StorageService } from 'src/storage/storage.service';
 import { StorageDirectory } from 'src/common/enums/storage-directory.enum';
+import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 
 @Injectable()
 export class SettingService {
@@ -14,8 +15,8 @@ export class SettingService {
         private readonly storageService: StorageService
     ) { }
 
-    async findOrganizationDefaultSettings() {
-        const orgCode = "org001";
+    async findOrganizationDefaultSettings(user: RequestWithUser) {
+        const orgCode = user.organisationId || "DEFAULT";
         const setting = await this.organizationSettingRepository.findOne({ where: { id: orgCode } });
         if (!setting) {
             return this.createInitialOrganizationSettings(orgCode);
@@ -47,8 +48,11 @@ export class SettingService {
         };
     }
 
-    async updateOrganizationSettings(updateSettingDto: UpdateOrganizationSettingDto, file?: Express.Multer.File) {
-        const id: string = "org001";
+    async updateOrganizationSettings(user: RequestWithUser, updateSettingDto: UpdateOrganizationSettingDto, file?: Express.Multer.File) {
+        const id = user.organisationId;
+        if (!id) {
+            throw new BadRequestException("Organisation ID is required to update settings");
+        }
 
         let existingSetting = await this.organizationSettingRepository.findOneBy({ id });
 
@@ -57,7 +61,6 @@ export class SettingService {
         }
 
         const oldLogoUrl = existingSetting.organizationSettings?.logoUrl;
-
         const { version, ...cleanDto } = updateSettingDto as any;
 
         const setting = await this.organizationSettingRepository.preload({
@@ -67,13 +70,14 @@ export class SettingService {
 
         if (setting) {
             setting.organizationSettings = {
-                ...setting.organizationSettings,
+                ...(setting.organizationSettings || {}),
                 logoUrl: oldLogoUrl
             };
         }
 
         if (file && setting) {
             const storageResult = await this.storageService.uploadFile(
+                user.organisationId,
                 file,
                 StorageDirectory.LOGO
             );

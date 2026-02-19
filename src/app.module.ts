@@ -14,6 +14,7 @@ import { CustomRolesModule } from './modules/custom-roles/custom-roles.module';
 import { AdminController } from './modules/admin/admin.controller';
 import { AdminModule } from './modules/admin/admin.module';
 import { AppController } from './app.controller';
+
 import { DocumentModule } from './modules/documents/document.module';
 import { TaskModule } from './modules/tasks/task.module';
 import { AnnouncementModule } from './modules/announcements/announcement.module';
@@ -21,6 +22,8 @@ import { OverviewModule } from './modules/overview/overiew.module';
 import { PollModule } from './modules/polls/poll.module';
 import { SettingModule } from './modules/settings/setting.module';
 
+import { KeepAliveModule } from './common/utils/keep-alive.module';
+import { DatabaseService } from './config/database/database.service';
 @Module({
   imports: [
     ThrottlerModule.forRoot([
@@ -60,6 +63,7 @@ import { SettingModule } from './modules/settings/setting.module';
     MeetingsModule,
     CustomRolesModule,
     AdminModule,
+    KeepAliveModule,
     // AuditModule,
   ],
   controllers: [AdminController, AppController],
@@ -72,6 +76,7 @@ import { SettingModule } from './modules/settings/setting.module';
       provide: APP_GUARD,
       useClass: RolesGuard,
     },
+    DatabaseService,
   ],
 })
 export class AppModule {}

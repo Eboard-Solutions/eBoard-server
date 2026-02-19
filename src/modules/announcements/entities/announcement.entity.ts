@@ -6,6 +6,9 @@ export class AnnouncementEntity {
     @PrimaryGeneratedColumn('uuid')
     id: string
 
+    @Column({ select: false })
+    organisationId: string
+
     @Column()
     title: string
 
@@ -16,12 +19,12 @@ export class AnnouncementEntity {
     isPinned: boolean
 
     @Column({
-        type: 'json',
+        type: 'jsonb',
         nullable: false
     })
     audience: Audience
 
-    @Column()
+    @Column({ select: false })
     publishedBy: string
 
     @Column({ nullable: true })
@@ -57,6 +60,6 @@ export class AnnouncementEntity {
         }
     }
 
-    @Column({ default: 1 })
+    @Column({ default: 1, select: false })
     version: number
 }

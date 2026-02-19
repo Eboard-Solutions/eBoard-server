@@ -2,113 +2,146 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Like, Repository } from 'typeorm';
+import { Brackets, In, Repository } from 'typeorm';
 import { TaskEntity } from './entities/task.entity';
+import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 
 @Injectable()
 export class TaskService {
+  constructor(
+    @InjectRepository(TaskEntity)
+    private readonly taskRepository: Repository<TaskEntity>,
+  ) {}
 
-  @InjectRepository(TaskEntity)
-  private taskRepository: Repository<TaskEntity>
+  async findAll(user: RequestWithUser, query: string = "", status: string = "All", page: number = 1) {
+    const limit = 10;
+    const skip = (page - 1) * limit;
 
-async findAll(query: string = "", status: string = "All", page: number = 1) {
-  const limit = 10;
-  const skip = (page - 1) * limit;
+    const queryBuilder = this.taskRepository.createQueryBuilder('task');
 
-  const queryBuilder = this.taskRepository.createQueryBuilder('task');
-
-  if (query) {
-    queryBuilder.andWhere(
-      new Brackets((qb) => {
-        qb.where('task.title LIKE :query', { query: `%${query}%` })
-          .orWhere('task.message LIKE :query', { query: `%${query}%` });
-      }),
-    );
-  }
-
-  if (status && status !== 'All') {
-    queryBuilder.andWhere(
-      new Brackets((qb) => {
-          queryBuilder.andWhere('task.status = :status', { 
-        status: status.toUpperCase() 
+    if (user.organisationId) {
+      queryBuilder.where('task.organisationId = :organisationId', {
+        organisationId: user.organisationId,
       });
-      }),
-    );
+    }
+
+    if (query) {
+      const searchFilter = new Brackets((qb) => {
+        qb.where('task.title LIKE :query', { query: `%${query}%` })
+          .orWhere('task.description LIKE :query', { query: `%${query}%` });
+      });
+      user.organisationId ? queryBuilder.andWhere(searchFilter) : queryBuilder.where(searchFilter);
+    }
+
+    if (status && status !== 'All') {
+      queryBuilder.andWhere('task.status = :status', {
+        status: status.toUpperCase(),
+      });
+    }
+
+    queryBuilder
+      .orderBy('task.createdAt', 'DESC')
+      .take(limit)
+      .skip(skip);
+
+    const [tasks, total] = await queryBuilder.getManyAndCount();
+
+    return {
+      message: "Tasks retrieved successfully",
+      statusCode: 200,
+      data: tasks,
+      pageSize: limit,
+      totalRecords: total,
+      totalPages: Math.ceil(total / limit),
+      currentPage: page,
+    };
   }
 
-  queryBuilder
-    .orderBy('task.createdAt', 'DESC')
-    .take(limit)
-    .skip(skip);
+  async create(user: RequestWithUser, dto: CreateTaskDto) {
+    const task = this.taskRepository.create({
+      ...dto,
+      organisationId: user.organisationId,
+      createdBy: user.userId,
+    });
 
-  const [tasks, total] = await queryBuilder.getManyAndCount();
-
-  return {
-    message: "Tasks retrieved successfully",
-    statusCode: 200,
-    data: tasks,
-    pageSize:limit,
-    totalRecords:total,
-  };
-}
-
-  async create(dto: CreateTaskDto) {
-    const task = this.taskRepository.create(dto);
-
-  const saved = await this.taskRepository.save(task)
+    const saved = await this.taskRepository.save(task);
 
     return {
       message: "Task saved successfully",
       data: saved,
-    }
-  }
-
- async findOne(id: string) {
-    const task = await this.taskRepository.findOneBy({ id });
-    
-  if (!task) {  
-      throw new NotFoundException(`Task with ID ${id} not found`);
-    }
-    
-    return {
-      data: task
     };
   }
 
-  async update(id: string, updateTaskDto: UpdateTaskDto) {
-    const task = await this.taskRepository.preload({
-      id: id,
-      ...updateTaskDto,
-    });
+  async findOne(user: RequestWithUser, id: string) {
+    const findOptions: any = { where: { id } };
+    if (user.organisationId) {
+      findOptions.where.organisationId = user.organisationId;
+    }
+
+    const task = await this.taskRepository.findOne(findOptions);
 
     if (!task) {
       throw new NotFoundException(`Task with ID ${id} not found`);
     }
 
-    const saved = await this.taskRepository.save(task);
     return {
-      message: "Task saved successfully",
-      data: saved
-    }
-  }
-
-     async remove(id: string) {
-    const task = await this.findOne(id);
-    
-    const deleted = await this.taskRepository.remove(task.data);
-
-    return {
-      message: "Task deleted successfully",
-      data: deleted 
+      data: task,
     };
   }
 
-  async removeMany(ids: string[]) {
+  async update(user: RequestWithUser, id: string, updateTaskDto: UpdateTaskDto) {
+    const findOptions: any = { where: { id } };
+    if (user.organisationId) {
+      findOptions.where.organisationId = user.organisationId;
+    }
+
+    const existing = await this.taskRepository.findOne(findOptions);
+    if (!existing) {
+      throw new NotFoundException(`Task with ID ${id} not found`);
+    }
+
+    const preloadOptions: any = {
+      id: id,
+      ...updateTaskDto,
+    };
+    if (user.organisationId) {
+      preloadOptions.organisationId = user.organisationId;
+    }
+
+    const task = await this.taskRepository.preload(preloadOptions);
+
+    if (!task) {
+      throw new BadRequestException("Failed to update task");
+    }
+
+    const saved = await this.taskRepository.save(task);
+    return {
+      message: "Task updated successfully",
+      data: saved,
+    };
+  }
+
+  async remove(user: RequestWithUser, id: string) {
+    const taskResponse = await this.findOne(user, id);
+    const deleted = await this.taskRepository.remove(taskResponse.data);
+
+    return {
+      message: "Task deleted successfully",
+      data: deleted,
+    };
+  }
+
+  async removeMany(user: RequestWithUser, ids: string[]) {
     if (!ids || ids.length === 0) {
       throw new BadRequestException('No IDs provided for deletion');
     }
 
-    const tasksToRemove = await this.taskRepository.findByIds(ids);
+    const findOptions: any = { where: { id: In(ids) } };
+    if (user.organisationId) {
+      findOptions.where.organisationId = user.organisationId;
+    }
+
+    const tasksToRemove = await this.taskRepository.find(findOptions);
 
     if (tasksToRemove.length === 0) {
       throw new NotFoundException('No tasks found with the provided IDs');
@@ -118,7 +151,7 @@ async findAll(query: string = "", status: string = "All", page: number = 1) {
 
     return {
       message: `${deletedItems.length} tasks deleted successfully`,
-      data: deletedItems 
+      data: deletedItems,
     };
   }
 }

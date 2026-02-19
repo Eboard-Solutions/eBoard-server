@@ -136,6 +136,7 @@ binary/
 
 #my own files
 .b --- IGNORE ---
+.uploads/
 BACKEND-ROADMAP.md
 
 # End of file

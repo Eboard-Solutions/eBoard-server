@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { ApiProperty } from '@nestjs/swagger';
 import { 
   IsString, 
@@ -66,3 +67,19 @@ export class CreateNotificationDto {
   @IsNumber()
   expiresAt?: number;
 }
+=======
+import { IsBoolean, IsString } from 'class-validator';
+
+export class CreateNotificationDto {
+  @IsString()
+  userId: string;
+  @IsString()
+  type: string;
+
+  @IsString()
+  content: string;
+
+  @IsBoolean()
+  isRead: boolean;
+}
+>>>>>>> ac5a54a5452337a3968c395ff5f8cd13b56f59e8

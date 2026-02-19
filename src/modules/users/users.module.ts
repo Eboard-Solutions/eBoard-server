@@ -15,5 +15,6 @@ import { CustomRole } from '../custom-roles/entities/custom-role.entity';
   ],
   controllers: [UsersController],
   providers: [UsersService, AuthService],
+  exports: [UsersService],
 })
 export class UsersModule {}

@@ -7,6 +7,9 @@ export class TaskEntity {
     @PrimaryGeneratedColumn('uuid')
     id: string
 
+    @Column({ select: false })
+    organisationId: string
+
     @Column()
     title: string
 
@@ -42,7 +45,7 @@ export class TaskEntity {
     @Column({ nullable: true })
     meetingId: string
 
-    @Column()
+    @Column({ select: false })
     createdBy: string
 
     @Column({
@@ -71,6 +74,6 @@ export class TaskEntity {
     })
     completedAt: number
 
-    @Column({ default: 1 })
+    @Column({ default: 1, select: false })
     version: number
 }

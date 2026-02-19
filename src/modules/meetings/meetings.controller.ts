@@ -6,37 +6,110 @@ import {
   Patch,
   Param,
   Delete,
+  Query,
 } from '@nestjs/common';
 import { MeetingsService } from './meetings.service';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { UpdateMeetingDto } from './dto/update-meeting.dto';
+import { GetUser } from '../auth/decorators/get-user.decorator';
+import { ApiBearerAuth } from '@nestjs/swagger';
+import { Public } from '../auth/decorators/public.decorator';
 
+@ApiBearerAuth('access-token')
 @Controller('meetings')
 export class MeetingsController {
   constructor(private readonly meetingsService: MeetingsService) {}
 
+  @Public() //for testing purposes, should be protected in production
   @Post()
-  create(@Body() createMeetingDto: CreateMeetingDto) {
-    return this.meetingsService.create(createMeetingDto);
+  async create(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Body() createDto: CreateMeetingDto,
+  ) {
+    return await this.meetingsService.createMeeting(
+      organisationId,
+      createDto,
+      userId,
+    );
   }
 
+  @Public() //for testing purposes, should be protected in production
   @Get()
-  findAll() {
-    return this.meetingsService.findAll();
+  async findAll(
+    @GetUser('organisationId') organisationId: string,
+    @Query('limit') limit?: number,
+    @Query('page') page?: number,
+  ) {
+    return await this.meetingsService.findAllMeetings(
+      organisationId,
+      page,
+      limit,
+    );
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.meetingsService.findOne(+id);
+  @Public() //for testing purposes, should be protected in production
+  @Get(':meetingId')
+  async findOne(
+    @Param('meetingId') meetingId: string,
+    @GetUser('organisationId') organisationId: string,
+  ) {
+    return await this.meetingsService.findOneMeeting(organisationId, meetingId);
   }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateMeetingDto: UpdateMeetingDto) {
-    return this.meetingsService.update(+id, updateMeetingDto);
+  //cancel meeting
+  @Public() //for testing purposes, should be protected in production
+  @Post(':meetingId/cancel')
+  async cancelMeeting(
+    @Param('meetingId') meetingId: string,
+    @GetUser('organisationId') organisationId: string,
+  ) {
+    return await this.meetingsService.cancelMeeting(organisationId, meetingId);
   }
 
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.meetingsService.remove(+id);
+  //start meeting
+  @Post(':meetingId/start')
+  async startMeeting(
+    @Param('meetingId') meetingId: string,
+    @GetUser('organisationId') organisationId: string,
+  ) {
+    return await this.meetingsService.startMeeting(organisationId, meetingId);
+  }
+
+  //complete meeting
+  @Post(':meetingId/complete')
+  async completeMeeting(
+    @Param('meetingId') meetingId: string,
+    @GetUser('organisationId') organisationId: string,
+  ) {
+    return await this.meetingsService.completeMeeting(
+      organisationId,
+      meetingId,
+    );
+  }
+
+  @Public() //for testing purposes, should be protected in production
+  @Patch(':meetingId')
+  update(
+    @Param('meetingId') meetingId: string,
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Body() updateDto: UpdateMeetingDto,
+  ) {
+    return this.meetingsService.updateMeeting(
+      organisationId,
+      meetingId,
+      updateDto,
+      userId,
+    );
+  }
+
+  @Public() //for testing purposes, should be protected in production
+  @Delete(':meetingId')
+  async remove(
+    @GetUser('organisationId') organisationId: string,
+    @Param('meetingId') meetingId: string,
+  ) {
+    return await this.meetingsService.deleteMeeting(organisationId, meetingId);
   }
 }

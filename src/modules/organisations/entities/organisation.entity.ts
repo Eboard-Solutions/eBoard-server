@@ -8,6 +8,7 @@ import {
 import { OneToMany } from 'typeorm/decorator/relations/OneToMany';
 import { User } from '../../users/entities/user.entity';
 import { OrgStatus } from 'src/common/enums/status.enum';
+import { Meeting } from 'src/modules/meetings/entities/meeting.entity';
 
 @Entity('organisation')
 export class Organisation {
@@ -59,6 +60,9 @@ export class Organisation {
     default: OrgStatus.PENDING,
   })
   status: OrgStatus;
+
+  @OneToMany(() => Meeting, (meeting) => meeting.organisation)
+  meetings: Meeting[];
 
   //Approval metadata
   @Column({ nullable: true, type: 'uuid' })

@@ -2,11 +2,13 @@ import { Column, Entity, PrimaryGeneratedColumn, BeforeInsert } from "typeorm"
 import { PollStatus } from "src/common/enums/poll-status.enum"
 import { PollOption } from "../models/poll-option.model"
 
-
 @Entity()
 export class PollEntity {
     @PrimaryGeneratedColumn('uuid')
     id: string
+
+    @Column({ select: false })
+    organisationId: string
 
     @Column({ nullable: true })
     meetingId: string
@@ -48,7 +50,7 @@ export class PollEntity {
     })
     expiresAt: number
 
-    @Column()
+    @Column({ select: false })
     createdBy: string
 
     @Column({
@@ -67,6 +69,6 @@ export class PollEntity {
         }
     }
 
-    @Column({ default: 1 })
+    @Column({ default: 1, select: false })
     version: number
 }

@@ -13,63 +13,79 @@ import {
 import { NotificationsService } from './notifications.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
 import { UpdateNotificationDto } from './dto/update-notification.dto';
-import { Public } from '../auth/decorators/public.decorator';
-import { ApiBearerAuth, ApiOperation, ApiQuery } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { BulkDeleteDto } from '../bulk-delete.dto';
-@Public()
+import { GetUser, RequestWithUser } from '../auth/decorators/get-user.decorator';
+
+@ApiTags('Notifications')
 @Controller('notifications')
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) { }
 
   @Get('get-all')
+  @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get all notifications with pagination' })
-  @ApiQuery({ name: 'query', required: false, type: String, description: 'Filter by title or message' })
-  @ApiQuery({ name: 'category', required: false, example: "All,Urgent, and the normal notification category ie MEETING", type: String })
-  @ApiQuery({ name: 'page', required: false, example: 1, type: Number })
+  @ApiQuery({ name: 'query', required: false, type: String })
+  @ApiQuery({ name: 'category', required: false, type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number })
   findAll(
+    @GetUser() user: RequestWithUser,
     @Query('query') query: string = "",
     @Query('category') category: string = "All",
     @Query('page') page: number = 1
   ) {
-    return this.notificationsService.findAll(query, category, page);
+    return this.notificationsService.findAll(user, query, category, page);
   }
 
   @Post("create")
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Create a new notification' })
-  create(@Body() createNotificationDto: CreateNotificationDto) {
-    return this.notificationsService.create(createNotificationDto);
+  create(
+    @GetUser() user: RequestWithUser,
+    @Body() createNotificationDto: CreateNotificationDto
+  ) {
+    return this.notificationsService.create(user, createNotificationDto);
   }
 
   @Get(':id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get a single notification' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.notificationsService.findOne(id);
+  findOne(
+    @GetUser() user: RequestWithUser,
+    @Param('id', ParseUUIDPipe) id: string
+  ) {
+    return this.notificationsService.findOne(user, id);
   }
 
   @Patch('update/:id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update a notification' })
   update(
+    @GetUser() user: RequestWithUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() updateNotificationDto: UpdateNotificationDto,
   ) {
-    return this.notificationsService.update(id, updateNotificationDto);
+    return this.notificationsService.update(user, id, updateNotificationDto);
   }
 
   @Delete('delete/:id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete a notification' })
-  remove(@Param('id', ParseUUIDPipe) id: string) {
-    return this.notificationsService.remove(id);
+  remove(
+    @GetUser() user: RequestWithUser,
+    @Param('id', ParseUUIDPipe) id: string
+  ) {
+    return this.notificationsService.remove(user, id);
   }
 
   @Post('bulk-delete')
   @HttpCode(200)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete multiple notifications' })
-  removeMany(@Body() bulkDeleteDto: BulkDeleteDto) {
-    return this.notificationsService.removeMany(bulkDeleteDto.ids);
+  removeMany(
+    @GetUser() user: RequestWithUser,
+    @Body() bulkDeleteDto: BulkDeleteDto
+  ) {
+    return this.notificationsService.removeMany(user, bulkDeleteDto.ids);
   }
 }
