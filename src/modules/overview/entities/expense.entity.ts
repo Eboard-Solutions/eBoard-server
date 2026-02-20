@@ -1,4 +1,4 @@
-import { ExpenseStatus } from "src/common/enums/expense-status.enum";
+import { ExpenseStatus } from 'src/common/enums/expense-status.enum';
 
 export class ExpenseEntity {
   id: string;

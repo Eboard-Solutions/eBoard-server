@@ -1,11 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { 
-  IsString, 
-  IsNotEmpty, 
-  IsEnum, 
-  IsOptional, 
+import {
+  IsString,
+  IsNotEmpty,
+  IsEnum,
+  IsOptional,
   IsNumber,
-  IsUUID
+  IsUUID,
 } from 'class-validator';
 import { TaskStatus } from 'src/common/enums/task-status.enum';
 import { TaskPriority } from 'src/common/enums/task-priority.enum';
@@ -16,7 +16,10 @@ export class CreateTaskDto {
   @IsNotEmpty()
   title: string;
 
-  @ApiProperty({ example: 'Please review the Q3 reports before the next meeting.', required: false })
+  @ApiProperty({
+    example: 'Please review the Q3 reports before the next meeting.',
+    required: false,
+  })
   @IsOptional()
   @IsString()
   description?: string;

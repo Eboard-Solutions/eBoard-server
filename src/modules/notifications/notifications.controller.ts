@@ -13,14 +13,22 @@ import {
 import { NotificationsService } from './notifications.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
 import { UpdateNotificationDto } from './dto/update-notification.dto';
-import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import { BulkDeleteDto } from '../bulk-delete.dto';
-import { GetUser, RequestWithUser } from '../auth/decorators/get-user.decorator';
+import {
+  GetUser,
+  RequestWithUser,
+} from '../auth/decorators/get-user.decorator';
 
 @ApiTags('Notifications')
 @Controller('notifications')
 export class NotificationsController {
-  constructor(private readonly notificationsService: NotificationsService) { }
+  constructor(private readonly notificationsService: NotificationsService) {}
 
   @Get('get-all')
   @ApiBearerAuth('access-token')
@@ -30,19 +38,19 @@ export class NotificationsController {
   @ApiQuery({ name: 'page', required: false, type: Number })
   findAll(
     @GetUser() user: RequestWithUser,
-    @Query('query') query: string = "",
-    @Query('category') category: string = "All",
-    @Query('page') page: number = 1
+    @Query('query') query: string = '',
+    @Query('category') category: string = 'All',
+    @Query('page') page: number = 1,
   ) {
     return this.notificationsService.findAll(user, query, category, page);
   }
 
-  @Post("create")
+  @Post('create')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Create a new notification' })
   create(
     @GetUser() user: RequestWithUser,
-    @Body() createNotificationDto: CreateNotificationDto
+    @Body() createNotificationDto: CreateNotificationDto,
   ) {
     return this.notificationsService.create(user, createNotificationDto);
   }
@@ -52,7 +60,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Get a single notification' })
   findOne(
     @GetUser() user: RequestWithUser,
-    @Param('id', ParseUUIDPipe) id: string
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.notificationsService.findOne(user, id);
   }
@@ -73,7 +81,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Delete a notification' })
   remove(
     @GetUser() user: RequestWithUser,
-    @Param('id', ParseUUIDPipe) id: string
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.notificationsService.remove(user, id);
   }
@@ -84,7 +92,7 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Delete multiple notifications' })
   removeMany(
     @GetUser() user: RequestWithUser,
-    @Body() bulkDeleteDto: BulkDeleteDto
+    @Body() bulkDeleteDto: BulkDeleteDto,
   ) {
     return this.notificationsService.removeMany(user, bulkDeleteDto.ids);
   }

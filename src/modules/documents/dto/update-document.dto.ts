@@ -4,9 +4,10 @@ import { IsOptional, IsNumber, IsString } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdateDocumentDto extends PartialType(CreateDocumentDto) {
-  @ApiPropertyOptional({ 
-    description: 'The current version of the document, incremented on file update',
-    example: 2 
+  @ApiPropertyOptional({
+    description:
+      'The current version of the document, incremented on file update',
+    example: 2,
   })
   @IsNumber()
   @IsOptional()
@@ -14,7 +15,7 @@ export class UpdateDocumentDto extends PartialType(CreateDocumentDto) {
 
   @ApiPropertyOptional({
     description: 'ID of the user performing the update',
-    example: 'user-uuid-456'
+    example: 'user-uuid-456',
   })
   @IsString()
   @IsOptional()

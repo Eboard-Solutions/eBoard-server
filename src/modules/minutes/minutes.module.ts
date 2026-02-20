@@ -8,8 +8,14 @@ import { User } from '../users/entities/user.entity';
 import { MeetingMinutes, MinuteItem } from './entities';
 
 @Module({
-  imports:[
-    TypeOrmModule.forFeature([Meeting, Organisation, User, MinuteItem, MeetingMinutes]),
+  imports: [
+    TypeOrmModule.forFeature([
+      Meeting,
+      Organisation,
+      User,
+      MinuteItem,
+      MeetingMinutes,
+    ]),
   ],
   controllers: [MinutesController],
   providers: [MinutesService],

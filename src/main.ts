@@ -15,7 +15,7 @@ async function bootstrap() {
 
   app.useGlobalInterceptors(
     new ClassSerializerInterceptor(app.get(Reflector)),
-    new TransformInterceptor()
+    new TransformInterceptor(),
   );
 
   app.use(helmet());
@@ -30,9 +30,8 @@ async function bootstrap() {
   app.useGlobalFilters(new GlobalExceptionFilter());
 
   app.useStaticAssets(join(__dirname, '..', 'uploads'), {
-    prefix: '/uploads/', 
+    prefix: '/uploads/',
   });
-
 
   //api versioning
   app.setGlobalPrefix('api/v1');

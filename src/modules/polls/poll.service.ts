@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreatePollDto } from './dto/create-poll.dto';
 import { UpdatePollDto } from './dto/update-poll.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -14,7 +18,12 @@ export class PollService {
   @InjectRepository(PollEntity)
   private pollRepository: Repository<PollEntity>;
 
-  async findAll(user: RequestWithUser, query: string = "", status: string = "All", page: number = 1) {
+  async findAll(
+    user: RequestWithUser,
+    query: string = '',
+    status: string = 'All',
+    page: number = 1,
+  ) {
     const limit = 10;
     const skip = (page - 1) * limit;
 
@@ -28,10 +37,14 @@ export class PollService {
 
     if (query) {
       const searchFilter = new Brackets((qb) => {
-        qb.where('poll.question LIKE :query', { query: `%${query}%` })
-          .orWhere('poll.description LIKE :query', { query: `%${query}%` });
+        qb.where('poll.question LIKE :query', { query: `%${query}%` }).orWhere(
+          'poll.description LIKE :query',
+          { query: `%${query}%` },
+        );
       });
-      user.organisationId ? queryBuilder.andWhere(searchFilter) : queryBuilder.where(searchFilter);
+      user.organisationId
+        ? queryBuilder.andWhere(searchFilter)
+        : queryBuilder.where(searchFilter);
     }
 
     if (status && status !== 'All') {
@@ -40,15 +53,12 @@ export class PollService {
       });
     }
 
-    queryBuilder
-      .orderBy('poll.createdAt', 'DESC')
-      .take(limit)
-      .skip(skip);
+    queryBuilder.orderBy('poll.createdAt', 'DESC').take(limit).skip(skip);
 
     const [polls, total] = await queryBuilder.getManyAndCount();
 
     return {
-      message: "Polls retrieved successfully",
+      message: 'Polls retrieved successfully',
       statusCode: 200,
       data: polls,
       pageSize: limit,
@@ -63,18 +73,18 @@ export class PollService {
       ...dto,
       organisationId: user.organisationId,
       createdBy: user.userId,
-      options: dto.options.map(opt => ({
+      options: dto.options.map((opt) => ({
         id: opt.id || uuidv4(),
         text: opt.text,
         votes: opt.votes || 0,
-        voterIds: opt.voterIds || []
+        voterIds: opt.voterIds || [],
       })),
     });
 
     const saved = await this.pollRepository.save(poll);
 
     return {
-      message: "Poll created successfully",
+      message: 'Poll created successfully',
       data: saved,
     };
   }
@@ -96,7 +106,11 @@ export class PollService {
     };
   }
 
-  async update(user: RequestWithUser, id: string, updatePollDto: UpdatePollDto) {
+  async update(
+    user: RequestWithUser,
+    id: string,
+    updatePollDto: UpdatePollDto,
+  ) {
     const findOptions: any = { where: { id } };
     if (user.organisationId) {
       findOptions.where.organisationId = user.organisationId;
@@ -117,13 +131,13 @@ export class PollService {
 
     const poll = await this.pollRepository.preload(preloadOptions);
 
-    if(!poll){
-      throw Error("Failed to updated!")
+    if (!poll) {
+      throw Error('Failed to updated!');
     }
 
     const saved = await this.pollRepository.save(poll);
     return {
-      message: "Poll updated successfully",
+      message: 'Poll updated successfully',
       data: saved,
     };
   }
@@ -133,7 +147,7 @@ export class PollService {
     const deleted = await this.pollRepository.remove(pollResponse.data);
 
     return {
-      message: "Poll deleted successfully",
+      message: 'Poll deleted successfully',
       data: deleted,
     };
   }
@@ -174,13 +188,17 @@ export class PollService {
       throw new BadRequestException('This poll has expired');
     }
 
-    const targetOption = poll.options.find(opt => opt.id === voteDto.optionId);
+    const targetOption = poll.options.find(
+      (opt) => opt.id === voteDto.optionId,
+    );
     if (!targetOption) {
       throw new NotFoundException('Target option not found');
     }
 
     if (poll.multipleChoice) {
-      const alreadyVotedForOption = (targetOption.voterIds || []).includes(user.userId);
+      const alreadyVotedForOption = (targetOption.voterIds || []).includes(
+        user.userId,
+      );
       if (alreadyVotedForOption) {
         throw new BadRequestException('User has already voted for this option');
       }
@@ -189,10 +207,10 @@ export class PollService {
       targetOption.voterIds.push(user.userId);
       targetOption.votes = targetOption.voterIds.length;
     } else {
-      poll.options.forEach(opt => {
+      poll.options.forEach((opt) => {
         if (!opt.voterIds) opt.voterIds = [];
         if (opt.voterIds.includes(user.userId)) {
-          opt.voterIds = opt.voterIds.filter(id => id !== user.userId);
+          opt.voterIds = opt.voterIds.filter((id) => id !== user.userId);
           opt.votes = opt.voterIds.length;
         }
       });
@@ -205,8 +223,8 @@ export class PollService {
     const saved = await this.pollRepository.save(poll);
 
     return {
-      message: "Vote cast successfully",
-      data: saved
+      message: 'Vote cast successfully',
+      data: saved,
     };
   }
 }

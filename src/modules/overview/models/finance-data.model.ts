@@ -1,5 +1,5 @@
-import { ExpenseEntity } from "../entities/expense.entity";
-import { BudgetData } from "./budget-data.model";
+import { ExpenseEntity } from '../entities/expense.entity';
+import { BudgetData } from './budget-data.model';
 
 export class FinanceData {
   budget: {
@@ -7,5 +7,5 @@ export class FinanceData {
     spent: { label: string; amount: number; subtext: string };
     categories: BudgetData[];
   };
-  recentExpenses: ExpenseEntity[]; 
+  recentExpenses: ExpenseEntity[];
 }

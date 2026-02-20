@@ -765,9 +765,9 @@ export class AuthService {
     }
   }
 
-  getAuthData():{organizationId:string}{
+  getAuthData(): { organizationId: string } {
     return {
-      organizationId: "orgoo1"
-    }
+      organizationId: 'orgoo1',
+    };
   }
 }

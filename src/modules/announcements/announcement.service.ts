@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateAnnouncementDto } from './dto/create-announcement.dto';
 import { UpdateAnnouncementDto } from './dto/update-announcement.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -13,11 +17,17 @@ export class AnnouncementService {
     private readonly announcementRepository: Repository<AnnouncementEntity>,
   ) {}
 
-  async findAll(user: RequestWithUser, query: string = "", category: string = "All", page: number = 1) {
+  async findAll(
+    user: RequestWithUser,
+    query: string = '',
+    category: string = 'All',
+    page: number = 1,
+  ) {
     const limit = 10;
     const skip = (page - 1) * limit;
 
-    const queryBuilder = this.announcementRepository.createQueryBuilder('announcement');
+    const queryBuilder =
+      this.announcementRepository.createQueryBuilder('announcement');
 
     if (user.organisationId) {
       queryBuilder.where('announcement.organisationId = :organisationId', {
@@ -27,20 +37,27 @@ export class AnnouncementService {
 
     if (query) {
       const searchFilter = new Brackets((qb) => {
-        qb.where('announcement.title LIKE :query', { query: `%${query}%` })
-          .orWhere('announcement.content LIKE :query', { query: `%${query}%` });
+        qb.where('announcement.title LIKE :query', {
+          query: `%${query}%`,
+        }).orWhere('announcement.content LIKE :query', { query: `%${query}%` });
       });
-      user.organisationId ? queryBuilder.andWhere(searchFilter) : queryBuilder.where(searchFilter);
+      user.organisationId
+        ? queryBuilder.andWhere(searchFilter)
+        : queryBuilder.where(searchFilter);
     }
 
     if (category && category !== 'All') {
       switch (category.toLowerCase()) {
         case 'pinned':
-          queryBuilder.andWhere('announcement.isPinned = :isPinned', { isPinned: true });
+          queryBuilder.andWhere('announcement.isPinned = :isPinned', {
+            isPinned: true,
+          });
           break;
         case 'recent':
-          const sevenDaysAgo = Date.now() - (7 * 24 * 60 * 60 * 1000);
-          queryBuilder.andWhere('announcement.publishedAt >= :sevenDaysAgo', { sevenDaysAgo });
+          const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+          queryBuilder.andWhere('announcement.publishedAt >= :sevenDaysAgo', {
+            sevenDaysAgo,
+          });
           break;
       }
     }
@@ -54,7 +71,7 @@ export class AnnouncementService {
     const [announcements, total] = await queryBuilder.getManyAndCount();
 
     return {
-      message: "Announcements retrieved successfully",
+      message: 'Announcements retrieved successfully',
       statusCode: 200,
       data: announcements,
       pageSize: limit,
@@ -74,7 +91,7 @@ export class AnnouncementService {
     const saved = await this.announcementRepository.save(announcement);
 
     return {
-      message: "Announcement saved successfully",
+      message: 'Announcement saved successfully',
       data: saved,
     };
   }
@@ -92,11 +109,15 @@ export class AnnouncementService {
     }
 
     return {
-      data: announcement
+      data: announcement,
     };
   }
 
-  async update(user: RequestWithUser, id: string, updateDto: UpdateAnnouncementDto) {
+  async update(
+    user: RequestWithUser,
+    id: string,
+    updateDto: UpdateAnnouncementDto,
+  ) {
     const findOptions: any = { where: { id } };
     if (user.organisationId) {
       findOptions.where.organisationId = user.organisationId;
@@ -115,16 +136,17 @@ export class AnnouncementService {
       preloadOptions.organisationId = user.organisationId;
     }
 
-    const announcement = await this.announcementRepository.preload(preloadOptions);
+    const announcement =
+      await this.announcementRepository.preload(preloadOptions);
 
     if (!announcement) {
-      throw new BadRequestException("Failed to update announcement");
+      throw new BadRequestException('Failed to update announcement');
     }
 
     const saved = await this.announcementRepository.save(announcement);
     return {
-      message: "Announcement updated successfully",
-      data: saved
+      message: 'Announcement updated successfully',
+      data: saved,
     };
   }
 
@@ -133,8 +155,8 @@ export class AnnouncementService {
     const deleted = await this.announcementRepository.remove(response.data);
 
     return {
-      message: "Announcement deleted successfully",
-      data: deleted
+      message: 'Announcement deleted successfully',
+      data: deleted,
     };
   }
 
@@ -148,17 +170,22 @@ export class AnnouncementService {
       findOptions.where.organisationId = user.organisationId;
     }
 
-    const announcementsToRemove = await this.announcementRepository.find(findOptions);
+    const announcementsToRemove =
+      await this.announcementRepository.find(findOptions);
 
     if (announcementsToRemove.length === 0) {
-      throw new NotFoundException('No announcements found with the provided IDs');
+      throw new NotFoundException(
+        'No announcements found with the provided IDs',
+      );
     }
 
-    const deletedItems = await this.announcementRepository.remove(announcementsToRemove);
+    const deletedItems = await this.announcementRepository.remove(
+      announcementsToRemove,
+    );
 
     return {
       message: `${deletedItems.length} announcements deleted successfully`,
-      data: deletedItems
+      data: deletedItems,
     };
   }
 }

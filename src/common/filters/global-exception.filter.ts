@@ -18,11 +18,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const request = ctx.getRequest<Request>();
 
     const statusCode = this.getStatusCode(exception);
-    
-    const errorResponse = this.buildErrorResponse(
-      exception,
-      statusCode,
-    );
+
+    const errorResponse = this.buildErrorResponse(exception, statusCode);
 
     this.logException(exception, request, statusCode);
 
@@ -36,10 +33,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     return HttpStatus.INTERNAL_SERVER_ERROR;
   }
 
-  private buildErrorResponse(
-    exception: unknown,
-    statusCode: number,
-  ) {
+  private buildErrorResponse(exception: unknown, statusCode: number) {
     let errorMessage = 'Internal server error';
 
     if (exception instanceof HttpException) {
@@ -56,9 +50,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     }
 
     return {
-      statusCode: statusCode, 
+      statusCode: statusCode,
       message: errorMessage,
-      data: null,             
+      data: null,
     };
   }
 

@@ -1,38 +1,51 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateNotificationDto } from './dto/create-notification.dto';
 import { UpdateNotificationDto } from './dto/update-notification.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, In, Repository } from 'typeorm';
-import { NotificationEntity } from './entities/notification.entity';
+import { Notification } from './entities/notification.entity';
 import { NotificationsGateway } from './notifications.gateway';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 
 @Injectable()
 export class NotificationsService {
   constructor(
-    @InjectRepository(NotificationEntity)
-    private readonly notificationRepository: Repository<NotificationEntity>,
-    private readonly notificationsGateway: NotificationsGateway
+    @InjectRepository(Notification)
+    private readonly notificationRepository: Repository<Notification>,
+    private readonly notificationsGateway: NotificationsGateway,
   ) {}
 
-  async findAll(user: RequestWithUser, query: string = "", category: string = "All", page: number = 1) {
+  async findAll(
+    user: RequestWithUser,
+    query: string = '',
+    category: string = 'All',
+    page: number = 1,
+  ) {
     const limit = 10;
     const skip = (page - 1) * limit;
 
-    const queryBuilder = this.notificationRepository.createQueryBuilder('notification');
+    const queryBuilder =
+      this.notificationRepository.createQueryBuilder('notification');
 
     if (user.organisationId) {
       queryBuilder.where('notification.organisationId = :organisationId', {
-        organisationId: user.organisationId
+        organisationId: user.organisationId,
       });
     }
 
     if (query) {
       const searchFilter = new Brackets((qb) => {
-        qb.where('notification.title LIKE :query', { query: `%${query}%` })
-          .orWhere('notification.message LIKE :query', { query: `%${query}%` });
+        qb.where('notification.title LIKE :query', {
+          query: `%${query}%`,
+        }).orWhere('notification.message LIKE :query', { query: `%${query}%` });
       });
-      user.organisationId ? queryBuilder.andWhere(searchFilter) : queryBuilder.where(searchFilter);
+      user.organisationId
+        ? queryBuilder.andWhere(searchFilter)
+        : queryBuilder.where(searchFilter);
     }
 
     if (category && category !== 'All') {
@@ -41,10 +54,12 @@ export class NotificationsService {
           if (category === 'Unread') {
             qb.where('notification.isRead = :isRead', { isRead: false });
           } else if (category === 'Urgent') {
-            qb.where('notification.priority = :priority', { priority: 'URGENT' });
+            qb.where('notification.priority = :priority', {
+              priority: 'URGENT',
+            });
           } else {
-            qb.where('notification.category = :category', { 
-              category: category.toUpperCase() 
+            qb.where('notification.category = :category', {
+              category: category.toUpperCase(),
             });
           }
         }),
@@ -59,20 +74,20 @@ export class NotificationsService {
     const [notifications, total] = await queryBuilder.getManyAndCount();
 
     return {
-      message: "Notifications retrieved successfully",
+      message: 'Notifications retrieved successfully',
       statusCode: 200,
       data: notifications,
       pageSize: limit,
       totalRecords: total,
       totalPages: Math.ceil(total / limit),
-      currentPage: page
+      currentPage: page,
     };
   }
 
   async create(user: RequestWithUser, dto: CreateNotificationDto) {
     const notification = this.notificationRepository.create({
       ...dto,
-      organisationId: user.organisationId
+      organisationId: user.organisationId,
     });
 
     if (!dto.recipientId || dto.recipientId === 'ALL') {
@@ -85,7 +100,7 @@ export class NotificationsService {
     const saved = await this.notificationRepository.save(notification);
 
     return {
-      message: "Notification saved successfully",
+      message: 'Notification saved successfully',
       data: saved,
     };
   }
@@ -103,11 +118,15 @@ export class NotificationsService {
     }
 
     return {
-      data: notification
+      data: notification,
     };
   }
 
-  async update(user: RequestWithUser, id: string, updateNotificationDto: UpdateNotificationDto) {
+  async update(
+    user: RequestWithUser,
+    id: string,
+    updateNotificationDto: UpdateNotificationDto,
+  ) {
     const findOptions: any = { where: { id } };
     if (user.organisationId) {
       findOptions.where.organisationId = user.organisationId;
@@ -120,22 +139,23 @@ export class NotificationsService {
 
     const preloadOptions: any = {
       id: id,
-      ...updateNotificationDto
+      ...updateNotificationDto,
     };
     if (user.organisationId) {
       preloadOptions.organisationId = user.organisationId;
     }
 
-    const notification = await this.notificationRepository.preload(preloadOptions);
+    const notification =
+      await this.notificationRepository.preload(preloadOptions);
 
-    if(!notification){
-      throw Error("Failed to update")
+    if (!notification) {
+      throw Error('Failed to update');
     }
 
     const saved = await this.notificationRepository.save(notification);
     return {
-      message: "Notification updated successfully",
-      data: saved
+      message: 'Notification updated successfully',
+      data: saved,
     };
   }
 
@@ -148,14 +168,16 @@ export class NotificationsService {
     const notification = await this.notificationRepository.findOne(findOptions);
 
     if (!notification) {
-      throw new NotFoundException("Notification does not exist or access denied");
+      throw new NotFoundException(
+        'Notification does not exist or access denied',
+      );
     }
 
     const deleted = await this.notificationRepository.remove(notification);
 
     return {
-      message: "Notification deleted successfully",
-      data: deleted
+      message: 'Notification deleted successfully',
+      data: deleted,
     };
   }
 
@@ -169,17 +191,22 @@ export class NotificationsService {
       findOptions.where.organisationId = user.organisationId;
     }
 
-    const notificationsToRemove = await this.notificationRepository.find(findOptions);
+    const notificationsToRemove =
+      await this.notificationRepository.find(findOptions);
 
     if (notificationsToRemove.length === 0) {
-      throw new NotFoundException('No notifications found with the provided IDs');
+      throw new NotFoundException(
+        'No notifications found with the provided IDs',
+      );
     }
 
-    const deletedItems = await this.notificationRepository.remove(notificationsToRemove);
+    const deletedItems = await this.notificationRepository.remove(
+      notificationsToRemove,
+    );
 
     return {
       message: `${deletedItems.length} notifications deleted successfully`,
-      data: deletedItems
+      data: deletedItems,
     };
   }
 }

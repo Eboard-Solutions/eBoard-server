@@ -6,4 +6,4 @@ import { OverviewService } from './overview.service';
   controllers: [OverviewController],
   providers: [OverviewService],
 })
-export class OverviewModule {} 
+export class OverviewModule {}

@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -15,10 +20,15 @@ export class DocumentService {
   constructor(
     @InjectRepository(DocumentEntity)
     private readonly documentRepository: Repository<DocumentEntity>,
-    private readonly storageService: StorageService
-  ) { }
+    private readonly storageService: StorageService,
+  ) {}
 
-  async findAll(user: RequestWithUser, query: string = "", level: string = "All", page: number = 1) {
+  async findAll(
+    user: RequestWithUser,
+    query: string = '',
+    level: string = 'All',
+    page: number = 1,
+  ) {
     const limit = 10;
     const skip = (page - 1) * limit;
 
@@ -26,52 +36,54 @@ export class DocumentService {
 
     if (user.organisationId) {
       queryBuilder.where('document.organisationId = :organisationId', {
-        organisationId: user.organisationId
+        organisationId: user.organisationId,
       });
     }
 
     if (query) {
       queryBuilder.andWhere(
         new Brackets((qb) => {
-          qb.where('document.title LIKE :query', { query: `%${query}%` })
-            .orWhere('document.fileName LIKE :query', { query: `%${query}%` });
+          qb.where('document.title LIKE :query', {
+            query: `%${query}%`,
+          }).orWhere('document.fileName LIKE :query', { query: `%${query}%` });
         }),
       );
     }
 
     if (level && level !== 'All') {
       queryBuilder.andWhere('document.accessLevel = :level', {
-        level: level.toUpperCase()
+        level: level.toUpperCase(),
       });
     }
 
-    queryBuilder
-      .orderBy('document.createdAt', 'DESC')
-      .take(limit)
-      .skip(skip);
+    queryBuilder.orderBy('document.createdAt', 'DESC').take(limit).skip(skip);
 
     const [documents, total] = await queryBuilder.getManyAndCount();
 
     return {
-      message: "Documents retrieved successfully",
+      message: 'Documents retrieved successfully',
       statusCode: 200,
       data: documents,
       pageSize: limit,
       totalRecords: total,
       totalPages: Math.ceil(total / limit),
-      currentPage: page
+      currentPage: page,
     };
   }
 
-  async create(user: RequestWithUser, dto: CreateDocumentDto, file: Express.Multer.File) {
+  async create(
+    user: RequestWithUser,
+    dto: CreateDocumentDto,
+    file: Express.Multer.File,
+  ) {
     const result = await this.storageService.uploadFile(
       user.organisationId,
       file,
-      StorageDirectory.DOCUMENTS
+      StorageDirectory.DOCUMENTS,
     );
 
     if (!result) {
-      throw new InternalServerErrorException("Upload failed");
+      throw new InternalServerErrorException('Upload failed');
     }
 
     try {
@@ -83,18 +95,20 @@ export class DocumentService {
         fileType: file.mimetype,
         organisationId: user.organisationId,
         uploadedBy: user.userId,
-        version: 1
+        version: 1,
       });
 
       const savedDocument = await this.documentRepository.save(document);
 
       return {
-        message: "Document saved successfully",
+        message: 'Document saved successfully',
         data: savedDocument,
       };
     } catch (error) {
       await this.storageService.deleteFile(result.url);
-      throw new InternalServerErrorException("Failed to save document record, upload reverted");
+      throw new InternalServerErrorException(
+        'Failed to save document record, upload reverted',
+      );
     }
   }
 
@@ -102,8 +116,8 @@ export class DocumentService {
     const document = await this.documentRepository.findOne({
       where: {
         id: id,
-        organisationId: user.organisationId
-      }
+        organisationId: user.organisationId,
+      },
     });
 
     if (!document) {
@@ -111,7 +125,7 @@ export class DocumentService {
     }
 
     return {
-      data: document
+      data: document,
     };
   }
 
@@ -119,13 +133,13 @@ export class DocumentService {
     user: RequestWithUser,
     id: string,
     updateDto: UpdateDocumentDto,
-    file?: any
+    file?: any,
   ) {
     const existingDocument = await this.documentRepository.findOne({
       where: {
         id: id,
-        organisationId: user.organisationId
-      }
+        organisationId: user.organisationId,
+      },
     });
 
     if (!existingDocument) {
@@ -136,7 +150,7 @@ export class DocumentService {
       const storageResult = await this.storageService.uploadFile(
         user.organisationId,
         file,
-        StorageDirectory.DOCUMENTS
+        StorageDirectory.DOCUMENTS,
       );
 
       if (existingDocument.fileUrl) {
@@ -157,14 +171,14 @@ export class DocumentService {
     });
 
     if (!updatedDocument) {
-      throw Error("Failed to update")
+      throw Error('Failed to update');
     }
 
     const saved = await this.documentRepository.save(updatedDocument);
 
     return {
-      message: "Document updated successfully",
-      data: saved
+      message: 'Document updated successfully',
+      data: saved,
     };
   }
 
@@ -172,21 +186,21 @@ export class DocumentService {
     const document = await this.documentRepository.findOne({
       where: {
         id: id,
-        organisationId: user.organisationId
-      }
+        organisationId: user.organisationId,
+      },
     });
 
     if (!document) {
-      throw Error("Failed, document does not exist")
+      throw Error('Failed, document does not exist');
     }
 
     const deleted = await this.documentRepository.remove(document);
 
-    await this.storageService.deleteFile(deleted.fileUrl)
+    await this.storageService.deleteFile(deleted.fileUrl);
 
     return {
-      message: "Document deleted successfully",
-      data: deleted
+      message: 'Document deleted successfully',
+      data: deleted,
     };
   }
 
@@ -198,26 +212,26 @@ export class DocumentService {
     const documentsToRemove = await this.documentRepository.find({
       where: {
         id: In(ids),
-        organisationId: user.organisationId
-      }
+        organisationId: user.organisationId,
+      },
     });
 
     if (documentsToRemove.length === 0) {
       throw new NotFoundException('No documents found with the provided IDs');
     }
 
-    const deletedItems = await this.documentRepository.remove(documentsToRemove);
+    const deletedItems =
+      await this.documentRepository.remove(documentsToRemove);
 
     const fileUrls = documentsToRemove
-      .map(doc => doc.fileUrl)
-      .filter(url => url !== null && url !== undefined);
+      .map((doc) => doc.fileUrl)
+      .filter((url) => url !== null && url !== undefined);
 
-    await this.storageService.deleteFiles(fileUrls)
+    await this.storageService.deleteFiles(fileUrls);
 
     return {
       message: `${deletedItems.length} documents deleted successfully`,
-      data: deletedItems
+      data: deletedItems,
     };
   }
-
 }
