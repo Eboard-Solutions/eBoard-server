@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -13,7 +17,12 @@ export class TaskService {
     private readonly taskRepository: Repository<TaskEntity>,
   ) {}
 
-  async findAll(user: RequestWithUser, query: string = "", status: string = "All", page: number = 1) {
+  async findAll(
+    user: RequestWithUser,
+    query: string = '',
+    status: string = 'All',
+    page: number = 1,
+  ) {
     const limit = 10;
     const skip = (page - 1) * limit;
 
@@ -27,10 +36,14 @@ export class TaskService {
 
     if (query) {
       const searchFilter = new Brackets((qb) => {
-        qb.where('task.title LIKE :query', { query: `%${query}%` })
-          .orWhere('task.description LIKE :query', { query: `%${query}%` });
+        qb.where('task.title LIKE :query', { query: `%${query}%` }).orWhere(
+          'task.description LIKE :query',
+          { query: `%${query}%` },
+        );
       });
-      user.organisationId ? queryBuilder.andWhere(searchFilter) : queryBuilder.where(searchFilter);
+      user.organisationId
+        ? queryBuilder.andWhere(searchFilter)
+        : queryBuilder.where(searchFilter);
     }
 
     if (status && status !== 'All') {
@@ -39,15 +52,12 @@ export class TaskService {
       });
     }
 
-    queryBuilder
-      .orderBy('task.createdAt', 'DESC')
-      .take(limit)
-      .skip(skip);
+    queryBuilder.orderBy('task.createdAt', 'DESC').take(limit).skip(skip);
 
     const [tasks, total] = await queryBuilder.getManyAndCount();
 
     return {
-      message: "Tasks retrieved successfully",
+      message: 'Tasks retrieved successfully',
       statusCode: 200,
       data: tasks,
       pageSize: limit,
@@ -67,7 +77,7 @@ export class TaskService {
     const saved = await this.taskRepository.save(task);
 
     return {
-      message: "Task saved successfully",
+      message: 'Task saved successfully',
       data: saved,
     };
   }
@@ -89,7 +99,11 @@ export class TaskService {
     };
   }
 
-  async update(user: RequestWithUser, id: string, updateTaskDto: UpdateTaskDto) {
+  async update(
+    user: RequestWithUser,
+    id: string,
+    updateTaskDto: UpdateTaskDto,
+  ) {
     const findOptions: any = { where: { id } };
     if (user.organisationId) {
       findOptions.where.organisationId = user.organisationId;
@@ -111,12 +125,12 @@ export class TaskService {
     const task = await this.taskRepository.preload(preloadOptions);
 
     if (!task) {
-      throw new BadRequestException("Failed to update task");
+      throw new BadRequestException('Failed to update task');
     }
 
     const saved = await this.taskRepository.save(task);
     return {
-      message: "Task updated successfully",
+      message: 'Task updated successfully',
       data: saved,
     };
   }
@@ -126,7 +140,7 @@ export class TaskService {
     const deleted = await this.taskRepository.remove(taskResponse.data);
 
     return {
-      message: "Task deleted successfully",
+      message: 'Task deleted successfully',
       data: deleted,
     };
   }

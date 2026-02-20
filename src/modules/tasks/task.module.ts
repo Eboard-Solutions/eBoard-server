@@ -6,10 +6,7 @@ import { TaskEntity } from './entities/task.entity';
 import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports:[
-    TypeOrmModule.forFeature([TaskEntity]),
-    AuthModule
-  ],
+  imports: [TypeOrmModule.forFeature([TaskEntity]), AuthModule],
   controllers: [TaskController],
   providers: [TaskService],
 })

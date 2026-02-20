@@ -11,8 +11,16 @@ export class OverviewService {
   async getFinanceData(user: RequestWithUser): Promise<FinanceData> {
     return {
       budget: {
-        total: { label: 'Total Budget', amount: 5000000, subtext: `Fiscal Year 2026 - Org: ${user.organisationId || 'Global'}` },
-        spent: { label: 'Total Spent', amount: 3750000, subtext: '75% of allocation' },
+        total: {
+          label: 'Total Budget',
+          amount: 5000000,
+          subtext: `Fiscal Year 2026 - Org: ${user.organisationId || 'Global'}`,
+        },
+        spent: {
+          label: 'Total Spent',
+          amount: 3750000,
+          subtext: '75% of allocation',
+        },
         categories: [
           {
             id: '1',
@@ -24,7 +32,7 @@ export class OverviewService {
           },
         ],
       },
-      recentExpenses: [], 
+      recentExpenses: [],
     };
   }
 

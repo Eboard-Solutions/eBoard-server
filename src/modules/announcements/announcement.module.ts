@@ -6,10 +6,7 @@ import { AnnouncementEntity } from './entities/announcement.entity';
 import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports:[
-    TypeOrmModule.forFeature([AnnouncementEntity]),
-    AuthModule
-  ],
+  imports: [TypeOrmModule.forFeature([AnnouncementEntity]), AuthModule],
   controllers: [AnnouncementController],
   providers: [AnnouncementService],
 })

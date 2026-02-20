@@ -1,11 +1,11 @@
-import { 
-    IsString, 
-    IsNotEmpty, 
-    IsOptional, 
-    IsNumber, 
-    IsUrl, 
-    IsArray, 
-    IsEnum 
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsNumber,
+  IsUrl,
+  IsArray,
+  IsEnum,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DocumentAccessLevel } from 'src/common/enums/document-access-level.enum';
@@ -22,7 +22,7 @@ export class CreateDocumentDto {
   fileName: string;
 
   @ApiProperty({ example: 'https://storage.provider.com/files/budget.pdf' })
- @IsString()
+  @IsString()
   @IsOptional()
   fileUrl: string;
 
@@ -57,9 +57,9 @@ export class CreateDocumentDto {
   @IsOptional()
   uploadedByName?: string;
 
-  @ApiProperty({ 
-    enum: DocumentAccessLevel, 
-    default: DocumentAccessLevel.VIEWER 
+  @ApiProperty({
+    enum: DocumentAccessLevel,
+    default: DocumentAccessLevel.VIEWER,
   })
   @IsEnum(DocumentAccessLevel)
   @IsOptional()

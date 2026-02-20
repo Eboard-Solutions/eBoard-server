@@ -1,7 +1,10 @@
 import { Controller, Get } from '@nestjs/common';
 import { OverviewService } from './overview.service';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { GetUser, RequestWithUser } from '../auth/decorators/get-user.decorator';
+import {
+  GetUser,
+  RequestWithUser,
+} from '../auth/decorators/get-user.decorator';
 
 @ApiTags('Overview')
 @Controller('overview')

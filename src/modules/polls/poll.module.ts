@@ -6,10 +6,7 @@ import { PollEntity } from './entities/poll.entity';
 import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports:[
-    TypeOrmModule.forFeature([PollEntity]),
-    AuthModule
-  ],
+  imports: [TypeOrmModule.forFeature([PollEntity]), AuthModule],
   controllers: [PollController],
   providers: [PollService],
 })

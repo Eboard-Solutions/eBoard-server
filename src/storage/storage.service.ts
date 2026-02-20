@@ -7,17 +7,14 @@ import { AuthService } from 'src/modules/auth/auth.service';
 
 @Injectable()
 export class StorageService {
-  constructor(
-    private readonly authService: AuthService
-  ) {}
+  constructor(private readonly authService: AuthService) {}
 
   async uploadFile(
-    organizationId:string,
-    file: Express.Multer.File, 
-    directory: StorageDirectory
-  ): Promise<{ url: string; fileName: string, folder: string }> {
-    
-    const folder = path.join("uploads", directory, organizationId);
+    organizationId: string,
+    file: Express.Multer.File,
+    directory: StorageDirectory,
+  ): Promise<{ url: string; fileName: string; folder: string }> {
+    const folder = path.join('uploads', directory, organizationId);
 
     if (!fs.existsSync(folder)) {
       fs.mkdirSync(folder, { recursive: true });
@@ -32,15 +29,17 @@ export class StorageService {
     const publicUrl = `/uploads/${directory}/${organizationId}/${uniqueFileName}`;
 
     return {
-      url: publicUrl, 
+      url: publicUrl,
       fileName: file.originalname,
-      folder: folder
+      folder: folder,
     };
   }
 
   async deleteFile(fileUrl: string): Promise<void> {
     try {
-      const relativePath = fileUrl.startsWith('/') ? fileUrl.substring(1) : fileUrl;
+      const relativePath = fileUrl.startsWith('/')
+        ? fileUrl.substring(1)
+        : fileUrl;
       const fullPath = path.join(process.cwd(), 'uploads', relativePath);
 
       if (fs.existsSync(fullPath)) {
@@ -54,12 +53,15 @@ export class StorageService {
   async deleteFiles(fileUrls: string[]): Promise<void> {
     if (!fileUrls || fileUrls.length === 0) return;
 
-    const deletePromises = fileUrls.map(url => this.deleteFile(url));
+    const deletePromises = fileUrls.map((url) => this.deleteFile(url));
     const results = await Promise.allSettled(deletePromises);
 
     results.forEach((result, index) => {
       if (result.status === 'rejected') {
-        console.error(`Failed to delete file ${fileUrls[index]}:`, result.reason);
+        console.error(
+          `Failed to delete file ${fileUrls[index]}:`,
+          result.reason,
+        );
       }
     });
   }

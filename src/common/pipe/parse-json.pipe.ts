@@ -1,4 +1,9 @@
-import { PipeTransform, Injectable, ArgumentMetadata, BadRequestException } from '@nestjs/common';
+import {
+  PipeTransform,
+  Injectable,
+  ArgumentMetadata,
+  BadRequestException,
+} from '@nestjs/common';
 
 @Injectable()
 export class ParseJsonPipe implements PipeTransform {
@@ -7,7 +12,9 @@ export class ParseJsonPipe implements PipeTransform {
       try {
         return JSON.parse(value);
       } catch (e) {
-        throw new BadRequestException(`${metadata.data} must be a valid JSON string`);
+        throw new BadRequestException(
+          `${metadata.data} must be a valid JSON string`,
+        );
       }
     }
     return value;

@@ -13,9 +13,17 @@ import {
 import { AnnouncementService } from './announcement.service';
 import { CreateAnnouncementDto } from './dto/create-announcement.dto';
 import { UpdateAnnouncementDto } from './dto/update-announcement.dto';
-import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import { BulkDeleteDto } from '../bulk-delete.dto';
-import { GetUser, RequestWithUser } from '../auth/decorators/get-user.decorator';
+import {
+  GetUser,
+  RequestWithUser,
+} from '../auth/decorators/get-user.decorator';
 
 @ApiTags('Announcements')
 @Controller('announcements')
@@ -30,19 +38,19 @@ export class AnnouncementController {
   @ApiQuery({ name: 'page', required: false, type: Number })
   findAll(
     @GetUser() user: RequestWithUser,
-    @Query('query') query: string = "",
-    @Query('category') category: string = "All",
-    @Query('page') page: number = 1
+    @Query('query') query: string = '',
+    @Query('category') category: string = 'All',
+    @Query('page') page: number = 1,
   ) {
     return this.announcementService.findAll(user, query, category, page);
   }
 
-  @Post("create")
+  @Post('create')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Create a new announcement' })
   create(
-    @GetUser() user: RequestWithUser, 
-    @Body() createAnnouncementDto: CreateAnnouncementDto
+    @GetUser() user: RequestWithUser,
+    @Body() createAnnouncementDto: CreateAnnouncementDto,
   ) {
     return this.announcementService.create(user, createAnnouncementDto);
   }
@@ -52,7 +60,7 @@ export class AnnouncementController {
   @ApiOperation({ summary: 'Get a single announcement' })
   findOne(
     @GetUser() user: RequestWithUser,
-    @Param('id', ParseUUIDPipe) id: string
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.announcementService.findOne(user, id);
   }
@@ -73,7 +81,7 @@ export class AnnouncementController {
   @ApiOperation({ summary: 'Delete an announcement' })
   remove(
     @GetUser() user: RequestWithUser,
-    @Param('id', ParseUUIDPipe) id: string
+    @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.announcementService.remove(user, id);
   }
@@ -84,7 +92,7 @@ export class AnnouncementController {
   @ApiOperation({ summary: 'Delete multiple announcements' })
   removeMany(
     @GetUser() user: RequestWithUser,
-    @Body() bulkDeleteDto: BulkDeleteDto
+    @Body() bulkDeleteDto: BulkDeleteDto,
   ) {
     return this.announcementService.removeMany(user, bulkDeleteDto.ids);
   }

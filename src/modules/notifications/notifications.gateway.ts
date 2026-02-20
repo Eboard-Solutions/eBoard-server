@@ -10,41 +10,44 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 
 @WebSocketGateway({
-  cors: { origin: '*' }, 
+  cors: { origin: '*' },
   namespace: 'notification',
   path: '/ws/websockets',
 })
-export class NotificationsGateway implements OnGatewayConnection, OnGatewayDisconnect {
-
+export class NotificationsGateway
+  implements OnGatewayConnection, OnGatewayDisconnect
+{
   constructor(
     private readonly jwtService: JwtService,
-  private readonly configService: ConfigService,
+    private readonly configService: ConfigService,
   ) {}
 
   @WebSocketServer() server: Server;
   private logger = new Logger('NotificationsGateway');
 
-async handleConnection(client: Socket) {
-  try {
-    // const token = client.handshake.query.token as string;
+  async handleConnection(client: Socket) {
+    try {
+      // const token = client.handshake.query.token as string;
 
-    // if (!token) {
-    //     client.disconnect();
-    //     return;
-    //   }
+      // if (!token) {
+      //     client.disconnect();
+      //     return;
+      //   }
 
-      const payload = {sub:"123"}/*await this.jwtService.verifyAsync(token, {
+      const payload = {
+        sub: '123',
+      }; /*await this.jwtService.verifyAsync(token, {
         secret: this.configService.getOrThrow<string>('JWT_ACCESS_TOKEN'),
       });*/
 
-    const userId = payload.sub;
+      const userId = payload.sub;
 
-    client.join(userId); 
-  } catch (e) {
-     client.join("123"); 
-    // client.disconnect(); 
+      client.join(userId);
+    } catch (e) {
+      client.join('123');
+      // client.disconnect();
+    }
   }
-}
 
   handleDisconnect(client: Socket) {
     this.logger.log(`Client disconnected: ${client.id}`);
@@ -54,6 +57,6 @@ async handleConnection(client: Socket) {
     this.server.to(userId).emit('new_notification', data);
   }
   sendToAll(data: any) {
-  this.server.emit('new_notification', data);
-}
+    this.server.emit('new_notification', data);
+  }
 }

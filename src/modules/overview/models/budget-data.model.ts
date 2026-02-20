@@ -1,4 +1,4 @@
-import { BudgetStatus } from "src/common/enums/budget-status.enum";
+import { BudgetStatus } from 'src/common/enums/budget-status.enum';
 
 export class BudgetData {
   id: string;

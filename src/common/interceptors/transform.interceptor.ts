@@ -1,4 +1,9 @@
-import { Injectable, NestInterceptor, ExecutionContext, CallHandler } from '@nestjs/common';
+import {
+  Injectable,
+  NestInterceptor,
+  ExecutionContext,
+  CallHandler,
+} from '@nestjs/common';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
@@ -20,7 +25,11 @@ export class TransformInterceptor<T> implements NestInterceptor {
           };
         }
 
-        if (result && result.data && (result.totalItems !== undefined || result.totalRecords !== undefined)) {
+        if (
+          result &&
+          result.data &&
+          (result.totalItems !== undefined || result.totalRecords !== undefined)
+        ) {
           return {
             statusCode,
             message: result.message || 'Success',

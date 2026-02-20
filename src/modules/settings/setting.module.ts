@@ -7,10 +7,7 @@ import { AuthModule } from '../auth/auth.module';
 import { StorageService } from 'src/storage/storage.service';
 
 @Module({
-  imports:[
-    TypeOrmModule.forFeature([OrganizationSettingEntity]),
-    AuthModule
-  ],
+  imports: [TypeOrmModule.forFeature([OrganizationSettingEntity]), AuthModule],
   controllers: [SettingController],
   providers: [SettingService, StorageService],
 })

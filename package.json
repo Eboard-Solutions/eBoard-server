@@ -28,11 +28,8 @@
     "@nestjs/mapped-types": "*",
     "@nestjs/passport": "^11.0.5",
     "@nestjs/platform-express": "^11.0.1",
-<<<<<<< HEAD
     "@nestjs/platform-socket.io": "^11.1.13",
-=======
     "@nestjs/schedule": "^6.1.1",
->>>>>>> ac5a54a5452337a3968c395ff5f8cd13b56f59e8
     "@nestjs/swagger": "^11.2.1",
     "@nestjs/throttler": "^6.5.0",
     "@nestjs/typeorm": "^11.0.0",

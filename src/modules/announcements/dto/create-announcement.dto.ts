@@ -1,15 +1,18 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { 
-  IsString, 
-  IsNotEmpty, 
-  IsBoolean, 
-  IsOptional, 
-  IsNumber, 
+import {
+  IsString,
+  IsNotEmpty,
+  IsBoolean,
+  IsOptional,
+  IsNumber,
   ValidateNested,
-  IsObject
+  IsObject,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { Audience, AudienceType } from 'src/common/enums/announcement-audience.enum';
+import {
+  Audience,
+  AudienceType,
+} from 'src/common/enums/announcement-audience.enum';
 
 export class CreateAnnouncementDto {
   @ApiProperty({ example: 'Annual Board Meeting' })
@@ -27,9 +30,9 @@ export class CreateAnnouncementDto {
   @IsBoolean()
   isPinned: boolean = false;
 
-  @ApiProperty({ 
+  @ApiProperty({
     example: { type: AudienceType.ALL },
-    description: 'The target audience for this announcement' 
+    description: 'The target audience for this announcement',
   })
   @IsNotEmpty()
   @IsObject()
