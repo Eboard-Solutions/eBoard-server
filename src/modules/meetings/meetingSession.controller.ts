@@ -1,0 +1,313 @@
+// File: server/src/modules/meetings/controllers/meeting-session.controller.ts
+
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
+  ParseUUIDPipe,
+} from '@nestjs/common';
+import { MeetingSessionService } from './meetingSession.service';
+import { CheckInService } from './checkIn.service';
+import { ReminderService } from './meetingReminder.service';
+import {
+  CreateSessionDto,
+  UpdateParticipantDto,
+  CheckInDto,
+  CreateReminderDto,
+} from './dto/index';
+import { GetUser } from '../../modules/auth/decorators/get-user.decorator';
+import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
+
+@ApiTags('Meeting Sessions')
+@ApiBearerAuth('access-token')
+@Controller('meetings')
+export class MeetingSessionController {
+  constructor(
+    private readonly sessionService: MeetingSessionService,
+    private readonly checkInService: CheckInService,
+    private readonly reminderService: ReminderService,
+  ) {}
+
+  // ===== SESSION ENDPOINTS =====
+
+  @Post('sessions')
+  @ApiOperation({ summary: 'Create a new meeting session (start video call)' })
+  async createSession(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Body() createDto: CreateSessionDto,
+  ) {
+    return await this.sessionService.createSession(
+      organisationId,
+      userId,
+      createDto,
+    );
+  }
+
+  @Get('sessions/:sessionId')
+  @ApiOperation({ summary: 'Get session details' })
+  async getSession(
+    @GetUser('organisationId') organisationId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ) {
+    return await this.sessionService.findOne(organisationId, sessionId);
+  }
+
+  @Get(':meetingId/session')
+  @ApiOperation({ summary: 'Get active session for a meeting' })
+  async getActiveSession(
+    @GetUser('organisationId') organisationId: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+  ) {
+    return await this.sessionService.getActiveSession(
+      organisationId,
+      meetingId,
+    );
+  }
+
+  @Post('sessions/:sessionId/start')
+  @ApiOperation({ summary: 'Start the session (activate)' })
+  async startSession(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ) {
+    return await this.sessionService.startSession(
+      organisationId,
+      sessionId,
+      userId,
+    );
+  }
+
+  @Post('sessions/:sessionId/end')
+  @ApiOperation({ summary: 'End the session' })
+  async endSession(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ) {
+    return await this.sessionService.endSession(
+      organisationId,
+      sessionId,
+      userId,
+    );
+  }
+
+  @Post('sessions/:sessionId/join')
+  @ApiOperation({ summary: 'Join a session as participant' })
+  async joinSession(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() body: { peerId: string; socketId: string },
+  ) {
+    return await this.sessionService.joinSession(
+      organisationId,
+      sessionId,
+      userId,
+      body.peerId,
+      body.socketId,
+    );
+  }
+
+  @Post('sessions/:sessionId/leave')
+  @ApiOperation({ summary: 'Leave a session' })
+  async leaveSession(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ) {
+    return await this.sessionService.leaveSession(
+      organisationId,
+      sessionId,
+      userId,
+    );
+  }
+
+  @Get('sessions/:sessionId/participants')
+  @ApiOperation({ summary: 'Get all participants in session' })
+  async getParticipants(
+    @GetUser('organisationId') organisationId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+  ) {
+    return await this.sessionService.getParticipants(organisationId, sessionId);
+  }
+
+  @Patch('sessions/:sessionId/participant')
+  @ApiOperation({ summary: 'Update participant media state' })
+  async updateParticipant(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() updateDto: UpdateParticipantDto,
+  ) {
+    return await this.sessionService.updateParticipant(
+      organisationId,
+      sessionId,
+      userId,
+      updateDto,
+    );
+  }
+
+  // ===== CHECK-IN ENDPOINTS =====
+
+  @Post(':meetingId/generate-checkin-code')
+  @ApiOperation({ summary: 'Generate check-in code for physical meeting' })
+  async generateCheckInCode(
+    @GetUser('organisationId') organisationId: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+  ) {
+    return await this.checkInService.generateCheckInCode(
+      organisationId,
+      meetingId,
+    );
+  }
+
+  @Post('check-in')
+  @ApiOperation({ summary: 'Check-in to a meeting' })
+  async checkIn(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Body() checkInDto: CheckInDto,
+  ) {
+    return await this.checkInService.checkIn(
+      organisationId,
+      userId,
+      checkInDto,
+    );
+  }
+
+  @Post(':meetingId/manual-checkin/:userId')
+  @ApiOperation({ summary: 'Manually check-in an attendee (admin/secretary)' })
+  async manualCheckIn(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') checkedInBy: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+  ) {
+    return await this.checkInService.manualCheckIn(
+      organisationId,
+      meetingId,
+      userId,
+      //checkedInBy,
+    );
+  }
+
+  @Get(':meetingId/checkin-stats')
+  @ApiOperation({ summary: 'Get check-in statistics' })
+  async getCheckInStats(
+    @GetUser('organisationId') organisationId: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+  ) {
+    return await this.checkInService.getCheckInStats(organisationId, meetingId);
+  }
+
+  @Get(':meetingId/checked-in-attendees')
+  @ApiOperation({ summary: 'Get all checked-in attendees' })
+  async getCheckedInAttendees(
+    @GetUser('organisationId') organisationId: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+  ) {
+    return await this.checkInService.getCheckedInAttendees(
+      organisationId,
+      meetingId,
+    );
+  }
+
+  @Post(':meetingId/finalize-attendance')
+  @ApiOperation({ summary: 'Finalize attendance after meeting ends' })
+  async finalizeAttendance(
+    @GetUser('organisationId') organisationId: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+  ) {
+    return await this.checkInService.finalizeAttendance(
+      organisationId,
+      meetingId,
+    );
+  }
+
+  // ===== REMINDER ENDPOINTS =====
+
+  @Post('reminders')
+  @ApiOperation({ summary: 'Create reminders for a meeting' })
+  async createReminders(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Body() createDto: CreateReminderDto,
+  ) {
+    return await this.reminderService.createReminders(
+      organisationId,
+      userId,
+      createDto,
+    );
+  }
+
+  @Get(':meetingId/reminders')
+  @ApiOperation({ summary: 'Get all reminders for a meeting' })
+  async getRemindersByMeeting(
+    @GetUser('organisationId') organisationId: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+  ) {
+    return await this.reminderService.getRemindersByMeeting(
+      organisationId,
+      meetingId,
+    );
+  }
+
+  @Get('reminders/my-reminders')
+  @ApiOperation({ summary: "Get user's reminders" })
+  async getMyReminders(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Query('unreadOnly') unreadOnly?: boolean,
+  ) {
+    return await this.reminderService.getRemindersByUser(
+      organisationId,
+      userId,
+      unreadOnly === true,
+    );
+  }
+
+  @Patch('reminders/:reminderId/mark-read')
+  @ApiOperation({ summary: 'Mark reminder as read' })
+  async markReminderAsRead(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Param('reminderId', ParseUUIDPipe) reminderId: string,
+  ) {
+    return await this.reminderService.markAsRead(
+      organisationId,
+      reminderId,
+      userId,
+    );
+  }
+
+  @Delete('reminders/:reminderId')
+  @ApiOperation({ summary: 'Cancel a reminder' })
+  async cancelReminder(
+    @GetUser('organisationId') organisationId: string,
+    @Param('reminderId', ParseUUIDPipe) reminderId: string,
+  ) {
+    return await this.reminderService.cancelReminder(
+      organisationId,
+      reminderId,
+    );
+  }
+
+  @Get('reminders/stats')
+  @ApiOperation({ summary: 'Get reminder statistics' })
+  async getReminderStats(
+    @GetUser('organisationId') organisationId: string,
+    @Query('meetingId') meetingId?: string,
+  ) {
+    return await this.reminderService.getReminderStats(
+      organisationId,
+      meetingId,
+    );
+  }
+}
