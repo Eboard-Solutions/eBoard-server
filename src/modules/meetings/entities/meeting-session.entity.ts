@@ -43,7 +43,7 @@ export class MeetingSession {
     enum: eMEETING_SESSION_STATUS,
     default: eMEETING_SESSION_STATUS.WAITING,
   })
-  status: eMEETING_SESSION_STATUS;
+  sessionStatus: eMEETING_SESSION_STATUS;
 
   // WebRTC Room/Channel ID for video conferencing
   @Column({ unique: true })
