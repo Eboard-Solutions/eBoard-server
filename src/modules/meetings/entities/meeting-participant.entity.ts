@@ -50,7 +50,7 @@ export class MeetingParticipant {
     enum: ePARTICIPANT_STATUS,
     default: ePARTICIPANT_STATUS.JOINING,
   })
-  status: ePARTICIPANT_STATUS;
+  participantStatus: ePARTICIPANT_STATUS;
 
   // WebRTC peer connection details
   @Column({ nullable: true })

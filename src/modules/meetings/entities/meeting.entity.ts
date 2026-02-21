@@ -2,6 +2,7 @@ import {
   eFREQUENCY,
   eMEETING_FORMAT,
   eMEETING_PRIORITY,
+  // eMEETING_SESSION_STATUS,
   eMEETING_STATUS,
   eMEETING_TYPE,
 } from 'src/common/enums/meeting.enum';
@@ -74,6 +75,13 @@ export class Meeting {
   })
   meetingStatus: eMEETING_STATUS;
 
+  // @Column({
+  //   type: 'enum',
+  //   enum: eMEETING_SESSION_STATUS,
+  //   default: eMEETING_SESSION_STATUS.WAITING,
+  // })
+  // meetingSession: eMEETING_SESSION_STATUS;
+
   @Column({
     type: 'enum',
     enum: eMEETING_PRIORITY,
@@ -99,6 +107,16 @@ export class Meeting {
 
   @Column({ type: 'time' })
   endTime: Date;
+
+  @Column('timestamp', {
+    default: () => 'CURRENT_TIMESTAMP',
+  })
+  actualStartTime: Date;
+
+  @Column('timestamp', {
+    default: () => 'CURRENT_TIMESTAMP',
+  })
+  actualEndTime: Date;
 
   //=== CREATED BY (User relation) ===
   @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })

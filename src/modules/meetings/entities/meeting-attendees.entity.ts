@@ -57,7 +57,7 @@ export class MeetingAttendees {
     enum: eATTENDANCE_STATUS,
     default: eATTENDANCE_STATUS.INVITED,
   })
-  status: eATTENDANCE_STATUS;
+  attendanceStatus: eATTENDANCE_STATUS;
 
   @Column({ type: 'timestamp', nullable: true })
   checkedInAt: Date;
