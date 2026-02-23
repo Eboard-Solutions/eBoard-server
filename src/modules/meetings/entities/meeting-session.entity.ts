@@ -17,7 +17,7 @@ import { MeetingParticipant, MeetingRecording } from './index';
 
 @Entity('meeting_sessions')
 @Index(['organisationId', 'meetingId'])
-@Index(['organisationId', 'status'])
+@Index(['organisationId', 'sessionStatus'])
 export class MeetingSession {
   @PrimaryGeneratedColumn('uuid')
   sessionId: string;
