@@ -16,7 +16,7 @@ import { Organisation } from 'src/modules/organisations/entities/organisation.en
 @Unique(['organisationId', 'meeting', 'user'])
 @Index(['organisationId', 'meeting'])
 @Index(['organisationId', 'user'])
-@Index(['organisationId', 'status'])
+@Index(['organisationId', 'attendanceStatus'])
 @Index(['meetingId', 'userId'], { unique: true })
 export class MeetingAttendees {
   @PrimaryGeneratedColumn('uuid')

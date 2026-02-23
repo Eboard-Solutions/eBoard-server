@@ -16,7 +16,7 @@ import { ePARTICIPANT_STATUS } from 'src/common/enums/meeting.enum';
 @Entity('meeting_participants')
 @Index(['organisationId', 'sessionId'])
 @Index(['sessionId', 'userId'])
-@Index(['organisationId', 'status'])
+@Index(['organisationId', 'participantStatus'])
 export class MeetingParticipant {
   @PrimaryGeneratedColumn('uuid')
   participantId: string;
