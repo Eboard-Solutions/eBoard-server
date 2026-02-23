@@ -7,18 +7,24 @@ import {
   Param,
   Delete,
   Query,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { MeetingsService } from './meetings.service';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { UpdateMeetingDto } from './dto/update-meeting.dto';
 import { GetUser } from '../auth/decorators/get-user.decorator';
-import { ApiBearerAuth } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Public } from '../auth/decorators/public.decorator';
+import { AddAttendeeDto, RsvpDto } from './dto';
+import { MeetingAttendeeService } from './meetingAttendee.service';
 
 @ApiBearerAuth('access-token')
 @Controller('meetings')
 export class MeetingsController {
-  constructor(private readonly meetingsService: MeetingsService) {}
+  constructor(
+    private readonly meetingsService: MeetingsService,
+    private readonly meetingAttendeeService: MeetingAttendeeService,
+  ) {}
 
   @Public() //for testing purposes, should be protected in production
   @Post()
@@ -111,5 +117,85 @@ export class MeetingsController {
     @Param('meetingId') meetingId: string,
   ) {
     return await this.meetingsService.deleteMeeting(organisationId, meetingId);
+  }
+
+  //====== ATTENDEE ENDPOINTS =====
+
+  @ApiOperation({ summary: 'Add attendees' })
+  @Post(':meeting/attendee')
+  async addAttendee(
+    @GetUser('organisationId') organisationId: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+    @Body() addDto: AddAttendeeDto,
+  ) {
+    return await this.meetingAttendeeService.addAttendees(
+      organisationId,
+      meetingId,
+      addDto,
+    );
+  }
+
+  @Get(':meetingId/attendees')
+  async getAttendees(
+    @GetUser('organisationId') organisationId: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+  ) {
+    return await this.meetingAttendeeService.getAttendees(
+      organisationId,
+      meetingId,
+    );
+  }
+
+  @Get(':meetingId/attendee-stats')
+  async getStats(
+    @GetUser('organisationId') organisationId: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+  ) {
+    return await this.meetingAttendeeService.getAttendeeStats(
+      organisationId,
+      meetingId,
+    );
+  }
+
+  @Get('my-meetings')
+  async getMeetings(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Query('includeDeclined') includeDeclined: boolean,
+  ) {
+    return await this.meetingAttendeeService.getUserMeetings(
+      organisationId,
+      userId,
+      includeDeclined,
+    );
+  }
+
+  @Patch(':meetingId/rsvp')
+  async UpdateRSVP(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+    @Body() rsvpDto: RsvpDto,
+  ) {
+    return await this.meetingAttendeeService.updateRSVP(
+      organisationId,
+      meetingId,
+      userId,
+      rsvpDto,
+    );
+  }
+
+  @Delete('meetingId/attendees/:userId')
+  @ApiOperation({ summary: 'Remove attendee from meeting' })
+  async removeAttendee(
+    @GetUser('organisationId') organisationId: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+  ) {
+    return await this.meetingAttendeeService.removeAttendee(
+      organisationId,
+      userId,
+      meetingId,
+    );
   }
 }

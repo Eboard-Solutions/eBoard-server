@@ -114,3 +114,19 @@ export enum eCHECK_IN_METHOD {
   MANUAL = 'manual',
   AUTO = 'auto',
 }
+
+export enum eAGENDA_ITEM_TYPE {
+  DISCUSSION = 'discussion',
+  DECISION = 'decision',
+  INFORMATION = 'information',
+  ACTION = 'action',
+  PRESENTATION = 'presentation',
+  VOTE = 'vote',
+}
+
+export enum eAGENDA_STATUS {
+  DRAFT = 'draft',
+  PUBLISHED = 'published',
+  IN_PROGRESS = 'in_progress',
+  COMPLETED = 'completed',
+}
