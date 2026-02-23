@@ -17,8 +17,6 @@ import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Public } from '../auth/decorators/public.decorator';
 import { AddAttendeeDto, RsvpDto } from './dto';
 import { MeetingAttendeeService } from './meetingAttendee.service';
-import { User } from '../users/entities/user.entity';
-import { userInfo } from 'os';
 
 @ApiBearerAuth('access-token')
 @Controller('meetings')
@@ -26,7 +24,7 @@ export class MeetingsController {
   constructor(
     private readonly meetingsService: MeetingsService,
     private readonly meetingAttendeeService: MeetingAttendeeService,
-  ) { }
+  ) {}
 
   @Public() //for testing purposes, should be protected in production
   @Post()
