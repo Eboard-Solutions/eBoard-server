@@ -11,17 +11,29 @@ import {
   Query,
   ParseUUIDPipe,
 } from '@nestjs/common';
-import { MeetingSessionService } from './meetingSession.service';
-import { CheckInService } from './checkIn.service';
-import { ReminderService } from './meetingReminder.service';
+import {
+  ReminderService,
+  MeetingSessionService,
+  CheckInService,
+  RecordingService,
+} from './index';
 import {
   CreateSessionDto,
   UpdateParticipantDto,
   CheckInDto,
   CreateReminderDto,
+  StartRecordingDto,
+  UpdateRecordingDto,
 } from './dto/index';
 import { GetUser } from '../../modules/auth/decorators/get-user.decorator';
-import { ApiBearerAuth, ApiTags, ApiOperation } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiTags,
+  ApiOperation,
+  ApiConsumes,
+} from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { UploadedFile, UseInterceptors } from '@nestjs/common';
 
 @ApiTags('Meeting Sessions')
 @ApiBearerAuth('access-token')
@@ -31,6 +43,7 @@ export class MeetingSessionController {
     private readonly sessionService: MeetingSessionService,
     private readonly checkInService: CheckInService,
     private readonly reminderService: ReminderService,
+    private readonly recordingService: RecordingService,
   ) {}
 
   // ===== SESSION ENDPOINTS =====
@@ -309,5 +322,90 @@ export class MeetingSessionController {
       organisationId,
       meetingId,
     );
+  }
+
+  // ===== RECORDING ENDPOINTS =====
+
+  @Post('sessions/:sessionId/recordings/start')
+  @ApiOperation({ summary: 'Start recording meeting' })
+  async startRecording(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Param('sessionId', ParseUUIDPipe) sessionId: string,
+    @Body() dto: StartRecordingDto,
+  ) {
+    return this.recordingService.startRecording(
+      organisationId,
+      sessionId,
+      userId,
+      dto.title,
+    );
+  }
+
+  @Post('recordings/:recordingId/stop')
+  @ApiOperation({ summary: 'Stop recording' })
+  async stopRecording(
+    @GetUser('organisationId') organisationId: string,
+    @Param('recordingId', ParseUUIDPipe) recordingId: string,
+  ) {
+    return this.recordingService.stopRecording(organisationId, recordingId);
+  }
+
+  @Post('recordings/:recordingId/upload')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload recorded video file' })
+  async uploadRecording(
+    @GetUser('organisationId') organisationId: string,
+    @Param('recordingId', ParseUUIDPipe) recordingId: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.recordingService.uploadRecording(
+      organisationId,
+      recordingId,
+      file,
+    );
+  }
+
+  @Get('meetings/:meetingId/recordings')
+  @ApiOperation({ summary: 'Get all recordings for meeting' })
+  async getRecordings(
+    @GetUser('organisationId') organisationId: string,
+    @Param('meetingId', ParseUUIDPipe) meetingId: string,
+  ) {
+    return this.recordingService.getRecordings(organisationId, meetingId);
+  }
+
+  @Get('recordings/:recordingId')
+  @ApiOperation({ summary: 'Get recording details' })
+  async getRecording(
+    @GetUser('organisationId') organisationId: string,
+    @Param('recordingId', ParseUUIDPipe) recordingId: string,
+  ) {
+    return this.recordingService.getRecording(organisationId, recordingId);
+  }
+
+  @Patch('recordings/:recordingId')
+  @ApiOperation({ summary: 'Update recording metadata' })
+  async updateRecording(
+    @GetUser('organisationId') organisationId: string,
+    @Param('recordingId', ParseUUIDPipe) recordingId: string,
+    @Body() dto: UpdateRecordingDto,
+  ) {
+    return this.recordingService.updateRecording(
+      organisationId,
+      recordingId,
+      dto,
+    );
+  }
+
+  @Delete('recordings/:recordingId')
+  @ApiOperation({ summary: 'Delete recording' })
+  async deleteRecording(
+    @GetUser('organisationId') organisationId: string,
+    @Param('recordingId', ParseUUIDPipe) recordingId: string,
+  ) {
+    await this.recordingService.deleteRecording(organisationId, recordingId);
+    return { message: 'Recording deleted successfully' };
   }
 }
