@@ -3,4 +3,6 @@ export enum StorageDirectory {
   AVATARS = 'avatars',
   NOTIFICATIONS = 'notifications',
   LOGO = 'logo',
+  RECORDINGS = 'recordings',
+  MINUTES = 'minutes',
 }

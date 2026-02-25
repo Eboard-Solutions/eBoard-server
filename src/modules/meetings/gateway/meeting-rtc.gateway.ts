@@ -24,7 +24,7 @@ interface ClientData {
     credentials: true,
   },
 })
-export class MeetingRtcGatewat
+export class MeetingRtcGateway
   implements OnGatewayConnection, OnGatewayDisconnect
 {
   @WebSocketServer()

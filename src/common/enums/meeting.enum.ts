@@ -75,6 +75,7 @@ export enum eTRANSCRIPT_STATUS {
   PENDING = 'pending',
   TRANSCRIBING = 'transcribing',
   COMPLETED = 'completed',
+  PROCESSING = 'processing',
   FAILED = 'failed',
 }
 
