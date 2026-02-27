@@ -6,12 +6,27 @@ import { StorageService } from 'src/storage/storage.service';
 import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
-import {v4 as uuid} from 'uuid';
+import { v4 as uuid } from 'uuid';
 import {
   eTRANSCRIPT_STATUS,
   eRECORDING_STATUS,
 } from '../../common/enums/meeting.enum';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+
+interface WhisperResponse {
+  text: string;
+  language: string;
+  duration: number;
+  segments: Array<{
+    id: number;
+    seek: number;
+    start: number;
+    end: number;
+    text: string;
+    avg_logprob: number;
+    no_speech_prob: number;
+  }>;
+}
 
 @Injectable()
 export class TranscriptionService {
@@ -29,6 +44,26 @@ export class TranscriptionService {
     private configService: ConfigService,
   ) {
     this.openaiApiKey = this.configService.getOrThrow<string>('OPENAI_API_KEY');
+  }
+
+  // Helper: Format seconds to VTT timestamp (00:00:00.000)
+  private formatVTTTime(seconds: number): string {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = Math.floor(seconds % 60);
+    const ms = Math.floor((seconds % 1) * 1000);
+
+    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}.${ms.toString().padStart(3, '0')}`;
+  }
+
+  //Helper: Format seconds to SRT timestamp
+  private formatSRTTime(seconds: number): string {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    const s = Math.floor(seconds % 60);
+    const ms = Math.floor((seconds % 1) * 1000);
+
+    return `${h.toString().padStart(2, '0')}: ${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}:${ms.toString().padStart(3, '0')}`;
   }
 
   /**
@@ -120,6 +155,9 @@ export class TranscriptionService {
       );
 
       // Download audio file from storage
+      if (!recording.fileUrl) {
+        throw new BadRequestException('Recording has no file URL');
+      }
       const audioBuffer = await this.downloadAudioFile(recording.fileUrl);
 
       await this.updateTranscriptProgress(
@@ -175,11 +213,13 @@ export class TranscriptionService {
       }
     } catch (error) {
       // Mark as failed
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
       transcript.status = eTRANSCRIPT_STATUS.FAILED;
       transcript.processingDetails = {
         progress: 0,
         stage: 'failed',
-        error: error.message,
+        error: errorMessage,
       };
       await this.transcriptRepo.save(transcript);
       throw error;
@@ -198,6 +238,7 @@ export class TranscriptionService {
     }
 
     // Dynamic import for fetch in Node.js
+    const fetch = (await import('node-fetch')).default;
     const FormData = (await import('form-data')).default;
     const formData = new FormData();
 
@@ -291,7 +332,7 @@ export class TranscriptionService {
     }
 
     try {
-      const response = await fetch(
+      const response: Response = await fetch(
         'https://api.openai.com/v1/chat/completions',
         {
           method: 'POST',
@@ -325,23 +366,29 @@ Format as JSON: { "summary": string, "keyPoints": [{point: string}], "actionItem
         throw new Error(`GPT API error: ${await response.text()}`);
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as {
+        choices?: Array<{ message?: { content?: string } }>;
+      };
       const content = data.choices?.[0]?.message?.content;
 
-      if (content) {
+      if (content && typeof content === 'string') {
         try {
-          const parsed = JSON.parse(content);
+          const parsed = JSON.parse(content) as {
+            summary?: string;
+            keyPoints?: Array<{ point?: string }>;
+            actionItems?: Array<{ description?: string; assignee?: string }>;
+          };
           transcript.aiSummary = parsed.summary;
           transcript.keyPoints = parsed.keyPoints?.map(
-            (kp: any, idx: number) => ({
-              point: kp.point || kp,
+            (kp: { point?: string } | string, idx: number) => ({
+              point: typeof kp === 'string' ? kp : kp.point || '',
               timestamp: 0,
               confidence: 0.9,
             }),
           );
           transcript.detectedActionItems = parsed.actionItems?.map(
-            (ai: any) => ({
-              description: ai.description,
+            (ai: { description?: string; assignee?: string }) => ({
+              description: ai.description || '',
               assignee: ai.assignee,
               timestamp: 0,
               confidence: 0.85,
@@ -356,7 +403,7 @@ Format as JSON: { "summary": string, "keyPoints": [{point: string}], "actionItem
       await this.transcriptRepo.save(transcript);
       return transcript;
     } catch (error) {
-      this.logger.error(`Failed to generate AI summary: ${error.message}`);
+      this.logger.error(`Failed to generate AI summary: ${error}`);
       return transcript;
     }
   }
@@ -529,7 +576,8 @@ Format as JSON: { "summary": string, "keyPoints": [{point: string}], "actionItem
       try {
         await this.storageService.deleteFile(transcript.fileUrl);
       } catch (error) {
-        this.logger.warn(`Failed to delete transcript file: ${error.message}`);
+        const message = error instanceof Error ? error : 'unknown error';
+        this.logger.warn(`Failed to delete transcript file: ${message}`);
       }
     }
 
@@ -556,15 +604,5 @@ Format as JSON: { "summary": string, "keyPoints": [{point: string}], "actionItem
     });
 
     return results;
-  }
-
-  // Helper: Format seconds to VTT timestamp (00:00:00.000)
-  private formatVTTTime(seconds: number): string {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = Math.floor(seconds % 60);
-    const ms = Math.floor((seconds % 1) * 1000);
-
-    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}.${ms.toString().padStart(3, '0')}`;
   }
 }
