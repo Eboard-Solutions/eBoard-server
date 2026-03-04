@@ -1,4 +1,4 @@
-# E-Board MIS - Backend Development Guide
+# E-Board MIS — Backend Development Guide
 
 ## 📋 Table of Contents
 
@@ -6,14 +6,31 @@
 2. [Technology Stack](#technology-stack)
 3. [Project Structure](#project-structure)
 4. [Setup Instructions](#setup-instructions)
-5. [Database Schema](#database-schema)
+5. [Database Schema & Enums](#database-schema--enums)
 6. [API Architecture](#api-architecture)
 7. [Authentication & Authorization](#authentication--authorization)
-8. [Module Documentation](#module-documentation)
-9. [API Endpoints](#api-endpoints)
-10. [Validation & Error Handling](#validation--error-handling)
-11. [Testing](#testing)
-12. [Best Practices](#best-practices)
+8. [API Endpoints](#api-endpoints)
+   - [Authentication](#1-authentication-controller--auth)
+   - [Users](#2-users-controller--user)
+   - [Organisations](#3-organisations-controller--organisations)
+   - [Meetings](#4-meetings-controller--meetings)
+   - [Meeting Sessions](#5-meeting-sessions-controller--meetings)
+   - [Transcriptions](#6-transcriptions-controller--transcriptions)
+   - [Agendas](#7-agenda-controller--agendas)
+   - [Minutes](#8-minutes-controller--minutes)
+   - [Documents](#9-documents-controller--documents)
+   - [Polls](#10-polls-controller--polls)
+   - [Tasks](#11-tasks-controller--tasks)
+   - [Announcements](#12-announcements-controller--announcements)
+   - [Notifications](#13-notifications-controller--notifications)
+   - [Custom Roles](#14-custom-roles-controller--custom-roles)
+   - [Settings](#15-settings-controller--settings)
+   - [Admin](#16-admin-controller--admin)
+   - [Overview / Dashboard](#17-overview-controller--overview)
+   - [Audit (Disabled)](#18-audit-controller--audit-disabled)
+9. [Validation & Error Handling](#validation--error-handling)
+10. [Testing](#testing)
+11. [Best Practices](#best-practices)
 
 ---
 
@@ -23,16 +40,18 @@ The E-Board MIS backend is built with **NestJS**, a progressive Node.js framewor
 
 ### Key Features
 
-- **RESTful API** with versioning (v1)
-- **JWT-based authentication** with refresh tokens
-- **Role-based access control** (RBAC)
+- **RESTful API** — all routes served under the root path (no `/api/v1` prefix)
+- **JWT-based authentication** with access + refresh token flow
+- **Role-based access control (RBAC)** with four system roles and custom role support
 - **PostgreSQL database** with TypeORM
-- **Swagger/OpenAPI** documentation
-- **Comprehensive validation** with class-validator
-- **Global error handling**
-- **Logging and monitoring**
-- **File upload support** (local/S3)
+- **Swagger / OpenAPI** documentation
+- **Comprehensive validation** with class-validator and class-transformer
+- **Global error handling** via HTTP exception filter
+- **Rate limiting** via `@nestjs/throttler`
+- **File upload support** (local storage via `StorageService`)
 - **Real-time notifications** with WebSockets
+- **Video conferencing sessions** with recording and transcription
+- **AI-powered transcription and summarisation**
 
 ---
 
@@ -51,151 +70,76 @@ The E-Board MIS backend is built with **NestJS**, a progressive Node.js framewor
 | class-transformer | 0.5.x   | Object transformation     |
 | bcrypt            | 5.x     | Password hashing          |
 | Swagger           | 7.x     | API documentation         |
+| @nestjs/throttler | 5.x     | Rate limiting             |
 | Jest              | 29.x    | Testing framework         |
-| Winston           | 3.x     | Logging                   |
 
 ---
 
 ## 📁 Project Structure
 
 ```
-backend/
+server/
 ├── src/
-│   ├── modules/                    # Feature modules
-│   │   ├── auth/                   # Authentication module
-│   │   │   ├── dto/               # Data Transfer Objects
-│   │   │   │   ├── login.dto.ts
-│   │   │   │   ├── register.dto.ts
-│   │   │   │   └── refresh-token.dto.ts
-│   │   │   ├── guards/            # Auth guards
-│   │   │   │   ├── jwt-auth.guard.ts
-│   │   │   │   └── local-auth.guard.ts
-│   │   │   ├── strategies/        # Passport strategies
-│   │   │   │   ├── jwt.strategy.ts
-│   │   │   │   └── local.strategy.ts
-│   │   │   ├── auth.controller.ts
-│   │   │   ├── auth.service.ts
-│   │   │   ├── auth.service.spec.ts
-│   │   │   └── auth.module.ts
-│   │   │
-│   │   ├── users/                  # User management
-│   │   │   ├── dto/
-│   │   │   │   ├── create-user.dto.ts
-│   │   │   │   ├── update-user.dto.ts
-│   │   │   │   └── user-response.dto.ts
-│   │   │   ├── users.controller.ts
-│   │   │   ├── users.service.ts
-│   │   │   ├── users.service.spec.ts
-│   │   │   └── users.module.ts
-│   │   │
-│   │   ├── organizations/          # Organization management
-│   │   │   ├── dto/
-│   │   │   │   ├── create-organization.dto.ts
-│   │   │   │   └── update-organization.dto.ts
-│   │   │   ├── organizations.controller.ts
-│   │   │   ├── organizations.service.ts
-│   │   │   └── organizations.module.ts
-│   │   │
-│   │   ├── meetings/               # Meeting management
-│   │   │   ├── dto/
-│   │   │   │   ├── create-meeting.dto.ts
-│   │   │   │   ├── update-meeting.dto.ts
-│   │   │   │   ├── create-agenda.dto.ts
-│   │   │   │   ├── create-minutes.dto.ts
-│   │   │   │   └── add-attendee.dto.ts
-│   │   │   ├── meetings.controller.ts
-│   │   │   ├── meetings.service.ts
-│   │   │   ├── agendas.controller.ts
-│   │   │   ├── agendas.service.ts
-│   │   │   ├── minutes.controller.ts
-│   │   │   ├── minutes.service.ts
-│   │   │   └── meetings.module.ts
-│   │   │
-│   │   ├── documents/              # Document management
-│   │   │   ├── dto/
-│   │   │   │   ├── upload-document.dto.ts
-│   │   │   │   └── update-document.dto.ts
-│   │   │   ├── documents.controller.ts
-│   │   │   ├── documents.service.ts
-│   │   │   └── documents.module.ts
-│   │   │
-│   │   ├── resolutions/            # Resolution & voting
-│   │   │   ├── dto/
-│   │   │   │   ├── create-resolution.dto.ts
-│   │   │   │   ├── update-resolution.dto.ts
-│   │   │   │   └── cast-vote.dto.ts
-│   │   │   ├── resolutions.controller.ts
-│   │   │   ├── resolutions.service.ts
-│   │   │   ├── votes.controller.ts
-│   │   │   ├── votes.service.ts
-│   │   │   └── resolutions.module.ts
-│   │   │
-│   │   └── notifications/          # Notification system
-│   │       ├── dto/
-│   │       │   └── create-notification.dto.ts
-│   │       ├── notifications.controller.ts
-│   │       ├── notifications.service.ts
-│   │       ├── notifications.gateway.ts
-│   │       └── notifications.module.ts
+│   ├── main.ts                          # Application entry point
+│   ├── app.module.ts                    # Root module (global guards registered here)
+│   ├── app.controller.ts               # Health-check / keep-alive
+│   ├── http-exception.filter.ts        # Global exception filter
+│   ├── logger.middleware.ts            # Request logging
 │   │
-│   ├── common/                     # Shared utilities
-│   │   ├── decorators/
-│   │   │   ├── roles.decorator.ts
-│   │   │   ├── current-user.decorator.ts
-│   │   │   └── public.decorator.ts
-│   │   ├── guards/
-│   │   │   ├── jwt-auth.guard.ts
-│   │   │   └── roles.guard.ts
-│   │   ├── filters/
-│   │   │   └── http-exception.filter.ts
-│   │   ├── interceptors/
-│   │   │   ├── logging.interceptor.ts
-│   │   │   └── transform.interceptor.ts
-│   │   └── pipes/
-│   │       └── validation.pipe.ts
+│   ├── common/                          # Shared utilities
+│   │   ├── enums/                       # Application-wide enums
+│   │   │   ├── role.enums.ts            # eROLE, RoleType
+│   │   │   ├── status.enum.ts           # UserStatus, OrgStatus
+│   │   │   ├── meeting.enum.ts          # Meeting, session, agenda, minutes enums
+│   │   │   ├── poll-status.enum.ts      # PollStatus
+│   │   │   ├── task-status.enum.ts      # TaskStatus
+│   │   │   ├── task-priority.enum.ts    # TaskPriority
+│   │   │   ├── document-access-level.enum.ts
+│   │   │   ├── budget-status.enum.ts    # BudgetStatus
+│   │   │   ├── expense-status.enum.ts   # ExpenseStatus
+│   │   │   ├── announcement-audience.enum.ts
+│   │   │   ├── notification-category.enum.ts
+│   │   │   ├── notification-priority.enum.ts
+│   │   │   └── storage-directory.enum.ts
+│   │   ├── filters/                     # Exception filters
+│   │   ├── helper/                      # Utility helpers
+│   │   ├── interceptors/               # Response interceptors
+│   │   ├── interfaces/                 # Shared interfaces
+│   │   ├── pipe/                       # Custom pipes (ParseJsonPipe, etc.)
+│   │   ├── types/                      # Shared types
+│   │   └── utils/                      # Keep-alive, misc utilities
 │   │
-│   ├── config/                     # Configuration files
-│   │   ├── database.config.ts
-│   │   ├── jwt.config.ts
-│   │   ├── app.config.ts
-│   │   └── swagger.config.ts
+│   ├── config/
+│   │   └── database/                   # TypeORM database config & module
 │   │
-│   ├── shared/                     # Shared types & constants
-│   │   ├── interfaces/
-│   │   │   ├── response.interface.ts
-│   │   │   └── pagination.interface.ts
-│   │   ├── types/
-│   │   │   ├── user-roles.type.ts
-│   │   │   └── meeting-status.type.ts
-│   │   └── constants/
-│   │       └── app.constants.ts
+│   ├── modules/                         # Feature modules
+│   │   ├── auth/                        # Authentication (JWT, refresh tokens)
+│   │   ├── users/                       # User management
+│   │   ├── organisations/              # Organisation management
+│   │   ├── meetings/                   # Meetings, sessions, recordings, transcriptions
+│   │   ├── agenda/                     # Agenda management (separate module)
+│   │   ├── minutes/                    # Minutes management (separate module)
+│   │   ├── documents/                  # Document upload & management
+│   │   ├── polls/                      # Polls / voting
+│   │   ├── tasks/                      # Task management
+│   │   ├── announcements/             # Announcements
+│   │   ├── notifications/             # Notification system
+│   │   ├── custom-roles/              # Custom role management
+│   │   ├── settings/                  # Organisation settings
+│   │   ├── admin/                     # Super-admin operations
+│   │   ├── audit/                     # Audit trail (currently disabled)
+│   │   └── overview/                  # Dashboard analytics & finance
 │   │
-│   ├── typeorm/                    # TypeORM datasource & entities
-│   │   └── data-source.ts
-│   │
-│   ├── app.module.ts              # Root module
-│   ├── app.controller.ts          # Health check
-│   ├── app.service.ts
-│   └── main.ts                    # Application entry
+│   └── storage/
+│       └── storage.service.ts          # File storage service
 │
-├── prisma/
-│   ├── schema.prisma              # Database schema
-│   ├── migrations/                # Migration files
-│   └── seed.ts                    # Database seeding
-│
-├── test/
-│   ├── unit/                      # Unit tests
-│   ├── e2e/                       # E2E tests
-│   │   └── app.e2e-spec.ts
-│   └── jest-e2e.json
-│
-├── .env.example                   # Environment template
-├── .eslintrc.js                   # ESLint config
-├── .prettierrc                    # Prettier config
-├── nest-cli.json                  # NestJS CLI config
-├── package.json                   # Dependencies
-├── tsconfig.json                  # TypeScript config
-└── tsconfig.build.json            # Build config
+├── test/                               # E2E tests
+├── uploads/                            # Local upload directory
+├── interface/                          # Shared interface definitions
+├── nest-cli.json
+├── tsconfig.json
+├── tsconfig.build.json
+└── package.json
 ```
 
 ---
@@ -206,70 +150,25 @@ backend/
 
 - Node.js v18+ installed
 - PostgreSQL v15+ installed and running
-- npm or pnpm package manager
+- pnpm package manager (preferred)
 
 ### Step-by-Step Setup
 
-#### 1. Create NestJS Project
+#### 1. Install Dependencies
 
 ```bash
-# Install NestJS CLI globally
-npm i -g @nestjs/cli
-
-# Create new project
-nest new backend
-
-# Choose your package manager (npm/pnpm)
-cd backend
+cd server
+pnpm install
 ```
 
-#### 2. Install Dependencies
+#### 2. Setup Environment Variables
 
-```bash
-# Core dependencies
-npm install @nestjs/common @nestjs/core @nestjs/platform-express
-
-# TypeORM
-npm install typeorm reflect-metadata pg
-npm install -D ts-node
-
-# Authentication
-npm install @nestjs/passport passport passport-local passport-jwt
-npm install @nestjs/jwt bcrypt
-npm install -D @types/passport-local @types/passport-jwt @types/bcrypt
-
-# Validation
-npm install class-validator class-transformer
-
-# Configuration
-npm install @nestjs/config
-
-# Swagger
-npm install @nestjs/swagger swagger-ui-express
-
-# File upload
-npm install @nestjs/platform-express multer
-npm install -D @types/multer
-
-# WebSockets (for notifications)
-npm install @nestjs/websockets @nestjs/platform-socket.io
-
-# Logging
-npm install winston nest-winston
-
-# Testing
-npm install -D @nestjs/testing supertest @types/supertest
-```
-
-#### 3. Setup Environment Variables
-
-Create `.env` file:
+Create a `.env` file in the `server/` directory:
 
 ```env
 # Application
 NODE_ENV=development
 PORT=3000
-API_VERSION=v1
 
 # Database
 DATABASE_URL="postgresql://postgres:password@localhost:5432/eboard_db?schema=public"
@@ -281,17 +180,11 @@ REFRESH_TOKEN_SECRET=your-refresh-token-secret-min-32-characters
 REFRESH_TOKEN_EXPIRES_IN=7d
 
 # CORS
-CORS_ORIGIN=http://localhost:3001
+CORS_ORIGIN=http://localhost:5173
 
 # File Upload
 MAX_FILE_SIZE=10485760
 UPLOAD_DIR=./uploads
-
-# AWS S3 (Optional)
-AWS_REGION=us-east-1
-AWS_ACCESS_KEY_ID=
-AWS_SECRET_ACCESS_KEY=
-AWS_S3_BUCKET=
 
 # Email
 SMTP_HOST=smtp.gmail.com
@@ -300,657 +193,691 @@ SMTP_USER=
 SMTP_PASSWORD=
 
 # Frontend
-FRONTEND_URL=http://localhost:3001
+FRONTEND_URL=http://localhost:5173
 ```
 
-#### 4. Initialize TypeORM
+#### 3. Run Database Migrations
 
 ```bash
-# Install TypeORM and Postgres driver (if not already installed)
-npm install typeorm reflect-metadata pg
-
-# Create a Data Source file (example: src/data-source.ts) and an entities folder
-# Example: src/typeorm/entities/*.ts for your entity definitions
-
-# Optionally install the TypeORM CLI for migrations (or use the npx entrypoint)
-npm install -D ts-node
-```
-
-#### 5. Create Database Schema
-
-Define your database schema using TypeORM entities under `src/typeorm/entities/` (see Database Schema section below). Create a `src/data-source.ts` (or `ormconfig`) to configure the database connection and migration settings.
-
-#### 6. Run Migrations
-
-Use the TypeORM CLI (or npx) to generate and run migrations. Examples vary by TypeORM setup; a common pattern is:
-
-```bash
-# Generate a migration (example using DataSource at src/data-source.ts)
-npx typeorm migration:generate -d src/data-source.ts ./src/migration/Init
+# Generate a migration
+npx typeorm migration:generate -d src/config/database/data-source.ts ./src/migration/Init
 
 # Run migrations
-npx typeorm migration:run -d src/data-source.ts
-
-# Seed database (optional) — implement a seed script that uses your DataSource/Repository
-node ./scripts/seed.js
+npx typeorm migration:run -d src/config/database/data-source.ts
 ```
 
-#### 7. Start Development Server
+#### 4. Start Development Server
 
 ```bash
 # Development mode with hot-reload
-npm run start:dev
+pnpm run start:dev
 
 # Production mode
-npm run build
-npm run start:prod
+pnpm run build
+pnpm run start:prod
 ```
 
 Server will be available at: `http://localhost:3000`
-API Docs: `http://localhost:3000/api/docs`
+Swagger API Docs: `http://localhost:3000/api/docs`
 
 ---
 
-### TypeORM Entities (src/typeorm/entities)
+## 📊 Database Schema & Enums
 
-Use TypeORM entities to model your database tables. Place entity classes under `src/typeorm/entities/` and configure a `src/data-source.ts` (or `ormconfig`) to connect to Postgres and run migrations.
+### System Roles (`eROLE`)
 
-Example: a minimal `User` entity using TypeORM decorators:
+| Role           | Value         | Description                               |
+| -------------- | ------------- | ----------------------------------------- |
+| `SUPER_ADMIN`  | `superAdmin`  | Platform-level administrator              |
+| `ORG_ADMIN`    | `OrgAdmin`    | Organisation-level administrator          |
+| `BOARD_MEMBER` | `BoardMember` | Standard board member                     |
+| `SECRETARY`    | `secretary`   | Meeting secretary with special privileges |
 
-```typescript
-// src/typeorm/entities/user.entity.ts
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-} from 'typeorm';
+### Role Types (`RoleType`)
 
-export enum UserRole {
-  SUPER_ADMIN = 'SUPER_ADMIN',
-  ADMIN = 'ADMIN',
-  CHAIRPERSON = 'CHAIRPERSON',
-  BOARD_MEMBER = 'BOARD_MEMBER',
-  SECRETARY = 'SECRETARY',
-  OBSERVER = 'OBSERVER',
-}
+| Type     | Value    | Description                      |
+| -------- | -------- | -------------------------------- |
+| `SYSTEM` | `system` | Built-in system role             |
+| `CUSTOM` | `custom` | User-defined organisational role |
 
-@Entity()
-export class User {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+### User Status (`UserStatus`)
 
-  @Column({ unique: true })
-  email: string;
+| Status        | Value         |
+| ------------- | ------------- |
+| `ACTIVE`      | `active`      |
+| `PENDING`     | `pending`     |
+| `SUSPENDED`   | `suspended`   |
+| `INVITED`     | `invited`     |
+| `DEACTIVATED` | `deactivated` |
 
-  @Column()
-  password: string;
+### Organisation Status (`OrgStatus`)
 
-  @Column()
-  firstName: string;
+| Status      | Value       |
+| ----------- | ----------- |
+| `PENDING`   | `pending`   |
+| `APPROVED`  | `approved`  |
+| `REJECTED`  | `rejected`  |
+| `SUSPENDED` | `suspended` |
 
-  @Column()
-  lastName: string;
+### Meeting Enums
 
-  @Column({ type: 'enum', enum: UserRole, default: UserRole.BOARD_MEMBER })
-  role: UserRole;
+| Enum                      | Values                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------- |
+| `eMEETING_FORMAT`         | `online`, `physical`, `hybrid`                                                    |
+| `eMEETING_STATUS`         | `scheduled`, `inProgress`, `completed`, `cancelled`                               |
+| `eMEETING_TYPE`           | `regular`, `special`, `emergency`, `annual`                                       |
+| `eMEETING_PRIORITY`       | `low`, `medium`, `high`                                                           |
+| `eFREQUENCY`              | `once`, `weekly`, `monthly`, `yearly`, `custom`                                   |
+| `eATTENDANCE_STATUS`      | `invited`, `accepted`, `declined`, `tentative`, `attended`, `absent`, `checkedIn` |
+| `eMEETING_SESSION_STATUS` | `waiting`, `active`, `paused`, `ended`                                            |
+| `ePARTICIPANT_STATUS`     | `joining`, `connected`, `disconnected`, `left`                                    |
+| `eMEDIA_TYPE`             | `audio`, `video`, `screen`                                                        |
+| `eRECORDING_STATUS`       | `pending`, `recording`, `processing`, `completed`, `failed`                       |
+| `eTRANSCRIPT_STATUS`      | `pending`, `transcribing`, `completed`, `processing`, `failed`                    |
+| `eMINUTES_STATUS`         | `draft`, `in_progress`, `review`, `approved`, `published`                         |
+| `eAGENDA_STATUS`          | `draft`, `published`, `in_progress`, `completed`                                  |
+| `eAGENDA_ITEM_TYPE`       | `discussion`, `decision`, `information`, `action`, `presentation`, `vote`         |
+| `eREMINDER_TYPE`          | `email`, `in_app`, `whatsapp`, `sms`                                              |
+| `eREMINDER_STATUS`        | `scheduled`, `sent`, `failed`, `cancelled`                                        |
+| `eNOTE_TYPE`              | `general`, `decision`, `action_item`, `discussion`, `vote`                        |
+| `eCHECK_IN_METHOD`        | `qr_code`, `pin`, `manual`, `auto`                                                |
 
-  @CreateDateColumn()
-  createdAt: Date;
+### Other Enums
 
-  @UpdateDateColumn()
-  updatedAt: Date;
-}
-```
+| Enum                   | Values                                                                   |
+| ---------------------- | ------------------------------------------------------------------------ |
+| `PollStatus`           | `DRAFT`, `ACTIVE`, `CLOSED`                                              |
+| `TaskStatus`           | `TODO`, `IN_PROGRESS`, `REVIEW`, `COMPLETED`, `CANCELLED`                |
+| `TaskPriority`         | `LOW`, `MEDIUM`, `HIGH`, `URGENT`                                        |
+| `DocumentAccessLevel`  | `VIEWER`, `EDITOR`, `ADMIN`, `OWNER`                                     |
+| `BudgetStatus`         | `ACTIVE`, `CLOSED`, `DRAFT`, `ARCHIVED`                                  |
+| `ExpenseStatus`        | `PENDING`, `APPROVED`, `REJECTED`, `PAID`                                |
+| `AudienceType`         | `ALL`, `BOARD_ONLY`, `ADMIN_ONLY`, `SPECIFIC`                            |
+| `NotificationCategory` | `MEETING`, `VOTING`, `DOCUMENT`, `FINANCIAL`, `SYSTEM`, `ANNOUNCEMENT`   |
+| `NotificationPriority` | `LOW`, `NORMAL`, `HIGH`, `URGENT`                                        |
+| `StorageDirectory`     | `documents`, `avatars`, `notifications`, `logo`, `recordings`, `minutes` |
 
-Define the rest of your entities similarly (Meeting, AgendaItem, Document, Resolution, Vote, Notification, AuditLog). Use relationships (OneToMany, ManyToOne, OneToOne) to model associations and generate migrations using the TypeORM CLI.
+### Key Database Relationships
 
-### Database Relationships
-
-- **User** ↔ **Organization**: Many-to-One
+- **User** ↔ **Organisation**: Many-to-One
+- **Organisation** ↔ **Meeting**: One-to-Many
 - **User** ↔ **Meeting**: One-to-Many (creator)
-- **Organization** ↔ **Meeting**: One-to-Many
-- **Meeting** ↔ **AgendaItem**: One-to-Many
-- **Meeting** ↔ **Minutes**: One-to-One
+- **Meeting** ↔ **Agenda**: One-to-Many
+- **Agenda** ↔ **AgendaItem**: One-to-Many
+- **Meeting** ↔ **Minutes**: One-to-Many
+- **Minutes** ↔ **MinuteItem**: One-to-Many
 - **Meeting** ↔ **MeetingAttendee**: One-to-Many
-- **User** ↔ **MeetingAttendee**: One-to-Many
-- **Meeting** ↔ **Document**: One-to-Many
-- **Meeting** ↔ **Resolution**: One-to-Many
-- **Resolution** ↔ **Vote**: One-to-Many
-- **User** ↔ **Vote**: One-to-Many
+- **Meeting** ↔ **MeetingSession**: One-to-Many
+- **MeetingSession** ↔ **Recording**: One-to-Many
+- **Recording** ↔ **Transcription**: One-to-Many
+- **Meeting** ↔ **Reminder**: One-to-Many
+- **Meeting** ↔ **Document**: Many-to-Many
 - **User** ↔ **Notification**: One-to-Many
+- **Organisation** ↔ **Poll**: One-to-Many
+- **Poll** ↔ **Vote**: One-to-Many
+- **Organisation** ↔ **Task**: One-to-Many
+- **Organisation** ↔ **Announcement**: One-to-Many
+- **Organisation** ↔ **CustomRole**: One-to-Many
+- **Organisation** ↔ **Setting**: One-to-One
 
 ---
 
 ## 🏗️ API Architecture
 
+### Global Guards
+
+Both guards are registered globally in `app.module.ts` via `APP_GUARD`:
+
+| Guard            | Purpose                                                                      |
+| ---------------- | ---------------------------------------------------------------------------- |
+| **`AtGuard`**    | JWT access-token authentication — applies to every endpoint by default       |
+| **`RolesGuard`** | RBAC enforcement — reads `@Roles()` metadata and rejects unauthorised access |
+
+> **Production rule**: Every authenticated endpoint **must** have an explicit `@Roles()` decorator. Endpoints decorated with `@Public()` bypass `AtGuard` (no authentication required) — these should be limited to auth flows only (login, register, password reset, account activation).
+
+### Rate Limiting (Throttler)
+
+| Profile  | TTL       | Limit   | Usage                        |
+| -------- | --------- | ------- | ---------------------------- |
+| `long`   | 180 000ms | 100 req | General endpoints            |
+| `medium` | 100 000ms | 20 req  | Moderate-frequency endpoints |
+| `short`  | 60 000ms  | 3 req   | Forgot-password endpoints    |
+| `auth`   | 60 000ms  | 5 req   | Login endpoints              |
+
 ### Module Structure
 
-Each module follows this structure:
+Each feature module follows this structure:
 
 ```
 module/
 ├── dto/                    # Data Transfer Objects
-│   ├── create-*.dto.ts    # Creation DTOs
-│   ├── update-*.dto.ts    # Update DTOs
-│   └── response-*.dto.ts  # Response DTOs
+│   ├── create-*.dto.ts
+│   ├── update-*.dto.ts
+│   └── *.dto.ts
 ├── entities/               # TypeORM entity classes
 ├── *.controller.ts        # HTTP request handlers
 ├── *.service.ts           # Business logic
-├── *.service.spec.ts      # Service tests
-└── *.module.ts            # Module definition
-```
-
-### Controller Example
-
-```typescript
-// users.controller.ts
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  UseGuards,
-  Query,
-} from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { UsersService } from './users.service';
-import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
-import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
-import { RolesGuard } from '../common/guards/roles.guard';
-import { Roles } from '../common/decorators/roles.decorator';
-import { UserRole } from 'src/typeorm/entities/user.entity';
-
-@ApiTags('users')
-@ApiBearerAuth()
-@Controller('api/v1/users')
-@UseGuards(JwtAuthGuard, RolesGuard)
-export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
-
-  @Post()
-  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Create a new user' })
-  create(@Body() createUserDto: CreateUserDto) {
-    return this.usersService.create(createUserDto);
-  }
-
-  @Get()
-  @ApiOperation({ summary: 'Get all users' })
-  findAll(@Query('page') page: number = 1, @Query('limit') limit: number = 10) {
-    return this.usersService.findAll(page, limit);
-  }
-
-  @Get(':id')
-  @ApiOperation({ summary: 'Get user by ID' })
-  findOne(@Param('id') id: string) {
-    return this.usersService.findOne(id);
-  }
-
-  @Patch(':id')
-  @ApiOperation({ summary: 'Update user' })
-  update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
-    return this.usersService.update(id, updateUserDto);
-  }
-
-  @Delete(':id')
-  @Roles(UserRole.ADMIN, UserRole.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Delete user' })
-  remove(@Param('id') id: string) {
-    return this.usersService.remove(id);
-  }
-}
-```
-
-### Service Example
-
-```typescript
-// users.service.ts (TypeORM example)
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { Repository } from 'typeorm';
-import { InjectRepository } from '@nestjs/typeorm';
-import { CreateUserDto } from './dto/create-user.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
-import * as bcrypt from 'bcrypt';
-import { User } from 'src/typeorm/entities/user.entity';
-
-@Injectable()
-export class UsersService {
-  constructor(
-    @InjectRepository(User)
-    private readonly userRepository: Repository<User>,
-  ) {}
-
-  async create(createUserDto: CreateUserDto) {
-    const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
-
-    const user = this.userRepository.create({
-      ...createUserDto,
-      password: hashedPassword,
-    });
-
-    await this.userRepository.save(user);
-
-    const { id, email, firstName, lastName, role, createdAt } = user as any;
-    return { id, email, firstName, lastName, role, createdAt };
-  }
-
-  async findAll(page = 1, limit = 10) {
-    const skip = (page - 1) * limit;
-
-    const [users, total] = await this.userRepository.findAndCount({
-      skip,
-      take: limit,
-      order: { createdAt: 'DESC' },
-      select: [
-        'id',
-        'email',
-        'firstName',
-        'lastName',
-        'role',
-        'isActive',
-        'createdAt',
-      ],
-    });
-
-    return {
-      data: users,
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
-  }
-
-  async findOne(id: string) {
-    const user = await this.userRepository.findOne({
-      where: { id },
-      relations: ['organization'],
-    });
-
-    if (!user) {
-      throw new NotFoundException(`User with ID ${id} not found`);
-    }
-
-    return user;
-  }
-
-  async update(id: string, updateUserDto: UpdateUserDto) {
-    await this.findOne(id); // Check if exists
-
-    await this.userRepository.update(id, updateUserDto as any);
-
-    return this.findOne(id);
-  }
-
-  async remove(id: string) {
-    await this.findOne(id); // Check if exists
-
-    await this.userRepository.delete(id);
-
-    return { message: 'User deleted successfully' };
-  }
-}
-```
-
-### DTO Example
-
-```typescript
-// create-user.dto.ts
-import { ApiProperty } from '@nestjs/swagger';
-import {
-  IsEmail,
-  IsString,
-  IsEnum,
-  IsOptional,
-  MinLength,
-  MaxLength,
-} from 'class-validator';
-import { UserRole } from 'src/typeorm/entities/user.entity';
-
-export class CreateUserDto {
-  @ApiProperty({ example: 'john.doe@example.com' })
-  @IsEmail()
-  email: string;
-
-  @ApiProperty({ example: 'Password123!', minLength: 8 })
-  @IsString()
-  @MinLength(8)
-  password: string;
-
-  @ApiProperty({ example: 'John' })
-  @IsString()
-  @MinLength(2)
-  @MaxLength(50)
-  firstName: string;
-
-  @ApiProperty({ example: 'Doe' })
-  @IsString()
-  @MinLength(2)
-  @MaxLength(50)
-  lastName: string;
-
-  @ApiProperty({ enum: UserRole, default: UserRole.BOARD_MEMBER })
-  @IsEnum(UserRole)
-  @IsOptional()
-  role?: UserRole;
-
-  @ApiProperty({ required: false })
-  @IsString()
-  @IsOptional()
-  phoneNumber?: string;
-
-  @ApiProperty({ required: false })
-  @IsString()
-  @IsOptional()
-  organizationId?: string;
-}
+├── *.module.ts            # Module definition
+└── *.service.spec.ts      # Service tests (optional)
 ```
 
 ---
 
 ## 🔐 Authentication & Authorization
 
-### JWT Strategy
+### Auth Flow
 
-```typescript
-// jwt.strategy.ts
-import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { PassportStrategy } from '@nestjs/passport';
-import { ExtractJwt, Strategy } from 'passport-jwt';
-import { ConfigService } from '@nestjs/config';
-import { Repository } from 'typeorm';
-import { InjectRepository } from '@nestjs/typeorm';
-import { User } from 'src/typeorm/entities/user.entity';
+1. **Registration**: Org Admin registers via `POST /auth/register/org-admin` (public)
+2. **Login**: Three separate login endpoints for normal users, org admins, and super admins
+3. **Tokens**: Login returns `accessToken` + `refreshToken`
+4. **Refresh**: Use `POST /auth/refresh-tokens` with a valid refresh token (guarded by `RtGuard`)
+5. **Protected routes**: Include `Authorization: Bearer <accessToken>` header
+6. **Role checks**: `RolesGuard` verifies the user's role matches `@Roles()` decorator
 
-@Injectable()
-export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(
-    private configService: ConfigService,
-    @InjectRepository(User)
-    private userRepository: Repository<User>,
-  ) {
-    super({
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
-      ignoreExpiration: false,
-      secretOrKey: configService.get('JWT_SECRET'),
-    });
-  }
+### Production Role Matrix
 
-  async validate(payload: any) {
-    const user = await this.userRepository.findOne({
-      where: { id: payload.sub },
-    });
+The table below defines which roles have access to each functional area. Every authenticated endpoint in the system maps to one of these access patterns.
 
-    if (!user || !(user as any).isActive) {
-      throw new UnauthorizedException();
-    }
-
-    return user;
-  }
-}
-```
-
-### Auth Service
-
-```typescript
-// auth.service.ts
-import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import { Repository } from 'typeorm';
-import { InjectRepository } from '@nestjs/typeorm';
-import { User } from 'src/typeorm/entities/user.entity';
-import * as bcrypt from 'bcrypt';
-import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
-
-@Injectable()
-export class AuthService {
-  constructor(
-    @InjectRepository(User)
-    private userRepository: Repository<User>,
-    private jwtService: JwtService,
-  ) {}
-
-  async register(registerDto: RegisterDto) {
-    const hashedPassword = await bcrypt.hash(registerDto.password, 10);
-
-    const user = this.userRepository.create({
-      ...registerDto,
-      password: hashedPassword,
-    });
-    await this.userRepository.save(user);
-
-    const tokens = await this.generateTokens(user.id, user.email);
-    await this.updateRefreshToken(user.id, tokens.refreshToken);
-
-    return {
-      user,
-      ...tokens,
-    };
-  }
-
-  async login(loginDto: LoginDto) {
-    const user = await this.userRepository.findOne({
-      where: { email: loginDto.email },
-    });
-
-    if (!user || !(user as any).isActive) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    const isPasswordValid = await bcrypt.compare(
-      loginDto.password,
-      user.password,
-    );
-
-    if (!isPasswordValid) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    const tokens = await this.generateTokens(user.id, user.email);
-    await this.updateRefreshToken(user.id, tokens.refreshToken);
-
-    await this.userRepository.update(user.id, { lastLogin: new Date() } as any);
-
-    return {
-      user: {
-        id: user.id,
-        email: user.email,
-        firstName: user.firstName,
-        lastName: user.lastName,
-        role: user.role,
-      },
-      ...tokens,
-    };
-  }
-
-  async refreshTokens(userId: string, refreshToken: string) {
-    const user = await this.userRepository.findOne({ where: { id: userId } });
-
-    if (!user || !(user as any).refreshToken) {
-      throw new UnauthorizedException('Access denied');
-    }
-
-    const isRefreshTokenValid = await bcrypt.compare(
-      refreshToken,
-      user.refreshToken,
-    );
-
-    if (!isRefreshTokenValid) {
-      throw new UnauthorizedException('Access denied');
-    }
-
-    const tokens = await this.generateTokens(user.id, user.email);
-    await this.updateRefreshToken(user.id, tokens.refreshToken);
-
-    return tokens;
-  }
-
-  async logout(userId: string) {
-    await this.userRepository.update(userId, { refreshToken: null } as any);
-
-    return { message: 'Logged out successfully' };
-  }
-
-  private async generateTokens(userId: string, email: string) {
-    const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync({ sub: userId, email }, { expiresIn: '15m' }),
-      this.jwtService.signAsync({ sub: userId, email }, { expiresIn: '7d' }),
-    ]);
-
-    return {
-      accessToken,
-      refreshToken,
-    };
-  }
-
-  private async updateRefreshToken(userId: string, refreshToken: string) {
-    const hashedRefreshToken = await bcrypt.hash(refreshToken, 10);
-    await this.userRepository.update(userId, {
-      refreshToken: hashedRefreshToken,
-    } as any);
-  }
-}
-```
-
-### Roles Guard
-
-```typescript
-// roles.guard.ts
-import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
-import { UserRole } from 'src/typeorm/entities/user.entity';
-
-@Injectable()
-export class RolesGuard implements CanActivate {
-  constructor(private reflector: Reflector) {}
-
-  canActivate(context: ExecutionContext): boolean {
-    const requiredRoles = this.reflector.getAllAndOverride<UserRole[]>(
-      'roles',
-      [context.getHandler(), context.getClass()],
-    );
-
-    if (!requiredRoles) {
-      return true;
-    }
-
-    const { user } = context.switchToHttp().getRequest();
-    return requiredRoles.some((role) => user.role === role);
-  }
-}
-```
-
-### Roles Decorator
-
-```typescript
-// roles.decorator.ts
-import { SetMetadata } from '@nestjs/common';
-import { UserRole } from 'src/typeorm/entities/user.entity';
-
-export const Roles = (...roles: UserRole[]) => SetMetadata('roles', roles);
-```
+| Capability                                    | `SUPER_ADMIN` | `ORG_ADMIN` | `SECRETARY` | `BOARD_MEMBER` |
+| --------------------------------------------- | :-----------: | :---------: | :---------: | :------------: |
+| **Platform Administration**                   |               |             |             |                |
+| Manage / approve / delete all organisations   |      ✅       |     ❌      |     ❌      |       ❌       |
+| Create super admin accounts                   |      ✅       |     ❌      |     ❌      |       ❌       |
+| View all users across platform                |      ✅       |     ❌      |     ❌      |       ❌       |
+| View all organisation settings                |      ✅       |     ❌      |     ❌      |       ❌       |
+| View audit logs (when enabled)                |      ✅       |     ❌      |     ❌      |       ❌       |
+| **Organisation Administration**               |               |             |             |                |
+| Register new organisation                     |      ❌       |     ✅      |     ❌      |       ❌       |
+| Update own organisation details               |      ✅       |     ✅      |     ❌      |       ❌       |
+| Create / manage / delete users                |      ✅       |     ✅      |     ❌      |       ❌       |
+| Assign system & custom roles                  |      ✅       |     ✅      |     ❌      |       ❌       |
+| Toggle user active status                     |      ✅       |     ✅      |     ❌      |       ❌       |
+| Create / manage custom roles                  |      ✅       |     ✅      |     ❌      |       ❌       |
+| Update organisation settings                  |      ✅       |     ✅      |     ❌      |       ❌       |
+| **Meeting Lifecycle**                         |               |             |             |                |
+| Create / update / delete / cancel meetings    |      ❌       |     ✅      |     ✅      |       ❌       |
+| Start / complete meetings                     |      ❌       |     ✅      |     ✅      |       ❌       |
+| Manage attendees (add / remove)               |      ❌       |     ✅      |     ✅      |       ❌       |
+| View meetings & attendee lists                |      ✅       |     ✅      |     ✅      |       ✅       |
+| RSVP to meetings                              |      ❌       |     ✅      |     ✅      |       ✅       |
+| View own meetings                             |      ✅       |     ✅      |     ✅      |       ✅       |
+| **Meeting Sessions & Video**                  |               |             |             |                |
+| Create / start / end sessions                 |      ❌       |     ✅      |     ✅      |       ❌       |
+| Join / leave / update media                   |      ❌       |     ✅      |     ✅      |       ✅       |
+| View session details & participants           |      ✅       |     ✅      |     ✅      |       ✅       |
+| **Check-In & Attendance**                     |               |             |             |                |
+| Generate check-in code                        |      ❌       |     ✅      |     ✅      |       ❌       |
+| Self check-in                                 |      ❌       |     ✅      |     ✅      |       ✅       |
+| Manual check-in / finalize attendance         |      ❌       |     ✅      |     ✅      |       ❌       |
+| View check-in stats & attendees               |      ❌       |     ✅      |     ✅      |       ❌       |
+| **Reminders**                                 |               |             |             |                |
+| Create / delete reminders                     |      ❌       |     ✅      |     ✅      |       ❌       |
+| View own reminders / mark read                |      ✅       |     ✅      |     ✅      |       ✅       |
+| View reminder stats                           |      ❌       |     ✅      |     ✅      |       ❌       |
+| **Recordings**                                |               |             |             |                |
+| Start / stop recording                        |      ❌       |     ✅      |     ✅      |       ❌       |
+| Upload recorded video                         |      ❌       |     ❌      |     ✅      |       ❌       |
+| View recordings                               |      ✅       |     ✅      |     ✅      |       ✅       |
+| Update / delete recordings                    |      ❌       |     ✅      |     ✅      |       ❌       |
+| **Transcriptions**                            |               |             |             |                |
+| Start transcription / generate summary        |      ❌       |     ❌      |     ✅      |       ❌       |
+| View / export / search transcriptions         |      ✅       |     ✅      |     ✅      |       ✅       |
+| Edit / delete transcriptions                  |      ❌       |     ❌      |     ✅      |       ❌       |
+| **Agendas**                                   |               |             |             |                |
+| Create / update / delete / publish agendas    |      ❌       |     ✅      |     ✅      |       ❌       |
+| Manage agenda items (add / edit / reorder)    |      ❌       |     ✅      |     ✅      |       ❌       |
+| Start / complete agenda items (live)          |      ❌       |     ✅      |     ✅      |       ❌       |
+| View agendas & statistics                     |      ✅       |     ✅      |     ✅      |       ✅       |
+| **Minutes**                                   |               |             |             |                |
+| Create / update / manage minute items         |      ❌       |     ❌      |     ✅      |       ❌       |
+| Delete minutes                                |      ❌       |     ✅      |     ✅      |       ❌       |
+| Submit minutes for review                     |      ❌       |     ❌      |     ✅      |       ❌       |
+| Approve / reject minutes                      |      ❌       |     ✅      |     ❌      |       ❌       |
+| Publish approved minutes                      |      ❌       |     ✅      |     ✅      |       ❌       |
+| View minutes                                  |      ✅       |     ✅      |     ✅      |       ✅       |
+| **Documents**                                 |               |             |             |                |
+| View / download documents                     |      ✅       |     ✅      |     ✅      |       ✅       |
+| Upload documents                              |      ❌       |     ✅      |     ✅      |       ✅       |
+| Update document metadata                      |      ❌       |     ✅      |     ✅      |       ❌       |
+| Delete documents / bulk delete                |      ❌       |     ✅      |     ❌      |       ❌       |
+| **Polls & Voting**                            |               |             |             |                |
+| Create / update polls                         |      ❌       |     ✅      |     ✅      |       ❌       |
+| Delete / bulk delete polls                    |      ❌       |     ✅      |     ❌      |       ❌       |
+| View polls                                    |      ✅       |     ✅      |     ✅      |       ✅       |
+| Cast vote                                     |      ❌       |     ✅      |     ✅      |       ✅       |
+| **Tasks**                                     |               |             |             |                |
+| Create tasks                                  |      ❌       |     ✅      |     ✅      |       ❌       |
+| View tasks                                    |      ✅       |     ✅      |     ✅      |       ✅       |
+| Update tasks (incl. assignee status updates)  |      ❌       |     ✅      |     ✅      |       ✅       |
+| Delete / bulk delete tasks                    |      ❌       |     ✅      |     ❌      |       ❌       |
+| **Announcements**                             |               |             |             |                |
+| Create / update announcements                 |      ❌       |     ✅      |     ✅      |       ❌       |
+| View announcements                            |      ✅       |     ✅      |     ✅      |       ✅       |
+| Delete / bulk delete announcements            |      ❌       |     ✅      |     ❌      |       ❌       |
+| **Notifications**                             |               |             |             |                |
+| View own notifications                        |      ✅       |     ✅      |     ✅      |       ✅       |
+| Create notifications (system-initiated)       |      ❌       |     ✅      |     ✅      |       ❌       |
+| Update (mark read) / delete own notifications |      ✅       |     ✅      |     ✅      |       ✅       |
+| Bulk delete own notifications                 |      ✅       |     ✅      |     ✅      |       ✅       |
+| **Settings**                                  |               |             |             |                |
+| Get own organisation settings                 |      ✅       |     ✅      |     ✅      |       ✅       |
+| Get settings for any organisation             |      ✅       |     ✅      |     ❌      |       ❌       |
+| Update organisation settings                  |      ✅       |     ✅      |     ❌      |       ❌       |
+| **Dashboard Overview**                        |               |             |             |                |
+| View finance overview                         |      ✅       |     ✅      |     ✅      |       ✅       |
+| View analytics & trends                       |      ✅       |     ✅      |     ✅      |       ✅       |
 
 ---
 
 ## 📡 API Endpoints
 
-### Authentication Endpoints
+> **Base URL**: `http://localhost:3000`
+>
+> **Auth legend**:
+>
+> - 🔓 **Public** — no authentication required (login, register, password-reset flows only)
+> - 🛡️ **Role** — JWT required + specific roles enforced (listed in Roles column)
+>
+> **Role shorthand used in tables**:
+>
+> | Shorthand | Full Role      |
+> | --------- | -------------- |
+> | **SA**    | `SUPER_ADMIN`  |
+> | **OA**    | `ORG_ADMIN`    |
+> | **SE**    | `SECRETARY`    |
+> | **BM**    | `BOARD_MEMBER` |
 
-| Method | Endpoint                | Description          | Auth Required |
-| ------ | ----------------------- | -------------------- | ------------- |
-| POST   | `/api/v1/auth/register` | Register new user    | No            |
-| POST   | `/api/v1/auth/login`    | Login                | No            |
-| POST   | `/api/v1/auth/refresh`  | Refresh access token | No            |
-| POST   | `/api/v1/auth/logout`   | Logout               | Yes           |
-| GET    | `/api/v1/auth/me`       | Get current user     | Yes           |
+---
 
-### Users Endpoints
+### 1. Authentication Controller — `/auth`
 
-| Method | Endpoint                 | Description      | Roles       |
-| ------ | ------------------------ | ---------------- | ----------- |
-| GET    | `/api/v1/users`          | List all users   | All         |
-| GET    | `/api/v1/users/:id`      | Get user by ID   | All         |
-| POST   | `/api/v1/users`          | Create user      | Admin       |
-| PATCH  | `/api/v1/users/:id`      | Update user      | Admin, Self |
-| DELETE | `/api/v1/users/:id`      | Delete user      | Admin       |
-| PATCH  | `/api/v1/users/:id/role` | Update user role | Super Admin |
+Self-service identity endpoints. Public endpoints are limited to unauthenticated flows (login, registration, password reset, account activation). All other endpoints require a valid access token and apply to the caller's own account regardless of role.
 
-### Organizations Endpoints
+| #   | Method | Endpoint                            | Description                            | Auth | Roles          | Notes                                |
+| --- | ------ | ----------------------------------- | -------------------------------------- | :--: | -------------- | ------------------------------------ |
+| 1   | POST   | `/auth/introspect`                  | Verify token validity                  |  🛡️  | SA, OA, SE, BM | —                                    |
+| 2   | POST   | `/auth/register/org-admin`          | Register new organisation admin        |  🔓  | —              | —                                    |
+| 3   | POST   | `/auth/login`                       | Login (normal user / board member)     |  🔓  | —              | Throttle: 5 req/60s                  |
+| 4   | POST   | `/auth/super-admin/login`           | Login (super admin)                    |  🔓  | —              | Throttle: 5 req/60s                  |
+| 5   | POST   | `/auth/org-admin/login`             | Login (org admin)                      |  🔓  | —              | Throttle: 5 req/60s                  |
+| 6   | GET    | `/auth/me`                          | Get current user profile               |  🛡️  | SA, OA, SE, BM | —                                    |
+| 7   | PATCH  | `/auth/me`                          | Update own profile                     |  🛡️  | SA, OA, SE, BM | —                                    |
+| 8   | POST   | `/auth/logout/:userId`              | Logout user                            |  🛡️  | SA, OA, SE, BM | —                                    |
+| 9   | POST   | `/auth/refresh-tokens`              | Refresh JWT tokens                     |  🔓  | —              | Requires refresh token via `RtGuard` |
+| 10  | POST   | `/auth/forgot-password`             | Forgot password (normal user)          |  🔓  | —              | Throttle: 3 req/60s                  |
+| 11  | POST   | `/auth/forgot-password/super-admin` | Forgot password (super admin)          |  🔓  | —              | Throttle: 3 req/60s                  |
+| 12  | POST   | `/auth/reset-password`              | Reset password with token              |  🔓  | —              | —                                    |
+| 13  | POST   | `/auth/change-password`             | Change password (authenticated)        |  🛡️  | SA, OA, SE, BM | Uses `@GetUser('userId')`            |
+| 14  | POST   | `/auth/activate-account`            | Activate account with invitation token |  🔓  | —              | —                                    |
+| 15  | DELETE | `/auth/delete-account/:id`          | Delete user account                    |  🛡️  | SA, OA         | Admin-managed in production          |
 
-| Method | Endpoint                            | Description         | Roles       |
-| ------ | ----------------------------------- | ------------------- | ----------- |
-| GET    | `/api/v1/organizations`             | List organizations  | All         |
-| GET    | `/api/v1/organizations/:id`         | Get organization    | All         |
-| POST   | `/api/v1/organizations`             | Create organization | Super Admin |
-| PATCH  | `/api/v1/organizations/:id`         | Update organization | Admin       |
-| DELETE | `/api/v1/organizations/:id`         | Delete organization | Super Admin |
-| GET    | `/api/v1/organizations/:id/members` | Get members         | All         |
-| POST   | `/api/v1/organizations/:id/members` | Add member          | Admin       |
+---
 
-### Meetings Endpoints
+### 2. Users Controller — `/user`
 
-| Method | Endpoint                                 | Description           | Roles                  |
-| ------ | ---------------------------------------- | --------------------- | ---------------------- |
-| GET    | `/api/v1/meetings`                       | List meetings         | All                    |
-| GET    | `/api/v1/meetings/:id`                   | Get meeting details   | All                    |
-| POST   | `/api/v1/meetings`                       | Create meeting        | Admin, Chairperson     |
-| PATCH  | `/api/v1/meetings/:id`                   | Update meeting        | Admin, Chairperson     |
-| DELETE | `/api/v1/meetings/:id`                   | Delete meeting        | Admin, Chairperson     |
-| POST   | `/api/v1/meetings/:id/publish`           | Publish meeting       | Chairperson            |
-| POST   | `/api/v1/meetings/:id/cancel`            | Cancel meeting        | Admin, Chairperson     |
-| GET    | `/api/v1/meetings/:id/agenda`            | Get agenda            | All                    |
-| POST   | `/api/v1/meetings/:id/agenda`            | Add agenda item       | Chairperson, Secretary |
-| PATCH  | `/api/v1/meetings/:id/agenda/:itemId`    | Update agenda item    | Chairperson, Secretary |
-| DELETE | `/api/v1/meetings/:id/agenda/:itemId`    | Delete agenda item    | Chairperson, Secretary |
-| GET    | `/api/v1/meetings/:id/minutes`           | Get minutes           | All                    |
-| POST   | `/api/v1/meetings/:id/minutes`           | Create/update minutes | Secretary              |
-| GET    | `/api/v1/meetings/:id/attendees`         | Get attendees         | All                    |
-| POST   | `/api/v1/meetings/:id/attendees`         | Add attendee          | Chairperson, Secretary |
-| PATCH  | `/api/v1/meetings/:id/attendees/:userId` | Update attendance     | Self, Secretary        |
+**Class-level guards**: `@UseGuards(AtGuard, RolesGuard)`
 
-### Documents Endpoints
+User management is an administrative function. Only `SUPER_ADMIN` and `ORG_ADMIN` can create, view, modify, or delete user accounts. Super admin creation is restricted to existing super admins in production.
 
-| Method | Endpoint                               | Description           | Roles           |
-| ------ | -------------------------------------- | --------------------- | --------------- |
-| GET    | `/api/v1/documents`                    | List documents        | All             |
-| GET    | `/api/v1/documents/:id`                | Get document details  | All             |
-| POST   | `/api/v1/documents`                    | Upload document       | Board Member+   |
-| GET    | `/api/v1/documents/:id/download`       | Download document     | All             |
-| DELETE | `/api/v1/documents/:id`                | Delete document       | Admin, Uploader |
-| GET    | `/api/v1/documents/meeting/:meetingId` | Get meeting documents | All             |
+| #   | Method | Endpoint                      | Description                        | Auth | Roles  | Notes                                      |
+| --- | ------ | ----------------------------- | ---------------------------------- | :--: | ------ | ------------------------------------------ |
+| 1   | POST   | `/user`                       | Create a new user                  |  🛡️  | OA, SA | Org admins create users in their org       |
+| 2   | POST   | `/user/super-admin`           | Create super admin account         |  🛡️  | SA     | Production: restricted to existing SA only |
+| 3   | GET    | `/user/:userId`               | Get single user by ID              |  🛡️  | OA, SA | `ParseUUIDPipe`                            |
+| 4   | PATCH  | `/user/:userId/toggle-status` | Activate / deactivate user         |  🛡️  | OA, SA | —                                          |
+| 5   | PATCH  | `/user/:userId/change-role`   | Change user's system role          |  🛡️  | SA, OA | —                                          |
+| 6   | GET    | `/user/user`                  | List all users (platform-wide)     |  🛡️  | SA     | Production: restricted to platform admin   |
+| 7   | GET    | `/user/organisation-users`    | Get users in caller's organisation |  🛡️  | OA, SA | Org-scoped user listing                    |
+| 8   | PATCH  | `/user/:userId`               | Update user details                |  🛡️  | SA, OA | —                                          |
+| 9   | POST   | `/user/:userId/assign-role`   | Assign system or custom role       |  🛡️  | OA, SA | —                                          |
+| 10  | GET    | `/user/:userId/permissions`   | Get user's effective permissions   |  🛡️  | OA, SA | —                                          |
+| 11  | DELETE | `/user/:userId`               | Delete user                        |  🛡️  | SA, OA | `ParseUUIDPipe`                            |
 
-### Resolutions Endpoints
+---
 
-| Method | Endpoint                          | Description            | Roles              |
-| ------ | --------------------------------- | ---------------------- | ------------------ |
-| GET    | `/api/v1/resolutions`             | List resolutions       | All                |
-| GET    | `/api/v1/resolutions/:id`         | Get resolution details | All                |
-| POST   | `/api/v1/resolutions`             | Create resolution      | Admin, Chairperson |
-| PATCH  | `/api/v1/resolutions/:id`         | Update resolution      | Admin, Chairperson |
-| DELETE | `/api/v1/resolutions/:id`         | Delete resolution      | Admin, Chairperson |
-| POST   | `/api/v1/resolutions/:id/vote`    | Cast vote              | Board Member+      |
-| GET    | `/api/v1/resolutions/:id/results` | Get voting results     | All                |
-| POST   | `/api/v1/resolutions/:id/open`    | Open for voting        | Chairperson        |
-| POST   | `/api/v1/resolutions/:id/close`   | Close voting           | Chairperson        |
+### 3. Organisations Controller — `/organisations`
 
-### Notifications Endpoints
+**Class-level guards**: `@UseGuards(AtGuard, RolesGuard)` • `@ApiBearerAuth`
 
-| Method | Endpoint                         | Description             | Roles |
-| ------ | -------------------------------- | ----------------------- | ----- |
-| GET    | `/api/v1/notifications`          | List user notifications | Self  |
-| GET    | `/api/v1/notifications/:id`      | Get notification        | Self  |
-| PATCH  | `/api/v1/notifications/:id/read` | Mark as read            | Self  |
-| PATCH  | `/api/v1/notifications/read-all` | Mark all as read        | Self  |
-| DELETE | `/api/v1/notifications/:id`      | Delete notification     | Self  |
+| #   | Method | Endpoint                  | Description                 | Auth | Roles  | Notes |
+| --- | ------ | ------------------------- | --------------------------- | :--: | ------ | ----- |
+| 1   | POST   | `/organisations/register` | Register a new organisation |  🛡️  | OA     | —     |
+| 2   | GET    | `/organisations/pending`  | Get pending organisations   |  🛡️  | SA     | —     |
+| 3   | GET    | `/organisations/:id`      | Get organisation by ID      |  🛡️  | SA     | —     |
+| 4   | GET    | `/organisations`          | List all organisations      |  🛡️  | SA     | —     |
+| 5   | PATCH  | `/organisations/:id`      | Update organisation         |  🛡️  | SA, OA | —     |
+| 6   | DELETE | `/organisations/:id`      | Delete organisation         |  🛡️  | SA     | —     |
+
+---
+
+### 4. Meetings Controller — `/meetings`
+
+**Class-level**: `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
+
+> ⚠️ **Note**: Several meeting endpoints are currently marked `@Public()` in the codebase for testing purposes. In production, **all** meeting endpoints must require authentication and enforce the roles specified below.
+
+| #   | Method | Endpoint                                 | Description                 | Auth | Roles          | Notes                      |
+| --- | ------ | ---------------------------------------- | --------------------------- | :--: | -------------- | -------------------------- |
+| 1   | POST   | `/meetings`                              | Create a new meeting        |  🛡️  | OA, SE         | —                          |
+| 2   | GET    | `/meetings`                              | List all meetings           |  🛡️  | SA, OA, SE, BM | Query: `?limit=&page=`     |
+| 3   | GET    | `/meetings/:meetingId`                   | Get single meeting          |  🛡️  | SA, OA, SE, BM | —                          |
+| 4   | POST   | `/meetings/:meetingId/cancel`            | Cancel a meeting            |  🛡️  | OA, SE         | —                          |
+| 5   | POST   | `/meetings/:meetingId/start`             | Start a meeting             |  🛡️  | OA, SE         | —                          |
+| 6   | POST   | `/meetings/:meetingId/complete`          | Complete a meeting          |  🛡️  | OA, SE         | —                          |
+| 7   | PATCH  | `/meetings/:meetingId`                   | Update meeting              |  🛡️  | OA, SE         | —                          |
+| 8   | DELETE | `/meetings/:meetingId`                   | Delete meeting              |  🛡️  | OA, SE         | —                          |
+| 9   | POST   | `/meetings/:meetingId/attendee`          | Add attendees to meeting    |  🛡️  | OA, SE         | —                          |
+| 10  | GET    | `/meetings/:meetingId/attendees`         | Get meeting attendees       |  🛡️  | SA, OA, SE, BM | `ParseUUIDPipe`            |
+| 11  | GET    | `/meetings/:meetingId/attendee-stats`    | Get attendee statistics     |  🛡️  | OA, SE         | `ParseUUIDPipe`            |
+| 12  | GET    | `/meetings/my-meetings`                  | Get current user's meetings |  🛡️  | SA, OA, SE, BM | Query: `?includeDeclined=` |
+| 13  | PATCH  | `/meetings/:meetingId/rsvp`              | Update RSVP status          |  🛡️  | OA, SE, BM     | `ParseUUIDPipe`            |
+| 14  | DELETE | `/meetings/:meetingId/attendees/:userId` | Remove attendee             |  🛡️  | OA, SE         | —                          |
+
+---
+
+### 5. Meeting Sessions Controller — `/meetings`
+
+**Class-level**: `@ApiTags('Meeting Sessions')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
+
+#### Session Management
+
+| #   | Method | Endpoint                                     | Description                       | Auth | Roles          | Notes                      |
+| --- | ------ | -------------------------------------------- | --------------------------------- | :--: | -------------- | -------------------------- |
+| 1   | POST   | `/meetings/sessions`                         | Create session (start video call) |  🛡️  | OA, SE         | —                          |
+| 2   | GET    | `/meetings/sessions/:sessionId`              | Get session details               |  🛡️  | SA, OA, SE, BM | —                          |
+| 3   | GET    | `/meetings/:meetingId/session`               | Get active session for meeting    |  🛡️  | SA, OA, SE, BM | —                          |
+| 4   | POST   | `/meetings/sessions/:sessionId/start`        | Start (activate) session          |  🛡️  | OA, SE         | —                          |
+| 5   | POST   | `/meetings/sessions/:sessionId/end`          | End session                       |  🛡️  | OA, SE         | —                          |
+| 6   | POST   | `/meetings/sessions/:sessionId/join`         | Join session as participant       |  🛡️  | OA, SE, BM     | Body: `{peerId, socketId}` |
+| 7   | POST   | `/meetings/sessions/:sessionId/leave`        | Leave session                     |  🛡️  | OA, SE, BM     | —                          |
+| 8   | GET    | `/meetings/sessions/:sessionId/participants` | Get session participants          |  🛡️  | SA, OA, SE, BM | —                          |
+| 9   | PATCH  | `/meetings/sessions/:sessionId/participant`  | Update participant media state    |  🛡️  | OA, SE, BM     | —                          |
+
+#### Check-In / Attendance
+
+| #   | Method | Endpoint                                      | Description                | Auth | Roles      | Notes                  |
+| --- | ------ | --------------------------------------------- | -------------------------- | :--: | ---------- | ---------------------- |
+| 10  | POST   | `/meetings/:meetingId/generate-checkin-code`  | Generate check-in code     |  🛡️  | OA, SE     | —                      |
+| 11  | POST   | `/meetings/check-in`                          | Self check-in to meeting   |  🛡️  | OA, SE, BM | —                      |
+| 12  | POST   | `/meetings/:meetingId/manual-checkin/:userId` | Manual check-in for user   |  🛡️  | OA, SE     | Admin / secretary only |
+| 13  | GET    | `/meetings/:meetingId/checkin-stats`          | Get check-in statistics    |  🛡️  | OA, SE     | —                      |
+| 14  | GET    | `/meetings/:meetingId/checked-in-attendees`   | Get checked-in attendees   |  🛡️  | OA, SE     | —                      |
+| 15  | POST   | `/meetings/:meetingId/finalize-attendance`    | Finalize attendance record |  🛡️  | OA, SE     | —                      |
+
+#### Reminders
+
+| #   | Method | Endpoint                                    | Description                 | Auth | Roles          | Notes                 |
+| --- | ------ | ------------------------------------------- | --------------------------- | :--: | -------------- | --------------------- |
+| 16  | POST   | `/meetings/reminders`                       | Create meeting reminders    |  🛡️  | OA, SE         | —                     |
+| 17  | GET    | `/meetings/:meetingId/reminders`            | Get reminders for a meeting |  🛡️  | OA, SE         | —                     |
+| 18  | GET    | `/meetings/reminders/my-reminders`          | Get user's own reminders    |  🛡️  | SA, OA, SE, BM | Query: `?unreadOnly=` |
+| 19  | PATCH  | `/meetings/reminders/:reminderId/mark-read` | Mark reminder as read       |  🛡️  | SA, OA, SE, BM | —                     |
+| 20  | DELETE | `/meetings/reminders/:reminderId`           | Cancel / delete reminder    |  🛡️  | OA, SE         | —                     |
+| 21  | GET    | `/meetings/reminders/stats`                 | Get reminder statistics     |  🛡️  | OA, SE         | Query: `?meetingId=`  |
+
+#### Recordings
+
+| #   | Method | Endpoint                                         | Description                    | Auth | Roles          | Notes                          |
+| --- | ------ | ------------------------------------------------ | ------------------------------ | :--: | -------------- | ------------------------------ |
+| 22  | POST   | `/meetings/sessions/:sessionId/recordings/start` | Start recording                |  🛡️  | OA, SE         | —                              |
+| 23  | POST   | `/meetings/recordings/:recordingId/stop`         | Stop recording                 |  🛡️  | OA, SE         | —                              |
+| 24  | POST   | `/meetings/recordings/:recordingId/upload`       | Upload recorded video          |  🛡️  | SE             | Multipart file upload          |
+| 25  | GET    | `/meetings/meetings/:meetingId/recordings`       | Get all recordings for meeting |  🛡️  | SA, OA, SE, BM | ⚠️ Doubled `/meetings/` prefix |
+| 26  | GET    | `/meetings/recordings/:recordingId`              | Get recording details          |  🛡️  | SA, OA, SE, BM | —                              |
+| 27  | PATCH  | `/meetings/recordings/:recordingId`              | Update recording metadata      |  🛡️  | OA, SE         | —                              |
+| 28  | DELETE | `/meetings/recordings/:recordingId`              | Delete recording               |  🛡️  | OA, SE         | —                              |
+
+---
+
+### 6. Transcriptions Controller — `/transcriptions`
+
+**Class-level**: `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
+
+Transcription management is primarily a Secretary function. Read-only access (viewing, exporting, searching) is available to all organisation members. In production, export and search endpoints must also require authentication — they should not be public.
+
+| #   | Method | Endpoint                                                | Description                        | Auth | Roles          | Notes                                           |
+| --- | ------ | ------------------------------------------------------- | ---------------------------------- | :--: | -------------- | ----------------------------------------------- |
+| 1   | POST   | `/transcriptions/start/:recordingId`                    | Start transcription for recording  |  🛡️  | SE             | AI-powered                                      |
+| 2   | POST   | `/transcriptions/summary/:transcriptionId`              | Generate AI summary                |  🛡️  | SE             | —                                               |
+| 3   | GET    | `/transcriptions/:transcriptionId`                      | Get transcription by ID            |  🛡️  | SA, OA, SE, BM | —                                               |
+| 4   | GET    | `/transcriptions/meeting/:meetingId`                    | Get all transcriptions for meeting |  🛡️  | SE             | —                                               |
+| 5   | POST   | `/transcriptions/edit/:transcriptId/segment/:segmentId` | Edit transcript segment            |  🛡️  | SE             | —                                               |
+| 6   | GET    | `/transcriptions/export/vtt/:transcriptId`              | Export as WebVTT                   |  🛡️  | SA, OA, SE, BM | Production: must require auth                   |
+| 7   | GET    | `/transcriptions/export/srt/:transcriptId`              | Export as SRT                      |  🛡️  | SA, OA, SE, BM | Production: must require auth                   |
+| 8   | GET    | `/transcriptions/export/json/:transcriptId`             | Export as JSON                     |  🛡️  | SA, OA, SE, BM | Production: must require auth                   |
+| 9   | POST   | `/transcriptions/delete/:transcriptId`                  | Delete transcript                  |  🛡️  | SE             | Uses POST method (not DELETE)                   |
+| 10  | GET    | `/transcriptions/search/:transcriptId`                  | Search within transcript           |  🛡️  | SA, OA, SE, BM | Production: must require auth; Query: `?query=` |
+
+---
+
+### 7. Agenda Controller — `/agendas`
+
+**Class-level**: `@ApiTags('Agenda')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
+
+Agenda creation and management is restricted to `ORG_ADMIN` and `SECRETARY`. All organisation members have read access.
+
+| #   | Method | Endpoint                                    | Description                 | Auth | Roles          | Notes                          |
+| --- | ------ | ------------------------------------------- | --------------------------- | :--: | -------------- | ------------------------------ |
+| 1   | POST   | `/agendas`                                  | Create new agenda           |  🛡️  | OA, SE         | —                              |
+| 2   | GET    | `/agendas`                                  | List all agendas            |  🛡️  | SA, OA, SE, BM | Query: `?page=&limit=&status=` |
+| 3   | GET    | `/agendas/meeting/:meetingId`               | Get agenda by meeting       |  🛡️  | SA, OA, SE, BM | —                              |
+| 4   | GET    | `/agendas/:agendaId`                        | Get agenda by ID            |  🛡️  | SA, OA, SE, BM | —                              |
+| 5   | PATCH  | `/agendas/:agendaId`                        | Update agenda               |  🛡️  | OA, SE         | —                              |
+| 6   | DELETE | `/agendas/:agendaId`                        | Delete agenda               |  🛡️  | OA, SE         | —                              |
+| 7   | POST   | `/agendas/:agendaId/publish`                | Publish agenda              |  🛡️  | OA, SE         | —                              |
+| 8   | POST   | `/agendas/:agendaId/items`                  | Add item to agenda          |  🛡️  | OA, SE         | —                              |
+| 9   | PATCH  | `/agendas/:agendaId/items/:itemId`          | Update agenda item          |  🛡️  | OA, SE         | —                              |
+| 10  | DELETE | `/agendas/:agendaId/items/:itemId`          | Delete agenda item          |  🛡️  | OA, SE         | —                              |
+| 11  | POST   | `/agendas/:agendaId/items/reorder`          | Reorder agenda items        |  🛡️  | OA, SE         | —                              |
+| 12  | POST   | `/agendas/:agendaId/items/:itemId/start`    | Start agenda item (live)    |  🛡️  | OA, SE         | —                              |
+| 13  | POST   | `/agendas/:agendaId/items/:itemId/complete` | Complete agenda item (live) |  🛡️  | OA, SE         | —                              |
+| 14  | GET    | `/agendas/:agendaId/stats`                  | Get agenda statistics       |  🛡️  | SA, OA, SE, BM | —                              |
+
+---
+
+### 8. Minutes Controller — `/minutes`
+
+**Class-level**: `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
+
+Minutes management is primarily a `SECRETARY` responsibility. The `ORG_ADMIN` role is the approver in the review workflow. All members can view published minutes.
+
+| #   | Method | Endpoint                            | Description               | Auth | Roles          | Notes                          |
+| --- | ------ | ----------------------------------- | ------------------------- | :--: | -------------- | ------------------------------ |
+| 1   | POST   | `/minutes`                          | Create minutes            |  🛡️  | SE             | —                              |
+| 2   | GET    | `/minutes`                          | List all minutes          |  🛡️  | SA, OA, SE, BM | Query: `?page=&limit=&status=` |
+| 3   | GET    | `/minutes/meeting/:meetingId`       | Get minutes by meeting    |  🛡️  | SA, OA, SE, BM | —                              |
+| 4   | GET    | `/minutes/:minutesId`               | Get minutes by ID         |  🛡️  | SA, OA, SE, BM | —                              |
+| 5   | PATCH  | `/minutes/:minutesId`               | Update minutes            |  🛡️  | SE             | —                              |
+| 6   | DELETE | `/minutes/:minutesId`               | Delete minutes            |  🛡️  | OA, SE         | —                              |
+| 7   | POST   | `/minutes/:minutesId/items`         | Add minute item           |  🛡️  | SE             | —                              |
+| 8   | PATCH  | `/minutes/:minutesId/items/:itemId` | Update minute item        |  🛡️  | SE             | —                              |
+| 9   | DELETE | `/minutes/:minutesId/items/:itemId` | Delete minute item        |  🛡️  | SE             | —                              |
+| 10  | POST   | `/minutes/:minutesId/items/reorder` | Reorder minute items      |  🛡️  | SE             | —                              |
+| 11  | POST   | `/minutes/:minutesId/submit-review` | Submit minutes for review |  🛡️  | SE             | Workflow: draft → review       |
+| 12  | POST   | `/minutes/:minutesId/approve`       | Approve or reject minutes |  🛡️  | OA             | Body: `ApproveMinutesDto`      |
+| 13  | POST   | `/minutes/:minutesId/publish`       | Publish approved minutes  |  🛡️  | OA, SE         | Workflow: approved → published |
+
+---
+
+### 9. Documents Controller — `/documents`
+
+**Class-level**: `@ApiTags('Documents')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
+
+All organisation members can view and upload documents. Administrative actions (update metadata, delete) are restricted to `ORG_ADMIN` and `SECRETARY`.
+
+| #   | Method | Endpoint                 | Description                   | Auth | Roles          | Notes                                  |
+| --- | ------ | ------------------------ | ----------------------------- | :--: | -------------- | -------------------------------------- |
+| 1   | GET    | `/documents/get-all`     | Get all documents (paginated) |  🛡️  | SA, OA, SE, BM | Query: `?query=&level=&page=`          |
+| 2   | POST   | `/documents/create`      | Upload / create document      |  🛡️  | OA, SE, BM     | Multipart file upload; `ParseJsonPipe` |
+| 3   | GET    | `/documents/:id`         | Get document by ID            |  🛡️  | SA, OA, SE, BM | `ParseUUIDPipe`                        |
+| 4   | PATCH  | `/documents/update/:id`  | Update document metadata/file |  🛡️  | OA, SE         | Multipart file upload                  |
+| 5   | DELETE | `/documents/delete/:id`  | Delete document               |  🛡️  | OA             | `ParseUUIDPipe`                        |
+| 6   | POST   | `/documents/bulk-delete` | Delete multiple documents     |  🛡️  | OA             | `HttpCode(200)`; Body: `BulkDeleteDto` |
+
+---
+
+### 10. Polls Controller — `/polls`
+
+**Class-level**: `@ApiTags('Polls')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
+
+Polls are created by `ORG_ADMIN` or `SECRETARY`. All organisation members can view polls and cast votes. Deletion is an admin-only action.
+
+| #   | Method | Endpoint             | Description               | Auth | Roles          | Notes                          |
+| --- | ------ | -------------------- | ------------------------- | :--: | -------------- | ------------------------------ |
+| 1   | GET    | `/polls/get-all`     | Get all polls (paginated) |  🛡️  | SA, OA, SE, BM | Query: `?query=&status=&page=` |
+| 2   | POST   | `/polls/create`      | Create a new poll         |  🛡️  | OA, SE         | —                              |
+| 3   | GET    | `/polls/:id`         | Get poll by ID            |  🛡️  | SA, OA, SE, BM | `ParseUUIDPipe`                |
+| 4   | PATCH  | `/polls/update/:id`  | Update a poll             |  🛡️  | OA, SE         | `ParseUUIDPipe`                |
+| 5   | DELETE | `/polls/delete/:id`  | Delete a poll             |  🛡️  | OA             | `ParseUUIDPipe`                |
+| 6   | POST   | `/polls/bulk-delete` | Delete multiple polls     |  🛡️  | OA             | `HttpCode(200)`                |
+| 7   | POST   | `/polls/vote`        | Cast a vote on a poll     |  🛡️  | OA, SE, BM     | Body: `VoteDto`                |
+
+---
+
+### 11. Tasks Controller — `/tasks`
+
+**Class-level**: `@ApiTags('Tasks')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
+
+Tasks are created by `ORG_ADMIN` or `SECRETARY`. Board members can view tasks and update their assigned tasks (e.g. status changes). Deletion is an admin-only action.
+
+| #   | Method | Endpoint             | Description               | Auth | Roles          | Notes                          |
+| --- | ------ | -------------------- | ------------------------- | :--: | -------------- | ------------------------------ |
+| 1   | GET    | `/tasks/get-all`     | Get all tasks (paginated) |  🛡️  | SA, OA, SE, BM | Query: `?query=&status=&page=` |
+| 2   | POST   | `/tasks/create`      | Create a new task         |  🛡️  | OA, SE         | —                              |
+| 3   | GET    | `/tasks/:id`         | Get task by ID            |  🛡️  | SA, OA, SE, BM | `ParseUUIDPipe`                |
+| 4   | PATCH  | `/tasks/update/:id`  | Update a task             |  🛡️  | OA, SE, BM     | `ParseUUIDPipe`; BM: own tasks |
+| 5   | DELETE | `/tasks/delete/:id`  | Delete a task             |  🛡️  | OA             | `ParseUUIDPipe`                |
+| 6   | POST   | `/tasks/bulk-delete` | Delete multiple tasks     |  🛡️  | OA             | `HttpCode(200)`                |
+
+---
+
+### 12. Announcements Controller — `/announcements`
+
+**Class-level**: `@ApiTags('Announcements')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
+
+Announcements are created by `ORG_ADMIN` or `SECRETARY`. All organisation members can view them. Deletion is an admin-only action.
+
+| #   | Method | Endpoint                     | Description                       | Auth | Roles          | Notes                            |
+| --- | ------ | ---------------------------- | --------------------------------- | :--: | -------------- | -------------------------------- |
+| 1   | GET    | `/announcements/get-all`     | Get all announcements (paginated) |  🛡️  | SA, OA, SE, BM | Query: `?query=&category=&page=` |
+| 2   | POST   | `/announcements/create`      | Create an announcement            |  🛡️  | OA, SE         | —                                |
+| 3   | GET    | `/announcements/:id`         | Get announcement by ID            |  🛡️  | SA, OA, SE, BM | `ParseUUIDPipe`                  |
+| 4   | PATCH  | `/announcements/update/:id`  | Update an announcement            |  🛡️  | OA, SE         | `ParseUUIDPipe`                  |
+| 5   | DELETE | `/announcements/delete/:id`  | Delete an announcement            |  🛡️  | OA             | `ParseUUIDPipe`                  |
+| 6   | POST   | `/announcements/bulk-delete` | Delete multiple announcements     |  🛡️  | OA             | `HttpCode(200)`                  |
+
+---
+
+### 13. Notifications Controller — `/notifications`
+
+**Class-level**: `@ApiTags('Notifications')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
+
+All users can view, update (mark read), and delete their own notifications. Creating notifications (system-initiated) is restricted to `ORG_ADMIN` and `SECRETARY`.
+
+| #   | Method | Endpoint                     | Description                       | Auth | Roles          | Notes                            |
+| --- | ------ | ---------------------------- | --------------------------------- | :--: | -------------- | -------------------------------- |
+| 1   | GET    | `/notifications/get-all`     | Get own notifications (paginated) |  🛡️  | SA, OA, SE, BM | Query: `?query=&category=&page=` |
+| 2   | POST   | `/notifications/create`      | Create a notification             |  🛡️  | OA, SE         | System-initiated notifications   |
+| 3   | GET    | `/notifications/:id`         | Get notification by ID            |  🛡️  | SA, OA, SE, BM | `ParseUUIDPipe`                  |
+| 4   | PATCH  | `/notifications/update/:id`  | Update notification (mark read)   |  🛡️  | SA, OA, SE, BM | `ParseUUIDPipe`                  |
+| 5   | DELETE | `/notifications/delete/:id`  | Delete own notification           |  🛡️  | SA, OA, SE, BM | `ParseUUIDPipe`                  |
+| 6   | POST   | `/notifications/bulk-delete` | Delete multiple own notifications |  🛡️  | SA, OA, SE, BM | `HttpCode(200)`                  |
+
+---
+
+### 14. Custom Roles Controller — `/custom-roles`
+
+**Class-level**: `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
+
+Custom role management is an administrative function. Only `ORG_ADMIN` and `SUPER_ADMIN` can create, modify, or delete custom roles.
+
+| #   | Method | Endpoint                              | Description                    | Auth | Roles  | Notes              |
+| --- | ------ | ------------------------------------- | ------------------------------ | :--: | ------ | ------------------ |
+| 1   | POST   | `/custom-roles/custom-role`           | Create a custom role           |  🛡️  | OA, SA | —                  |
+| 2   | GET    | `/custom-roles`                       | Get all roles for organisation |  🛡️  | OA, SA | —                  |
+| 3   | GET    | `/custom-roles/:roleId`               | Get role by ID                 |  🛡️  | OA, SA | `ParseUUIDPipe`    |
+| 4   | PATCH  | `/custom-roles/:roleId`               | Update custom role             |  🛡️  | OA, SA | `ParseUUIDPipe`    |
+| 5   | DELETE | `/custom-roles/:roleId`               | Delete custom role             |  🛡️  | OA, SA | `ParseUUIDPipe`    |
+| 6   | PATCH  | `/custom-roles/:roleId/toggle-status` | Toggle role active status      |  🛡️  | OA, SA | Body: `{isActive}` |
+
+---
+
+### 15. Settings Controller — `/settings`
+
+**Class-level**: `@ApiTags('Settings')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
+
+All organisation members can view their own organisation's settings. Modifying settings and cross-org access is restricted to administrators.
+
+| #   | Method | Endpoint                              | Description                       | Auth | Roles          | Notes                                  |
+| --- | ------ | ------------------------------------- | --------------------------------- | :--: | -------------- | -------------------------------------- |
+| 1   | GET    | `/settings/organizations/get-all`     | Get all organisation settings     |  🛡️  | SA             | Platform-wide settings view            |
+| 2   | GET    | `/settings/organizations/get-default` | Get own org settings (from token) |  🛡️  | SA, OA, SE, BM | Uses `RequestWithUser`                 |
+| 3   | GET    | `/settings/organizations/:id`         | Get settings for specific org     |  🛡️  | SA, OA         | `ParseUUIDPipe`                        |
+| 4   | PATCH  | `/settings/organizations/update`      | Update organisation settings      |  🛡️  | SA, OA         | Multipart file upload; `ParseJsonPipe` |
+
+---
+
+### 16. Admin Controller — `/admin`
+
+**Class-level**: `@ApiBearerAuth` • `@Roles(SUPER_ADMIN)` • `@UseGuards(RolesGuard, AtGuard)`
+
+| #   | Method | Endpoint                           | Description                       | Auth | Roles | Notes                          |
+| --- | ------ | ---------------------------------- | --------------------------------- | :--: | ----- | ------------------------------ |
+| 1   | PATCH  | `/admin/organisations/:id/approve` | Approve or reject an organisation |  🛡️  | SA    | Body: `ApproveOrganisationDto` |
+
+---
+
+### 17. Overview Controller — `/overview`
+
+**Class-level**: `@ApiTags('Overview')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
+
+Dashboard data scoped to the caller's organisation.
+
+| #   | Method | Endpoint              | Description                          | Auth | Roles          | Notes                  |
+| --- | ------ | --------------------- | ------------------------------------ | :--: | -------------- | ---------------------- |
+| 1   | GET    | `/overview/finance`   | Get financial overview & budget data |  🛡️  | SA, OA, SE, BM | Uses `RequestWithUser` |
+| 2   | GET    | `/overview/analytics` | Get dashboard statistics & trends    |  🛡️  | SA, OA, SE, BM | Uses `RequestWithUser` |
+
+---
+
+### 18. Audit Controller — `/audit` (DISABLED)
+
+> ⚠️ **The audit module is currently commented out** in both `app.module.ts` and the controller itself. These endpoints are **not active**. When re-enabled, they should be restricted to `SUPER_ADMIN`.
+
+| #   | Method | Endpoint                     | Description                    | Auth | Roles | Notes        |
+| --- | ------ | ---------------------------- | ------------------------------ | :--: | ----- | ------------ |
+| —   | GET    | `/audit/user/:userId`        | Get audit logs by user         |  🛡️  | SA    | **Disabled** |
+| —   | GET    | `/audit/organisation/:orgId` | Get audit logs by organisation |  🛡️  | SA    | **Disabled** |
+| —   | GET    | `/audit/event-type/:type`    | Get audit logs by event type   |  🛡️  | SA    | **Disabled** |
+| —   | GET    | `/audit/failures`            | Get failed audit events        |  🛡️  | SA    | **Disabled** |
+
+---
+
+## 📈 Endpoint Statistics
+
+| Metric                         | Count |
+| ------------------------------ | ----- |
+| **Total Active Controllers**   | 17    |
+| **Total Active Endpoints**     | ~118  |
+| **Public (no auth) Endpoints** | 9     |
+| **Role-restricted Endpoints**  | ~109  |
+| **Disabled (Audit) Endpoints** | 4     |
+
+### Public Endpoints Breakdown (Production)
+
+Only these 9 endpoints should remain public — all are unauthenticated identity flows:
+
+| Endpoint                                 | Purpose                |
+| ---------------------------------------- | ---------------------- |
+| `POST /auth/register/org-admin`          | Org admin registration |
+| `POST /auth/login`                       | Normal user login      |
+| `POST /auth/super-admin/login`           | Super admin login      |
+| `POST /auth/org-admin/login`             | Org admin login        |
+| `POST /auth/refresh-tokens`              | Token refresh          |
+| `POST /auth/forgot-password`             | Password reset request |
+| `POST /auth/forgot-password/super-admin` | SA password reset      |
+| `POST /auth/reset-password`              | Password reset action  |
+| `POST /auth/activate-account`            | Account activation     |
 
 ---
 
@@ -960,8 +887,6 @@ export const Roles = (...roles: UserRole[]) => SetMetadata('roles', roles);
 
 ```typescript
 // main.ts
-import { ValidationPipe } from '@nestjs/common';
-
 app.useGlobalPipes(
   new ValidationPipe({
     whitelist: true,
@@ -976,195 +901,65 @@ app.useGlobalPipes(
 
 ### HTTP Exception Filter
 
-```typescript
-// http-exception.filter.ts
-import {
-  ExceptionFilter,
-  Catch,
-  ArgumentsHost,
-  HttpException,
-  HttpStatus,
-} from '@nestjs/common';
-import { Response } from 'express';
+The global `HttpExceptionFilter` catches all exceptions and returns a consistent JSON response:
 
-@Catch()
-export class HttpExceptionFilter implements ExceptionFilter {
-  catch(exception: unknown, host: ArgumentsHost) {
-    const ctx = host.switchToHttp();
-    const response = ctx.getResponse<Response>();
-    const request = ctx.getRequest();
-
-    const status =
-      exception instanceof HttpException
-        ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
-
-    const message =
-      exception instanceof HttpException
-        ? exception.getResponse()
-        : 'Internal server error';
-
-    response.status(status).json({
-      statusCode: status,
-      timestamp: new Date().toISOString(),
-      path: request.url,
-      message,
-    });
-  }
+```json
+{
+  "statusCode": 400,
+  "timestamp": "2026-03-04T12:00:00.000Z",
+  "path": "/meetings",
+  "message": "Validation failed"
 }
 ```
 
-### Custom Exceptions
+### Standard Error Codes
 
-```typescript
-// custom exceptions
-import { HttpException, HttpStatus } from '@nestjs/common';
-
-export class UserAlreadyExistsException extends HttpException {
-  constructor() {
-    super('User already exists', HttpStatus.CONFLICT);
-  }
-}
-
-export class ResourceNotFoundException extends HttpException {
-  constructor(resource: string, id: string) {
-    super(`${resource} with ID ${id} not found`, HttpStatus.NOT_FOUND);
-  }
-}
-```
+| Status Code | Meaning                        |
+| ----------- | ------------------------------ |
+| `400`       | Bad Request / Validation Error |
+| `401`       | Unauthorized                   |
+| `403`       | Forbidden (insufficient role)  |
+| `404`       | Resource Not Found             |
+| `409`       | Conflict (duplicate resource)  |
+| `429`       | Too Many Requests (throttled)  |
+| `500`       | Internal Server Error          |
 
 ---
 
 ## 🧪 Testing
 
-### Unit Test Example
-
-```typescript
-// users.service.spec.ts
-import { Test, TestingModule } from '@nestjs/testing';
-import { UsersService } from './users.service';
-import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
-import { User } from 'src/typeorm/entities/user.entity';
-
-describe('UsersService', () => {
-  let service: UsersService;
-  let userRepo: Repository<User>;
-
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        UsersService,
-        {
-          provide: getRepositoryToken(User),
-          useValue: {
-            create: jest.fn(),
-            save: jest.fn(),
-            findAndCount: jest.fn(),
-            findOne: jest.fn(),
-            update: jest.fn(),
-            delete: jest.fn(),
-          },
-        },
-      ],
-    }).compile();
-
-    service = module.get<UsersService>(UsersService);
-    userRepo = module.get<Repository<User>>(getRepositoryToken(User));
-  });
-
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
-  describe('findAll', () => {
-    it('should return paginated users', async () => {
-      const mockUsers = [
-        {
-          id: '1',
-          email: 'test@test.com',
-          firstName: 'Test',
-          lastName: 'User',
-        },
-      ];
-
-      jest
-        .spyOn(userRepo, 'findAndCount')
-        .mockResolvedValue([mockUsers as any, 1]);
-
-      const result = await service.findAll(1, 10);
-
-      expect(result.data).toEqual(mockUsers);
-      expect(result.meta.total).toBe(1);
-    });
-  });
-});
-```
-
-### E2E Test Example
-
-```typescript
-// app.e2e-spec.ts
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
-import * as request from 'supertest';
-import { AppModule } from './../src/app.module';
-
-describe('AuthController (e2e)', () => {
-  let app: INestApplication;
-
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    await app.init();
-  });
-
-  it('/api/v1/auth/register (POST)', () => {
-    return request(app.getHttpServer())
-      .post('/api/v1/auth/register')
-      .send({
-        email: 'test@example.com',
-        password: 'Password123!',
-        firstName: 'John',
-        lastName: 'Doe',
-      })
-      .expect(201)
-      .expect((res) => {
-        expect(res.body).toHaveProperty('user');
-        expect(res.body).toHaveProperty('accessToken');
-      });
-  });
-
-  afterAll(async () => {
-    await app.close();
-  });
-});
-```
-
 ### Run Tests
 
 ```bash
 # Unit tests
-npm run test
+pnpm run test
 
 # E2E tests
-npm run test:e2e
+pnpm run test:e2e
 
 # Test coverage
-npm run test:cov
+pnpm run test:cov
 
 # Watch mode
-npm run test:watch
+pnpm run test:watch
+```
+
+### Test Structure
+
+```
+server/
+├── test/
+│   ├── app.e2e-spec.ts          # E2E tests
+│   └── jest-e2e.json            # E2E Jest config
+└── src/modules/
+    └── */*.service.spec.ts      # Unit tests per module
 ```
 
 ---
 
 ## ✨ Best Practices
 
-### 1. Code Organization
+### 1. Code Organisation
 
 - One feature per module
 - Keep controllers thin, services fat
@@ -1175,37 +970,38 @@ npm run test:watch
 
 - Never expose passwords in responses
 - Use bcrypt for password hashing
-- Implement rate limiting
-- Validate all user inputs
-- Use parameterized queries (Prisma handles this)
+- Rate limiting is enforced globally via `@nestjs/throttler`
+- Validate all user inputs with `class-validator`
+- Use parameterised queries (TypeORM handles this)
+- Global JWT guard ensures auth by default
+- **Every authenticated endpoint must have an explicit `@Roles()` decorator — never leave role checks undefined**
 
 ### 3. Performance
 
-- Use database indexing
-- Implement pagination
-- Use select to limit returned fields
-- Cache frequently accessed data
+- Use database indexing for frequently queried columns
+- Implement pagination on all list endpoints
+- Use `select` to limit returned fields
+- Cache frequently accessed data where appropriate
 
 ### 4. Error Handling
 
 - Use appropriate HTTP status codes
 - Provide meaningful error messages
-- Log errors for debugging
-- Never expose sensitive information in errors
+- Log errors for debugging via logger middleware
+- Never expose sensitive information in error responses
 
 ### 5. Documentation
 
-- Document all endpoints with Swagger
-- Write clear commit messages
-- Keep README updated
-- Comment complex logic
+- Document all endpoints with Swagger decorators (`@ApiTags`, `@ApiOperation`, `@ApiBearerAuth`)
+- Keep this guide updated when adding new endpoints
+- Comment complex business logic
 
-### 6. Testing
+### 6. File Uploads
 
-- Write unit tests for services
-- Write E2E tests for critical flows
-- Maintain high test coverage (>80%)
-- Use meaningful test descriptions
+- Use `FileInterceptor` from `@nestjs/platform-express`
+- Use `ParseJsonPipe` for multipart form metadata
+- Validate file types and sizes
+- Storage directories are defined in `StorageDirectory` enum
 
 ### 7. Git Workflow
 
@@ -1219,13 +1015,14 @@ npm run test:watch
 ## 📚 Additional Resources
 
 - [NestJS Documentation](https://docs.nestjs.com/)
-- [Prisma Documentation](https://www.prisma.io/docs)
+- [TypeORM Documentation](https://typeorm.io/)
 - [Passport.js Documentation](http://www.passportjs.org/)
-- [TypeScript Best Practices](https://www.typescriptlang.org/docs/handbook/declaration-files/do-s-and-don-ts.html)
+- [class-validator Docs](https://github.com/typestack/class-validator)
+- [Swagger / OpenAPI for NestJS](https://docs.nestjs.com/openapi/introduction)
 - [RESTful API Design Best Practices](https://restfulapi.net/)
 
 ---
 
-**Last Updated**: November 2025
-**Version**: 1.0.0
+**Last Updated**: March 2026
+**Version**: 2.1.0
 **Maintainer**: Backend Team
