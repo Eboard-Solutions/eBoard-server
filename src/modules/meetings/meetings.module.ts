@@ -24,6 +24,9 @@ import {
   RecordingService,
 } from './index';
 import { MeetingRtcGateway } from './gateway/meeting-rtc.gateway';
+import { MeetingSessionController } from './meetingSession.controller';
+import { TranscriptionController } from './transcription.controller';
+import { TranscriptionService } from './transcription.service';
 
 @Module({
   imports: [
@@ -41,7 +44,11 @@ import { MeetingRtcGateway } from './gateway/meeting-rtc.gateway';
     ]),
     AuthModule,
   ],
-  controllers: [MeetingsController],
+  controllers: [
+    MeetingsController,
+    MeetingSessionController,
+    TranscriptionController,
+  ],
   providers: [
     MeetingsService,
     MeetingAttendeeService,
@@ -50,6 +57,7 @@ import { MeetingRtcGateway } from './gateway/meeting-rtc.gateway';
     ReminderService,
     MeetingRtcGateway,
     StorageService,
+    TranscriptionService,
     RecordingService,
   ],
   exports: [MeetingsService, MeetingSessionService],

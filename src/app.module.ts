@@ -26,6 +26,7 @@ import { KeepAliveModule } from './common/utils/keep-alive.module';
 import { DatabaseService } from './config/database/database.service';
 import { MinutesModule } from './modules/minutes/minutes.module';
 import { AgendaModule } from './modules/agenda/agenda.module';
+import { EmailModule } from './modules/email/email.module';
 @Module({
   imports: [
     ThrottlerModule.forRoot([
@@ -68,6 +69,7 @@ import { AgendaModule } from './modules/agenda/agenda.module';
     KeepAliveModule,
     MinutesModule,
     AgendaModule,
+    EmailModule,
     // AuditModule,
   ],
   controllers: [AdminController, AppController],

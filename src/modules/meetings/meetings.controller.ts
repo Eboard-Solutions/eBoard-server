@@ -122,7 +122,7 @@ export class MeetingsController {
   //====== ATTENDEE ENDPOINTS =====
 
   @ApiOperation({ summary: 'Add attendees' })
-  @Post(':meeting/attendee')
+  @Post(':meetingId/attendee')
   async addAttendee(
     @GetUser('organisationId') organisationId: string,
     @Param('meetingId', ParseUUIDPipe) meetingId: string,
@@ -185,7 +185,7 @@ export class MeetingsController {
     );
   }
 
-  @Delete('meetingId/attendees/:userId')
+  @Delete(':meetingId/attendees/:userId')
   @ApiOperation({ summary: 'Remove attendee from meeting' })
   async removeAttendee(
     @GetUser('organisationId') organisationId: string,

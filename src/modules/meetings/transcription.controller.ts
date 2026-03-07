@@ -36,10 +36,13 @@ export class TranscriptionController {
   @Roles(eROLE.SECRETARY)
   @Post('summary/:transcriptionId')
   async generateSummary(
-    // @GetUser('organisationId') organisationId: string,
+    @GetUser('organisationId') organisationId: string,
     @Param('transcriptionId') transcriptionId: string,
   ) {
-    return await this.transcriptionService.generateAISummary(transcriptionId);
+    return await this.transcriptionService.generateAISummary(
+      transcriptionId,
+      organisationId,
+    );
   }
 
   //get transcription by id
@@ -47,7 +50,7 @@ export class TranscriptionController {
   @Get(':transcriptionId')
   async getTranscript(
     @GetUser('organisationId') organisationId: string,
-    @Param('transcriptId') transcriptId: string,
+    @Param('transcriptionId') transcriptId: string,
   ) {
     return await this.transcriptionService.getTranscript(
       organisationId,
