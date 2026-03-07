@@ -44,7 +44,11 @@ import { TranscriptionService } from './transcription.service';
     ]),
     AuthModule,
   ],
-  controllers: [MeetingsController, MeetingSessionController, TranscriptionController],
+  controllers: [
+    MeetingsController,
+    MeetingSessionController,
+    TranscriptionController,
+  ],
   providers: [
     MeetingsService,
     MeetingAttendeeService,

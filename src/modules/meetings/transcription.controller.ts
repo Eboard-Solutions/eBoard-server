@@ -39,7 +39,10 @@ export class TranscriptionController {
     @GetUser('organisationId') organisationId: string,
     @Param('transcriptionId') transcriptionId: string,
   ) {
-    return await this.transcriptionService.generateAISummary(transcriptionId, organisationId);
+    return await this.transcriptionService.generateAISummary(
+      transcriptionId,
+      organisationId,
+    );
   }
 
   //get transcription by id

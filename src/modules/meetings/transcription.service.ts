@@ -209,7 +209,10 @@ export class TranscriptionService {
 
       // Generate AI summary if segments exist
       if (segments.length > 0) {
-        await this.generateAISummary(transcript.transcriptId);
+        await this.generateAISummary(
+          transcript.transcriptId,
+          transcript.organisationId,
+        );
       }
     } catch (error) {
       // Mark as failed
@@ -317,7 +320,10 @@ export class TranscriptionService {
   /**
    * Generate AI summary using GPT
    */
-  async generateAISummary(transcriptId: string, organisationId: string): Promise<MeetingTranscript> {
+  async generateAISummary(
+    transcriptId: string,
+    organisationId: string,
+  ): Promise<MeetingTranscript> {
     const transcript = await this.transcriptRepo.findOne({
       where: { transcriptId, organisationId },
     });
