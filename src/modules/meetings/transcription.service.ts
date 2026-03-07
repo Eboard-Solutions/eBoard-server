@@ -317,9 +317,9 @@ export class TranscriptionService {
   /**
    * Generate AI summary using GPT
    */
-  async generateAISummary(transcriptId: string): Promise<MeetingTranscript> {
+  async generateAISummary(transcriptId: string, organisationId: string): Promise<MeetingTranscript> {
     const transcript = await this.transcriptRepo.findOne({
-      where: { transcriptId },
+      where: { transcriptId, organisationId },
     });
 
     if (!transcript || !transcript.fullText) {
