@@ -13,6 +13,7 @@ import {
   eMEETING_STATUS,
 } from 'src/common/enums/meeting.enum';
 import { RsvpDto } from './dto';
+import { EmailService } from '../email/email.service';
 
 @Injectable()
 export class MeetingAttendeeService {
@@ -21,6 +22,7 @@ export class MeetingAttendeeService {
     private attendeeRepo: Repository<MeetingAttendees>,
     @InjectRepository(Meeting) private meetingRepo: Repository<Meeting>,
     @InjectRepository(User) private userRepo: Repository<User>,
+    private readonly emailService: EmailService,
   ) {}
   //add attendees to meeting (Admin/secretary function)
   async addAttendees(
@@ -30,6 +32,7 @@ export class MeetingAttendeeService {
   ): Promise<MeetingAttendees[]> {
     const meeting = await this.meetingRepo.findOne({
       where: { meetingId, organisationId },
+      relations: ['creator'],
     });
 
     if (!meeting) throw new NotFoundException('Meeting not found');
@@ -78,6 +81,28 @@ export class MeetingAttendeeService {
     }
 
     //TODO: Send invitation notifications
+    //1. email
+    const attendeeUsers = await this.userRepo.findByIds(addDto.userIds);
+    this.emailService
+      .sendMeetingInvitation(
+        attendeeUsers.map((u) => ({
+          email: u.email,
+          name: u.firstName,
+        })),
+        {
+          meetingTitle: meeting.title,
+          date: new Date(meeting.startTime).toLocaleDateString(),
+          time: new Date(meeting.startTime).toLocaleTimeString(),
+          location: meeting.location || 'virtual',
+          organizer: `${meeting.creator.firstName} ${meeting.creator.lastName}`,
+          meetingLink: meeting.onlineMeetingLink,
+          rsvpLink: meeting.rsvpLink,
+        },
+      )
+      .catch((err) => {
+        console.error('Failed to send meeting invitations', err);
+      });
+
     return attendees;
   }
 
