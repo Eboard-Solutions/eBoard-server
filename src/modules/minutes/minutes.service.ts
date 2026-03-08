@@ -15,6 +15,7 @@ import {
   // SubmitForReviewDto,
   UpdateMinuteItemDto,
 } from './dto';
+import { EmailService } from '../email/email.service';
 
 @Injectable()
 export class MinutesService {
@@ -23,6 +24,7 @@ export class MinutesService {
     private minutesRepo: Repository<MeetingMinutes>,
     @InjectRepository(MinuteItem)
     private minuteItemRepo: Repository<MinuteItem>,
+    private readonly emailService: EmailService,
   ) {}
 
   async createMinutes(
