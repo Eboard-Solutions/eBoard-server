@@ -14,6 +14,7 @@ import {
   eREMINDER_STATUS,
 } from 'src/common/enums/meeting.enum';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { EmailService } from '../email/email.service';
 
 @Injectable()
 export class ReminderService {
@@ -24,7 +25,8 @@ export class ReminderService {
     private reminderRepo: Repository<MeetingReminder>,
     @InjectRepository(MeetingAttendees)
     private attendeeRepo: Repository<MeetingAttendees>,
-  ) {}
+    private readonly emailService: EmailService,
+  ) { }
 
   // Create reminders for a meeting
   async createReminders(
@@ -46,7 +48,7 @@ export class ReminderService {
     // Calculate scheduled time
     const meetingTime = new Date(meeting.scheduledDate);
     const scheduledFor = new Date(
-      meetingTime.getTime() - createDto.minutesBefore * 60000,
+      meetingTime.getTime() - createDto.minutesBefore * 60000, // Convert minutes to milliseconds
     );
 
     // If no specific users provided, get all attendees
@@ -195,9 +197,27 @@ export class ReminderService {
     );
 
     switch (reminder.type) {
-      case eREMINDER_TYPE.EMAIL:
+      case eREMINDER_TYPE.EMAIL: {
         // TODO: Send email via notification service
+        const attendees = await this.attendeeRepo.find({
+          where: { meetingId: reminder.meetingId },
+          relations: ['user'],
+        });
+        await this.emailService.sendMeetingReminder(
+          attendees.map((a) => ({
+            email: a.user.email,
+            name: a.user.firstName,
+          })),
+          {
+            meetingTitle: reminder.meeting.title,
+            date: new Date(reminder.meeting.startTime).toLocaleDateString(),
+            time: new Date(reminder.meeting.startTime).toLocaleTimeString(),
+            location: reminder.meeting.location || 'virtual',
+            timeUntil: reminder.reminderTime ? `${Math.round((reminder.meeting.startTime.getTime() - Date.now()) / 60000)} minutes` : 'soon',
+          },
+        );
         break;
+      }
       case eREMINDER_TYPE.IN_APP:
         // TODO: Create in-app notification
         break;

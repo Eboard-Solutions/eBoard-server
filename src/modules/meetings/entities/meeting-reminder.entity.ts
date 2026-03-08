@@ -91,6 +91,9 @@ export class MeetingReminder {
   @Column({ nullable: true })
   email?: string;
 
+  @Column({ nullable: true })
+  reminderTime: string; // Time until meeting in minutes, used for email templates
+
   // Metadata
   @Column({ type: 'boolean', default: false })
   isRead: boolean;
