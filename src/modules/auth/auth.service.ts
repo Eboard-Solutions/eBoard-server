@@ -30,6 +30,7 @@ import { safeData, removeSensitiveData } from 'src/common/helper/user.helper';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ActivateAccountDto } from './dto/activate-account.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { EmailService } from '../email/email.service';
 
 @Injectable()
 export class AuthService {
@@ -38,6 +39,7 @@ export class AuthService {
     @InjectRepository(Organisation) private OrgRepo: Repository<Organisation>,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly emailService: EmailService,
     private dataSource: DataSource,
   ) {}
 
@@ -541,6 +543,16 @@ export class AuthService {
     });
 
     //TODO: Send password reset email with the resetToken
+    this.emailService
+      .sendPasswordReset(
+        { email: user.email, name: user.firstName },
+        { firstName: user.firstName, resetToken: resetToken },
+      )
+      .catch((err) =>
+        console.error('Failed to send password reset email:', err),
+      );
+
+    //TODO: to be removed in production
     console.log(
       `Password reset token for userId ${user.userId}: ${resetToken} (valid for 1 hour)`,
     );
@@ -586,6 +598,15 @@ export class AuthService {
     });
 
     //TODO: send email
+    this.emailService
+      .sendPasswordReset(
+        { email: user.email, name: user.firstName },
+        { firstName: user.firstName, resetToken },
+      )
+      .catch((err) =>
+        console.error('Failed to send superAdmin password reset email: ', err),
+      );
+
     console.log(
       `Super admin password reset token generated for: ${user.email}`,
     );
@@ -687,6 +708,15 @@ export class AuthService {
     });
 
     //TODO: send email to the user
+
+    this.emailService
+      .sendPasswordChanged(
+        { email: user.email, name: user.firstName },
+        { firstName: user.firstName },
+      )
+      .catch((err) =>
+        console.error('Failed to send password changed email:', err),
+      );
     console.log(`Password changed successfully for user: ${user.email}`);
 
     return {
