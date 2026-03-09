@@ -95,6 +95,9 @@ export class Meeting {
   @Column({ nullable: true })
   onlineMeetingLink?: string;
 
+  @Column({ nullable: true })
+  rsvpLink?: string;
+
   //for digital check-in at physical venue
   @Column({ nullable: true })
   checkInCode?: string;

@@ -96,7 +96,7 @@ export class MeetingAttendeeService {
           location: meeting.location || 'virtual',
           organizer: `${meeting.creator.firstName} ${meeting.creator.lastName}`,
           meetingLink: meeting.onlineMeetingLink,
-          rsvpLink: meeting.rsvpLink,
+          rsvpLink: meeting.rsvpLink || meeting.meetingId, //use meetingId as fallback for rsvpLink
         },
       )
       .catch((err) => {
