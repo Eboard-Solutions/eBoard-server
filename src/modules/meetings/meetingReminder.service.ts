@@ -26,7 +26,7 @@ export class ReminderService {
     @InjectRepository(MeetingAttendees)
     private attendeeRepo: Repository<MeetingAttendees>,
     private readonly emailService: EmailService,
-  ) { }
+  ) {}
 
   // Create reminders for a meeting
   async createReminders(
@@ -213,7 +213,9 @@ export class ReminderService {
             date: new Date(reminder.meeting.startTime).toLocaleDateString(),
             time: new Date(reminder.meeting.startTime).toLocaleTimeString(),
             location: reminder.meeting.location || 'virtual',
-            timeUntil: reminder.reminderTime ? `${Math.round((reminder.meeting.startTime.getTime() - Date.now()) / 60000)} minutes` : 'soon',
+            timeUntil: reminder.reminderTime
+              ? `${Math.round((reminder.meeting.startTime.getTime() - Date.now()) / 60000)} minutes`
+              : 'soon',
           },
         );
         break;
