@@ -7,6 +7,7 @@ import {
 import { CreateMinutesDto, UpdateMinutesDto } from './dto/index';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MeetingMinutes, MinuteItem } from './entities';
+import { User } from '../users/entities/user.entity';
 import { Repository } from 'typeorm/browser/repository/Repository.js';
 import { eMINUTES_STATUS } from 'src/common/enums/meeting.enum';
 import {
@@ -16,6 +17,7 @@ import {
   UpdateMinuteItemDto,
 } from './dto';
 import { EmailService } from '../email/email.service';
+import { Meeting } from '../meetings/entities';
 
 @Injectable()
 export class MinutesService {
@@ -24,6 +26,10 @@ export class MinutesService {
     private minutesRepo: Repository<MeetingMinutes>,
     @InjectRepository(MinuteItem)
     private minuteItemRepo: Repository<MinuteItem>,
+    @InjectRepository(User)
+    private userRepo: Repository<User>,
+    @InjectRepository(Meeting)
+    private meetingRepo: Repository<Meeting>,
     private readonly emailService: EmailService,
   ) {}
 
@@ -312,6 +318,31 @@ export class MinutesService {
 
     minutes.status = eMINUTES_STATUS.REVIEW;
     //TODO: Send notification to reviewers
+    const reviewerData = await this.minutesRepo.findOne({
+      where: { minutesId },
+      relations: ['reviewer', 'reviewer.user', 'recorder'],
+    });
+    if (
+      reviewerData?.reviewer &&
+      Array.isArray(reviewerData.reviewer) &&
+      reviewerData.reviewer.length
+    ) {
+      await this.emailService
+        .sendMinutesReviewRequest(
+          reviewerData.reviewer.map((r) => ({
+            email: r.user.email,
+            name: r.user.firstName,
+          })),
+          {
+            meetingTitle: minutes.title,
+            recorderName: reviewerData.recorder.firstName,
+            minutesId,
+          },
+        )
+        .catch((err) =>
+          console.error('Failed to send minutes review request email', err),
+        );
+    }
 
     return await this.minutesRepo.save(minutes);
   };
@@ -359,7 +390,29 @@ export class MinutesService {
     minutes.publishedAt = new Date();
 
     //TODO: Generate PDF/DOCX
-    //TODO: send notifications to attendees
+    //TODO: send notifications to user who attended the meeting and those who are in the organization but not attended the meeting
+    const meeting = await this.meetingRepo.findOne({
+      where: { meetingId: minutes.meetingId },
+      relations: ['attendees', 'attendees.user'],
+    });
+
+    if (meeting?.attendees?.length) {
+      this.emailService
+        .sendMinutesPublished(
+          meeting.attendees.map((a) => ({
+            email: a.user.email,
+            name: a.user.firstName,
+          })),
+          {
+            meetingTitle: minutes.title,
+            date: minutes.publishedAt.toDateString(),
+            minutesId,
+          },
+        )
+        .catch((err) =>
+          console.error('Failed to send minutes published email', err),
+        );
+    }
 
     return await this.minutesRepo.save(minutes);
   }

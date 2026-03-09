@@ -8,6 +8,7 @@ import {
   Delete,
   Query,
   ParseUUIDPipe,
+  UseGuards,
 } from '@nestjs/common';
 import { MeetingsService } from './meetings.service';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
@@ -17,6 +18,9 @@ import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Public } from '../auth/decorators/public.decorator';
 import { AddAttendeeDto, RsvpDto } from './dto';
 import { MeetingAttendeeService } from './meetingAttendee.service';
+import { eROLE } from 'src/common/enums/role.enums';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { RolesGuard } from '../auth/guards';
 
 @ApiBearerAuth('access-token')
 @Controller('meetings')
@@ -26,7 +30,7 @@ export class MeetingsController {
     private readonly meetingAttendeeService: MeetingAttendeeService,
   ) {}
 
-  @Public() //for testing purposes, should be protected in production
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Post()
   async create(
     @GetUser('organisationId') organisationId: string,
@@ -41,6 +45,12 @@ export class MeetingsController {
   }
 
   @Public() //for testing purposes, should be protected in production
+  @Roles(
+    eROLE.SECRETARY,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SUPER_ADMIN,
+  )
   @Get()
   async findAll(
     @GetUser('organisationId') organisationId: string,
@@ -55,6 +65,12 @@ export class MeetingsController {
   }
 
   @Public() //for testing purposes, should be protected in production
+  @Roles(
+    eROLE.SECRETARY,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SUPER_ADMIN,
+  )
   @Get(':meetingId')
   async findOne(
     @Param('meetingId') meetingId: string,
@@ -65,6 +81,7 @@ export class MeetingsController {
 
   //cancel meeting
   @Public() //for testing purposes, should be protected in production
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Post(':meetingId/cancel')
   async cancelMeeting(
     @Param('meetingId') meetingId: string,
@@ -74,6 +91,7 @@ export class MeetingsController {
   }
 
   //start meeting
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Post(':meetingId/start')
   async startMeeting(
     @Param('meetingId') meetingId: string,
@@ -83,6 +101,7 @@ export class MeetingsController {
   }
 
   //complete meeting
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Post(':meetingId/complete')
   async completeMeeting(
     @Param('meetingId') meetingId: string,
@@ -95,6 +114,7 @@ export class MeetingsController {
   }
 
   @Public() //for testing purposes, should be protected in production
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Patch(':meetingId')
   update(
     @Param('meetingId') meetingId: string,
@@ -111,6 +131,7 @@ export class MeetingsController {
   }
 
   @Public() //for testing purposes, should be protected in production
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Delete(':meetingId')
   async remove(
     @GetUser('organisationId') organisationId: string,
@@ -121,6 +142,8 @@ export class MeetingsController {
 
   //====== ATTENDEE ENDPOINTS =====
 
+  @UseGuards(RolesGuard)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @ApiOperation({ summary: 'Add attendees' })
   @Post(':meetingId/attendee')
   async addAttendee(
@@ -136,6 +159,8 @@ export class MeetingsController {
   }
 
   @Get(':meetingId/attendees')
+  @UseGuards(RolesGuard)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   async getAttendees(
     @GetUser('organisationId') organisationId: string,
     @Param('meetingId', ParseUUIDPipe) meetingId: string,
@@ -147,6 +172,8 @@ export class MeetingsController {
   }
 
   @Get(':meetingId/attendee-stats')
+  @UseGuards(RolesGuard)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   async getStats(
     @GetUser('organisationId') organisationId: string,
     @Param('meetingId', ParseUUIDPipe) meetingId: string,
@@ -157,6 +184,7 @@ export class MeetingsController {
     );
   }
 
+  @UseGuards(RolesGuard)
   @Get('my-meetings')
   async getMeetings(
     @GetUser('organisationId') organisationId: string,
@@ -170,6 +198,7 @@ export class MeetingsController {
     );
   }
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Patch(':meetingId/rsvp')
   async UpdateRSVP(
     @GetUser('organisationId') organisationId: string,
@@ -185,6 +214,7 @@ export class MeetingsController {
     );
   }
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Delete(':meetingId/attendees/:userId')
   @ApiOperation({ summary: 'Remove attendee from meeting' })
   async removeAttendee(

@@ -299,9 +299,12 @@ export class OrganisationsService {
   }
 
   //get organisation by id
-  async getOrganisation(organisationId: string) {
+  async getOrganisation(
+    organisationId: string,
+    userId: string,
+  ): Promise<Organisation> {
     const org = await this.orgRepo.findOne({
-      where: { organisationId },
+      where: { organisationId, users: { userId } },
       relations: ['users'],
     });
 
@@ -318,10 +321,11 @@ export class OrganisationsService {
   //update organisation
   async updateOrganisation(
     organisationId: string,
+    userId: string,
     updateDto: UpdateOrganisationDto,
   ): Promise<Organisation> {
     const org = await this.orgRepo.findOne({
-      where: { organisationId },
+      where: { organisationId, users: { userId } },
     });
 
     if (!org) throw new NotFoundException('Organisation not found');

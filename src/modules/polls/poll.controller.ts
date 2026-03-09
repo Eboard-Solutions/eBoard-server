@@ -25,13 +25,17 @@ import {
   GetUser,
   RequestWithUser,
 } from '../auth/decorators/get-user.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { eROLE } from 'src/common/enums/role.enums';
 
 @ApiTags('Polls')
 @Controller('polls')
 export class PollController {
   constructor(private readonly pollService: PollService) {}
 
+  //who should have access to this endpoint? maybe only org admins and secretaries?.
   @Get('get-all')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get all polls with pagination' })
   @ApiQuery({ name: 'query', required: false, type: String })
@@ -47,6 +51,7 @@ export class PollController {
   }
 
   @Post('create')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Create a new poll' })
   create(
@@ -58,6 +63,7 @@ export class PollController {
 
   @Get(':id')
   @ApiBearerAuth('access-token')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Get a single poll' })
   findOne(
     @GetUser() user: RequestWithUser,
@@ -68,6 +74,7 @@ export class PollController {
 
   @Patch('update/:id')
   @ApiBearerAuth('access-token')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Update a poll' })
   update(
     @GetUser() user: RequestWithUser,
@@ -79,6 +86,7 @@ export class PollController {
 
   @Delete('delete/:id')
   @ApiBearerAuth('access-token')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Delete a poll' })
   remove(
     @GetUser() user: RequestWithUser,
@@ -90,6 +98,7 @@ export class PollController {
   @Post('bulk-delete')
   @HttpCode(200)
   @ApiBearerAuth('access-token')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Delete multiple polls' })
   removeMany(
     @GetUser() user: RequestWithUser,
@@ -100,6 +109,7 @@ export class PollController {
 
   @Post('vote')
   @ApiBearerAuth('access-token')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Cast a vote on a poll option' })
   vote(@GetUser() user: RequestWithUser, @Body() voteDto: VoteDto) {
     return this.pollService.castVote(user, voteDto);

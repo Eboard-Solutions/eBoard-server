@@ -26,7 +26,7 @@ import {
 
 export interface EmailRecipient {
   email: string;
-  name?: string;
+  name: string;
 }
 
 @Injectable()

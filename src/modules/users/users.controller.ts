@@ -74,6 +74,7 @@ export class UsersController {
   }
 
   //change user role
+  @ApiBearerAuth('access-token')
   @Patch(':userId/change-role')
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
   @ApiOperation({ summary: 'Change user role' })
@@ -84,8 +85,8 @@ export class UsersController {
     return this.usersService.changeUserRole(userId, dto.role);
   }
 
-  // @Roles(eROLE.SUPER_ADMIN)
-  @Public()
+  @ApiBearerAuth('access-token')
+  @Roles(eROLE.SUPER_ADMIN)
   @Get('user')
   findAll() {
     return this.usersService.findAll();
@@ -130,6 +131,7 @@ export class UsersController {
     return await this.usersService.getUserPermissions(userId);
   }
 
+  @ApiBearerAuth('access-token')
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
   @Delete(':userId')
   async removeUSer(
