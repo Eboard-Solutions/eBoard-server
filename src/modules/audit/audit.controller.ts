@@ -23,13 +23,13 @@
 //     return this.auditService.getByUser(userId, limit);
 //   }
 
-//   @Get('organisation/:orgId')
+//   @Get('organisation/:organisationId')
 //   @ApiQuery({ name: 'limit', required: false, type: Number })
 //   async getOrganisationAuditLogs(
-//     @Param('orgId') orgId: string,
+//     @Param('organisationId') organisationId: string,
 //     @Query('limit') limit?: number,
 //   ) {
-//     return this.auditService.getByOrganisation(orgId, limit);
+//     return this.auditService.getByOrganisation(organisationId, limit);
 //   }
 
 //   @Get('event-type/:type')
