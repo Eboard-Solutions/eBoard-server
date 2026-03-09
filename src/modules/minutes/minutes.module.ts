@@ -6,6 +6,7 @@ import { Meeting } from '../meetings/entities';
 import { Organisation } from '../organisations/entities/organisation.entity';
 import { User } from '../users/entities/user.entity';
 import { MeetingMinutes, MinuteItem } from './entities';
+import { EmailService } from '../email/email.service';
 
 @Module({
   imports: [
@@ -18,7 +19,7 @@ import { MeetingMinutes, MinuteItem } from './entities';
     ]),
   ],
   controllers: [MinutesController],
-  providers: [MinutesService],
+  providers: [MinutesService, EmailService],
   exports: [MinutesService],
 })
 export class MinutesModule {}

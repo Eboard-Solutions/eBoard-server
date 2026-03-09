@@ -19,6 +19,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { removeSensitiveData } from 'src/common/helper/user.helper';
 import { CustomRole } from '../custom-roles/entities/custom-role.entity';
 import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
+import { EmailService } from '../email/email.service';
 // import { AuditService } from '../audit/audit.service';
 
 @Injectable()
@@ -28,9 +29,10 @@ export class UsersService {
     // private auditService: AuditService,
     private dataSource: DataSource,
     @InjectRepository(Organisation)
-    private organisationService: Repository<Organisation>,
+    private orgRepo: Repository<Organisation>,
     @InjectRepository(CustomRole)
     private customRoleRepository: Repository<CustomRole>,
+    private readonly emailService: EmailService,
   ) {}
 
   private generateTempPassword(): string {
@@ -40,7 +42,7 @@ export class UsersService {
   //create user
   async createUser(organisationId: string, userDto: CreateUserDto) {
     //check if organisation was approved
-    const org = await this.organisationService.findOneBy({ organisationId });
+    const org = await this.orgRepo.findOneBy({ organisationId });
 
     if (!org || org.status !== OrgStatus.APPROVED) {
       throw new ForbiddenException(
@@ -75,7 +77,19 @@ export class UsersService {
     const savedUser = await this.userRepository.save(newUser);
 
     //send onboarding email with temp password
-    //TODO: Implement email service to send temp password to user
+
+    this.emailService
+      .userUserOnboarding(
+        { email: userDto.email, name: userDto.firstName },
+        {
+          firstName: userDto.firstName,
+          email: userDto.email,
+          tempPassword,
+          orgName: org?.organisationName || 'your organisation',
+        },
+      )
+      .catch((err) => console.error('Failed to send onboarding email:', err));
+    //TODO: remove console in prod
     console.log(`Temporary password for ${userDto.email}: ${tempPassword}`);
 
     return removeSensitiveData(savedUser);

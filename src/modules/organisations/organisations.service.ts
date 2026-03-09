@@ -14,6 +14,7 @@ import { OrgStatus, UserStatus } from 'src/common/enums/status.enum';
 import { eROLE } from 'src/common/enums/role.enums';
 import { ApproveOrganisationDto } from './dto/approve-organisation.dto';
 import { UpdateOrganisationDto } from './dto/update-organisation.dto';
+import { EmailService } from '../email/email.service';
 
 function generateOrgCode(): string {
   const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -35,6 +36,7 @@ export class OrganisationsService {
     private readonly orgRepo: Repository<Organisation>,
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
+    private readonly emailService: EmailService,
     private dataSource: DataSource,
   ) {}
 
@@ -114,6 +116,24 @@ export class OrganisationsService {
     );
 
     //TODO: send notification to superadmins for approval
+    const superAdmin = await this.userRepo.find({
+      where: { role: eROLE.SUPER_ADMIN, status: UserStatus.ACTIVE },
+      select: ['email', 'firstName'],
+    });
+
+    this.emailService
+      .sendOrgPendingApproval(
+        superAdmin.map((sa) => ({ email: sa.email, name: sa.firstName })),
+        {
+          orgName: dto.organisationName,
+          adminName: `${user.firstName} ${user.lastName}`,
+          adminEmail: user.email,
+        },
+      )
+      .catch((err) =>
+        console.error('Failed to send org pending approval email:', err),
+      );
+
     console.log(
       `Notification: New organisation registration pending approval: ${dto.organisationName}`,
     );
@@ -198,6 +218,19 @@ export class OrganisationsService {
 
       for (const admin of orgAdmins) {
         //TODO: send Approval email
+        this.emailService
+          .sendOrgApproved(
+            { email: admin.email, name: admin.firstName },
+            {
+              adminName: admin.firstName,
+              orgName: organisation.organisationName,
+              orgCode,
+            },
+          )
+          .catch((err) =>
+            console.error('Failed to send org approved email:', err),
+          );
+
         console.log(
           `Email sent to ${admin.email}: Your organisation "${organisation.organisationName}" has been approved. Your organisation code is ${orgCode}.`,
         );
@@ -223,7 +256,20 @@ export class OrganisationsService {
       );
 
       for (const admin of orgAdmins) {
-        //TODO: send Rejection email
+        this.emailService
+          .sendOrgRejected(
+            { email: admin.email, name: admin.firstName },
+            {
+              adminName: admin.firstName,
+              orgName: organisation.organisationName,
+              rejectionReason: dto.rejectionReason,
+            },
+          )
+          .catch((err) =>
+            console.error('Failed to send org rejected email:', err),
+          );
+
+        //TODO: rm console in prod
         console.log(
           `Email sent to ${admin.email}: Your organisation "${organisation.organisationName}" has been rejected. Reason: ${dto.rejectionReason}.`,
         );
