@@ -44,7 +44,6 @@ export class MeetingsController {
     );
   }
 
-  @Public() //for testing purposes, should be protected in production
   @Roles(
     eROLE.SECRETARY,
     eROLE.ORG_ADMIN,
@@ -64,7 +63,22 @@ export class MeetingsController {
     );
   }
 
-  @Public() //for testing purposes, should be protected in production
+
+  @UseGuards(RolesGuard)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER, eROLE.SUPER_ADMIN)
+  @Get('my-meetings')
+  async getMeetings(
+    @GetUser('organisationId') organisationId: string,
+    @GetUser('userId') userId: string,
+    @Query('includeDeclined') includeDeclined: boolean,
+  ) {
+    return await this.meetingAttendeeService.getUserMeetings(
+      organisationId,
+      userId,
+      includeDeclined,
+    );
+  }
+
   @Roles(
     eROLE.SECRETARY,
     eROLE.ORG_ADMIN,
@@ -116,13 +130,13 @@ export class MeetingsController {
   @Public() //for testing purposes, should be protected in production
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Patch(':meetingId')
-  update(
+  async update(
     @Param('meetingId') meetingId: string,
     @GetUser('organisationId') organisationId: string,
     @GetUser('userId') userId: string,
     @Body() updateDto: UpdateMeetingDto,
   ) {
-    return this.meetingsService.updateMeeting(
+    return await this.meetingsService.updateMeeting(
       organisationId,
       meetingId,
       updateDto,
@@ -181,20 +195,6 @@ export class MeetingsController {
     return await this.meetingAttendeeService.getAttendeeStats(
       organisationId,
       meetingId,
-    );
-  }
-
-  @UseGuards(RolesGuard)
-  @Get('my-meetings')
-  async getMeetings(
-    @GetUser('organisationId') organisationId: string,
-    @GetUser('userId') userId: string,
-    @Query('includeDeclined') includeDeclined: boolean,
-  ) {
-    return await this.meetingAttendeeService.getUserMeetings(
-      organisationId,
-      userId,
-      includeDeclined,
     );
   }
 
