@@ -48,7 +48,7 @@ export const orgApprovedTemplate = (data: {
 export const orgRejectedTemplate = (data: {
   adminName: string;
   orgName: string;
-  rejectionReason: string;
+  rejectionReason?: string;
 }) =>
   baseTemplate(
     `
@@ -56,7 +56,7 @@ export const orgRejectedTemplate = (data: {
     <p>Hello ${data.adminName},</p>
     <p>We regret to inform you that your organisation registration for <span class="highlight">${data.orgName}</span> has not been approved.</p>
     <div class="info-box">
-      <p><strong>Reason:</strong> ${data.rejectionReason}</p>
+      <p><strong>Reason:</strong> ${data.rejectionReason || 'No reason provided'}</p>
     </div>
     <p>If you believe this was a mistake, please contact support or re-register with the corrected information.</p>
   `,
