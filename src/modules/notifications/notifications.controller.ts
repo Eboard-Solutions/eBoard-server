@@ -9,6 +9,7 @@ import {
   Query,
   ParseUUIDPipe,
   HttpCode,
+  UseGuards,
 } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
@@ -24,14 +25,16 @@ import {
   GetUser,
   RequestWithUser,
 } from '../auth/decorators/get-user.decorator';
+import { RolesGuard } from '../auth/guards';
 
+@ApiBearerAuth('access-token')
+@UseGuards(RolesGuard) // Apply RolesGuard to the entire controller
 @ApiTags('Notifications')
 @Controller('notifications')
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
   @Get('get-all')
-  @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get all notifications with pagination' })
   @ApiQuery({ name: 'query', required: false, type: String })
   @ApiQuery({ name: 'category', required: false, type: String })
@@ -46,7 +49,6 @@ export class NotificationsController {
   }
 
   @Post('create')
-  @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Create a new notification' })
   create(
     @GetUser() user: RequestWithUser,
@@ -56,7 +58,6 @@ export class NotificationsController {
   }
 
   @Get(':id')
-  @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get a single notification' })
   findOne(
     @GetUser() user: RequestWithUser,
@@ -66,7 +67,6 @@ export class NotificationsController {
   }
 
   @Patch('update/:id')
-  @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update a notification' })
   update(
     @GetUser() user: RequestWithUser,
@@ -77,7 +77,6 @@ export class NotificationsController {
   }
 
   @Delete('delete/:id')
-  @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete a notification' })
   remove(
     @GetUser() user: RequestWithUser,

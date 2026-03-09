@@ -26,7 +26,7 @@ export class OrganisationsController {
   constructor(private readonly organisationsService: OrganisationsService) {}
 
   @Post('register')
-  @Roles(eROLE.ORG_ADMIN)
+  @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   registerOrganisation(
     @GetUser('userId') userId: string,
     @GetUser() fullUser: any, //for debugging to be removed
@@ -53,8 +53,11 @@ export class OrganisationsController {
   //get organisation details
   @Get(':id')
   @Roles(eROLE.SUPER_ADMIN)
-  async getOrganisation(@Param('id') organisationId: string) {
-    return this.organisationsService.getOrganisation(organisationId);
+  async getOrganisation(
+    @GetUser('userId') userId: string,
+    @Param('id') organisationId: string,
+  ) {
+    return this.organisationsService.getOrganisation(organisationId, userId);
   }
 
   @Roles(eROLE.SUPER_ADMIN)
@@ -67,9 +70,14 @@ export class OrganisationsController {
   @Patch(':id')
   async update(
     @Param('id') organisationId: string,
+    @GetUser('userId') userId: string,
     @Body() dto: UpdateOrganisationDto,
   ) {
-    return this.organisationsService.updateOrganisation(organisationId, dto);
+    return this.organisationsService.updateOrganisation(
+      organisationId,
+      userId,
+      dto,
+    );
   }
 
   @Roles(eROLE.SUPER_ADMIN)
