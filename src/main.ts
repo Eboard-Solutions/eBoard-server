@@ -45,6 +45,8 @@ async function bootstrap() {
       transformOptions: {
         enableImplicitConversion: true, //allows implicit conversion of types
       },
+      disableErrorMessages: false, //enable detailed error messages for validation failures
+      enableDebugMessages: true, //enable debug messages for validation failures
     }),
   );
 
