@@ -1,12 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsOptional, IsEnum, IsDateString } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsISO8601 } from 'class-validator';
 import {
   eFREQUENCY,
   eMEETING_FORMAT,
   eMEETING_PRIORITY,
   eMEETING_TYPE,
 } from 'src/common/enums/meeting.enum';
-import { User } from 'src/modules/users/entities/user.entity';
 export class CreateMeetingDto {
   @ApiProperty({ description: 'Title of the meeting' })
   @IsString()
@@ -60,26 +59,29 @@ export class CreateMeetingDto {
   onlineMeetingLink?: string;
 
   @ApiProperty({ description: 'Date and time of the meeting' })
-  @IsDateString()
-  date: Date;
+  @IsISO8601()
+  date: string;
 
-  @IsDateString()
+  @IsString()
   @ApiProperty({
     description: 'Start time of the meeting',
     example: '2023-10-01T10:00:00Z',
   })
-  startTime: Date;
+  startTime: string;
 
-  @IsDateString()
+  @IsString()
   @ApiProperty({
     description: 'End time of the meeting',
     example: '2023-10-01T11:00:00Z',
   })
-  endTime: Date;
+  endTime: string;
 
-  @ApiProperty({ description: 'User who created the meeting' })
-  @IsString()
-  createdByUser: User;
-
+  @ApiProperty({
+    description: 'List of user IDs to be invited to the meeting',
+    type: [String],
+    required: false,
+  })
+  @IsOptional()
+  @IsString({ each: true })
   attendeeIds?: string[];
 }
