@@ -52,6 +52,21 @@ export class UsersController {
     return this.usersService.createSuperAdmin(dto);
   }
 
+  @ApiBearerAuth('access-token')
+  @Roles(eROLE.SUPER_ADMIN)
+  @Get('user')
+  findAll() {
+    return this.usersService.findAll();
+  }
+
+  //find users in an organisation
+  @ApiBearerAuth('access-token')
+  @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN) //orgAdmins to get users in their organisation only
+  @Get('organisation-users')
+  async getOrgUsers(@GetUser('organisationId') organisationId: string) {
+    return this.usersService.findOrganisationUsers(organisationId);
+  }
+
   //get user by id
   @ApiBearerAuth('access-token')
   @Get(':userId')
@@ -83,21 +98,6 @@ export class UsersController {
     @Body() dto: ChangeRoleDto,
   ) {
     return this.usersService.changeUserRole(userId, dto.role);
-  }
-
-  @ApiBearerAuth('access-token')
-  @Roles(eROLE.SUPER_ADMIN)
-  @Get('user')
-  findAll() {
-    return this.usersService.findAll();
-  }
-
-  //find users in an organisation
-  @ApiBearerAuth('access-token')
-  @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN) //orgAdmins to get users in their organisation only
-  @Get('organisation-users')
-  async getOrgUsers(@GetUser('organisationId') organisationId: string) {
-    return this.usersService.findOrganisationUsers(organisationId);
   }
 
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
