@@ -3,7 +3,8 @@ import { EmailService } from './email.service';
 
 @Global()
 @Module({
-  controllers: [EmailService],
+  controllers: [],
   providers: [EmailService],
+  exports: [EmailService],
 })
 export class EmailModule {}
