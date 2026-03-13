@@ -847,7 +847,7 @@ Dashboard data scoped to the caller's organisation.
 | #   | Method | Endpoint                     | Description                    | Auth | Roles | Notes        |
 | --- | ------ | ---------------------------- | ------------------------------ | :--: | ----- | ------------ |
 | —   | GET    | `/audit/user/:userId`        | Get audit logs by user         |  🛡️  | SA    | **Disabled** |
-| —   | GET    | `/audit/organisation/:orgId` | Get audit logs by organisation |  🛡️  | SA    | **Disabled** |
+| —   | GET    | `/audit/organisation/:organisationId` | Get audit logs by organisation |  🛡️  | SA    | **Disabled** |
 | —   | GET    | `/audit/event-type/:type`    | Get audit logs by event type   |  🛡️  | SA    | **Disabled** |
 | —   | GET    | `/audit/failures`            | Get failed audit events        |  🛡️  | SA    | **Disabled** |
 
