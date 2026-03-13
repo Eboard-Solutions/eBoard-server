@@ -63,9 +63,13 @@ export class MeetingsController {
     );
   }
 
-
   @UseGuards(RolesGuard)
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER, eROLE.SUPER_ADMIN)
+  @Roles(
+    eROLE.SECRETARY,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SUPER_ADMIN,
+  )
   @Get('my-meetings')
   async getMeetings(
     @GetUser('organisationId') organisationId: string,
