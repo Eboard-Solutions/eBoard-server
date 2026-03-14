@@ -52,31 +52,22 @@ export class UsersController {
     return this.usersService.createSuperAdmin(dto);
   }
 
-<<<<<<< Updated upstream
-  //get user by id
-=======
-  // ── GET /user/organisation-users ───────────────────────────────────────────
-  // Must be declared BEFORE /:userId to avoid being caught by the param route.
-  @ApiBearerAuth('access-token')
-  @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
-  @Get('organisation-users')
-  @ApiOperation({ summary: 'Get all users in the caller\'s organisation' })
-  async getOrgUsers(@GetUser('organisationId') organisationId: string) {
-    return this.usersService.findOrganisationUsers(organisationId);
-  }
-
-  // ── GET /user ──────────────────────────────────────────────────────────────
-  // FIX: was @Get('user') which mapped to GET /user/user — wrong path.
   @ApiBearerAuth('access-token')
   @Roles(eROLE.SUPER_ADMIN)
-  @Get()
-  @ApiOperation({ summary: 'Get all users (SuperAdmin only)' })
+  @Get('user')
   findAll() {
     return this.usersService.findAll();
   }
 
-  // ── GET /user/:userId ──────────────────────────────────────────────────────
->>>>>>> Stashed changes
+  //find users in an organisation
+  @ApiBearerAuth('access-token')
+  @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN) //orgAdmins to get users in their organisation only
+  @Get('organisation-users')
+  async getOrgUsers(@GetUser('organisationId') organisationId: string) {
+    return this.usersService.findOrganisationUsers(organisationId);
+  }
+
+  //get user by id
   @ApiBearerAuth('access-token')
   @Get(':userId')
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
@@ -99,12 +90,8 @@ export class UsersController {
     return this.usersService.toggleUserStatus(userId, isActive);
   }
 
-<<<<<<< Updated upstream
-  //change user role
-=======
   // ── PATCH /user/:userId/change-role ────────────────────────────────────────
   @ApiBearerAuth('access-token')
->>>>>>> Stashed changes
   @Patch(':userId/change-role')
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
   @ApiOperation({ summary: 'Change user role' })
@@ -115,26 +102,8 @@ export class UsersController {
     return this.usersService.changeUserRole(userId, dto.role);
   }
 
-<<<<<<< Updated upstream
-  // @Roles(eROLE.SUPER_ADMIN)
-  @Public()
-  @Get('user')
-  findAll() {
-    return this.usersService.findAll();
-  }
-
-  //find users in an organisation
-  @ApiBearerAuth('access-token')
-  @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN) //orgAdmins to get users in their organisation only
-  @Get('organisation-users')
-  async getOrgUsers(@GetUser('organisationId') organisationId: string) {
-    return this.usersService.findOrganisationUsers(organisationId);
-  }
-
-=======
   // ── PATCH /user/:userId ────────────────────────────────────────────────────
   @ApiBearerAuth('access-token')
->>>>>>> Stashed changes
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
   @Patch(':userId')
   @ApiOperation({ summary: 'Update user details' })
@@ -167,11 +136,8 @@ export class UsersController {
     return this.usersService.getUserPermissions(userId);
   }
 
-<<<<<<< Updated upstream
-=======
   // ── DELETE /user/:userId ───────────────────────────────────────────────────
   @ApiBearerAuth('access-token')
->>>>>>> Stashed changes
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
   @Delete(':userId')
   @ApiOperation({ summary: 'Delete a user account' })

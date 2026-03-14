@@ -5,7 +5,6 @@ import {
   IsEnum,
   IsOptional,
   IsNumber,
-  IsUUID,
 } from 'class-validator';
 import { TaskStatus } from 'src/common/enums/task-status.enum';
 import { TaskPriority } from 'src/common/enums/task-priority.enum';
@@ -50,5 +49,5 @@ export class CreateTaskDto {
   @ApiProperty({ example: 'creator-uuid' })
   @IsString()
   @IsNotEmpty()
-  createdBy: string;
+  createdBy?: string;
 }

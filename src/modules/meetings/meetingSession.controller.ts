@@ -10,6 +10,7 @@ import {
   Delete,
   Query,
   ParseUUIDPipe,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ReminderService,
@@ -34,9 +35,13 @@ import {
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UploadedFile, UseInterceptors } from '@nestjs/common';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { eROLE } from 'src/common/enums/role.enums';
+import { RolesGuard } from '../auth/guards';
 
 @ApiTags('Meeting Sessions')
 @ApiBearerAuth('access-token')
+@UseGuards(RolesGuard)
 @Controller('meetings')
 export class MeetingSessionController {
   constructor(
@@ -47,7 +52,7 @@ export class MeetingSessionController {
   ) {}
 
   // ===== SESSION ENDPOINTS =====
-
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Post('sessions')
   @ApiOperation({ summary: 'Create a new meeting session (start video call)' })
   async createSession(
@@ -63,6 +68,12 @@ export class MeetingSessionController {
   }
 
   @Get('sessions/:sessionId')
+  @Roles(
+    eROLE.SECRETARY,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SUPER_ADMIN,
+  )
   @ApiOperation({ summary: 'Get session details' })
   async getSession(
     @GetUser('organisationId') organisationId: string,
@@ -71,6 +82,12 @@ export class MeetingSessionController {
     return await this.sessionService.findOne(organisationId, sessionId);
   }
 
+  @Roles(
+    eROLE.SECRETARY,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SUPER_ADMIN,
+  )
   @Get(':meetingId/session')
   @ApiOperation({ summary: 'Get active session for a meeting' })
   async getActiveSession(
@@ -83,6 +100,12 @@ export class MeetingSessionController {
     );
   }
 
+  @Roles(
+    eROLE.SECRETARY,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SUPER_ADMIN,
+  )
   @Post('sessions/:sessionId/start')
   @ApiOperation({ summary: 'Start the session (activate)' })
   async startSession(
@@ -99,6 +122,7 @@ export class MeetingSessionController {
 
   @Post('sessions/:sessionId/end')
   @ApiOperation({ summary: 'End the session' })
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   async endSession(
     @GetUser('organisationId') organisationId: string,
     @GetUser('userId') userId: string,
@@ -113,6 +137,12 @@ export class MeetingSessionController {
 
   @Post('sessions/:sessionId/join')
   @ApiOperation({ summary: 'Join a session as participant' })
+  @Roles(
+    eROLE.SECRETARY,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SUPER_ADMIN,
+  )
   async joinSession(
     @GetUser('organisationId') organisationId: string,
     @GetUser('userId') userId: string,
@@ -130,6 +160,12 @@ export class MeetingSessionController {
 
   @Post('sessions/:sessionId/leave')
   @ApiOperation({ summary: 'Leave a session' })
+  @Roles(
+    eROLE.SECRETARY,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SUPER_ADMIN,
+  )
   async leaveSession(
     @GetUser('organisationId') organisationId: string,
     @GetUser('userId') userId: string,
@@ -144,6 +180,12 @@ export class MeetingSessionController {
 
   @Get('sessions/:sessionId/participants')
   @ApiOperation({ summary: 'Get all participants in session' })
+  @Roles(
+    eROLE.SECRETARY,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SUPER_ADMIN,
+  )
   async getParticipants(
     @GetUser('organisationId') organisationId: string,
     @Param('sessionId', ParseUUIDPipe) sessionId: string,
@@ -153,6 +195,7 @@ export class MeetingSessionController {
 
   @Patch('sessions/:sessionId/participant')
   @ApiOperation({ summary: 'Update participant media state' })
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   async updateParticipant(
     @GetUser('organisationId') organisationId: string,
     @GetUser('userId') userId: string,
@@ -169,6 +212,7 @@ export class MeetingSessionController {
 
   // ===== CHECK-IN ENDPOINTS =====
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Post(':meetingId/generate-checkin-code')
   @ApiOperation({ summary: 'Generate check-in code for physical meeting' })
   async generateCheckInCode(
@@ -181,6 +225,12 @@ export class MeetingSessionController {
     );
   }
 
+  @Roles(
+    eROLE.SECRETARY,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SUPER_ADMIN,
+  )
   @Post('check-in')
   @ApiOperation({ summary: 'Check-in to a meeting' })
   async checkIn(
@@ -195,6 +245,7 @@ export class MeetingSessionController {
     );
   }
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Post(':meetingId/manual-checkin/:userId')
   @ApiOperation({ summary: 'Manually check-in an attendee (admin/secretary)' })
   async manualCheckIn(
@@ -211,6 +262,12 @@ export class MeetingSessionController {
     );
   }
 
+  @Roles(
+    eROLE.SECRETARY,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SUPER_ADMIN,
+  )
   @Get(':meetingId/checkin-stats')
   @ApiOperation({ summary: 'Get check-in statistics' })
   async getCheckInStats(
@@ -220,6 +277,7 @@ export class MeetingSessionController {
     return await this.checkInService.getCheckInStats(organisationId, meetingId);
   }
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Get(':meetingId/checked-in-attendees')
   @ApiOperation({ summary: 'Get all checked-in attendees' })
   async getCheckedInAttendees(
@@ -233,6 +291,7 @@ export class MeetingSessionController {
   }
 
   @Post(':meetingId/finalize-attendance')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @ApiOperation({ summary: 'Finalize attendance after meeting ends' })
   async finalizeAttendance(
     @GetUser('organisationId') organisationId: string,
@@ -246,6 +305,12 @@ export class MeetingSessionController {
 
   // ===== REMINDER ENDPOINTS =====
 
+  @Roles(
+    eROLE.SECRETARY,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SUPER_ADMIN,
+  )
   @Post('reminders')
   @ApiOperation({ summary: 'Create reminders for a meeting' })
   async createReminders(
@@ -272,6 +337,7 @@ export class MeetingSessionController {
     );
   }
 
+  @UseGuards(RolesGuard)
   @Get('reminders/my-reminders')
   @ApiOperation({ summary: "Get user's reminders" })
   async getMyReminders(
@@ -287,6 +353,7 @@ export class MeetingSessionController {
   }
 
   @Patch('reminders/:reminderId/mark-read')
+  @UseGuards(RolesGuard)
   @ApiOperation({ summary: 'Mark reminder as read' })
   async markReminderAsRead(
     @GetUser('organisationId') organisationId: string,
@@ -301,6 +368,7 @@ export class MeetingSessionController {
   }
 
   @Delete('reminders/:reminderId')
+  @UseGuards(RolesGuard)
   @ApiOperation({ summary: 'Cancel a reminder' })
   async cancelReminder(
     @GetUser('organisationId') organisationId: string,
@@ -313,6 +381,12 @@ export class MeetingSessionController {
   }
 
   @Get('reminders/stats')
+  @Roles(
+    eROLE.SECRETARY,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SUPER_ADMIN,
+  )
   @ApiOperation({ summary: 'Get reminder statistics' })
   async getReminderStats(
     @GetUser('organisationId') organisationId: string,
@@ -327,6 +401,7 @@ export class MeetingSessionController {
   // ===== RECORDING ENDPOINTS =====
 
   @Post('sessions/:sessionId/recordings/start')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Start recording meeting' })
   async startRecording(
     @GetUser('organisationId') organisationId: string,
@@ -343,6 +418,7 @@ export class MeetingSessionController {
   }
 
   @Post('recordings/:recordingId/stop')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Stop recording' })
   async stopRecording(
     @GetUser('organisationId') organisationId: string,

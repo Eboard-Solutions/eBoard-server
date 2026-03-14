@@ -16,6 +16,7 @@ import {
   UpdateAgendaItemDto,
   ReorderItemsDto,
 } from './dto';
+import { EmailService } from '../email/email.service';
 // import { eMEETING_STATUS } from 'src/common/enums/meeting.enum';
 
 @Injectable()
@@ -27,6 +28,7 @@ export class AgendaService {
     private agendaItemRepo: Repository<AgendaItem>,
     @InjectRepository(Meeting)
     private meetingRepo: Repository<Meeting>,
+    private readonly emailService: EmailService,
   ) {}
 
   // Create new agenda for a meeting
@@ -202,6 +204,29 @@ export class AgendaService {
     agenda.publishedBy = userId;
 
     // TODO: Send notifications to attendees
+    const meeting = await this.meetingRepo.findOne({
+      where: { meetingId: agenda.meetingId },
+      relations: ['attendees', 'attendees.user'],
+    });
+
+    if (meeting?.attendees?.length) {
+      await this.emailService
+        .sendAgendaPublished(
+          meeting.attendees.map((a) => ({
+            email: a.user.email,
+            name: a.user.firstName,
+          })),
+          {
+            meetingTitle: meeting.title,
+            date: new Date(meeting.startTime).toLocaleDateString(),
+            agendaItems: agenda.items.map((i) => i.title),
+            agendaId: agenda.agendaId,
+          },
+        )
+        .catch((err) =>
+          console.error('Failed to send agenda published email:', err),
+        );
+    }
 
     return await this.agendaRepo.save(agenda);
   }

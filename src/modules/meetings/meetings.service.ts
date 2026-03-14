@@ -12,6 +12,7 @@ import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MeetingAttendees } from './entities';
 import { eMEETING_STATUS } from 'src/common/enums/meeting.enum';
+import { create } from 'node_modules/axios/index.cjs';
 
 @Injectable()
 export class MeetingsService {
@@ -26,8 +27,13 @@ export class MeetingsService {
     creator: string,
   ): Promise<Meeting> {
     //1. validate time ordering
-    const start = new Date(createDto.startTime);
-    const end = new Date(createDto.endTime);
+    const dateStr =
+      typeof createDto.date === 'string'
+        ? createDto.date.split('T')[0]
+        : new Date(createDto.date).toISOString().split('T')[0];
+
+    const start = new Date(`${dateStr}T${createDto.startTime}`);
+    const end = new Date(`${dateStr}T${createDto.endTime}`);
 
     if (end <= start)
       throw new BadRequestException('End time must be after start time');
@@ -39,8 +45,7 @@ export class MeetingsService {
       where: {
         organisationId,
         title: createDto.title,
-        startTime: createDto.startTime,
-        endTime: createDto.endTime,
+        scheduledDate: new Date(createDto.date),
       },
       withDeleted: false,
     });
@@ -55,6 +60,9 @@ export class MeetingsService {
       ...createDto,
       organisationId,
       creator: { userId: creator },
+      scheduledDate: new Date(createDto.date),
+      startTime: createDto.startTime,
+      endTime: createDto.endTime,
     });
 
     return this.meetingRepo.save(newMeeting);
@@ -119,8 +127,18 @@ export class MeetingsService {
 
     //validate time if being updated
     if (updateDto.startTime || updateDto.endTime) {
-      const start = new Date(updateDto.startTime || meeting.startTime);
-      const end = new Date(updateDto.endTime || meeting.endTime);
+      const dateToUse = updateDto.date || meeting.startTime;
+      const dateStr =
+        typeof dateToUse === 'string'
+          ? dateToUse.split('T')[0]
+          : new Date(dateToUse).toISOString().split('T')[0];
+
+      const start = new Date(
+        `${dateStr}T${updateDto.startTime || meeting.startTime}`,
+      );
+      const end = new Date(
+        `${dateStr}T${updateDto.endTime || meeting.endTime}`,
+      );
 
       if (end <= start) {
         throw new BadRequestException('End time must be after start time');

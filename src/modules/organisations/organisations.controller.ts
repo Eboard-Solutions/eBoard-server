@@ -29,12 +29,8 @@ export class OrganisationsController {
   // ── POST /organisations/register ─────────────────────────────────────────
   // OrgAdmin registers their new organisation
   @Post('register')
-<<<<<<< Updated upstream
-  @Roles(eROLE.ORG_ADMIN)
-=======
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Register a new organisation (OrgAdmin / SuperAdmin)' })
->>>>>>> Stashed changes
   registerOrganisation(
     @GetUser('userId') userId: string,
     @Body() dto: RegisterOrganisationDto,
@@ -72,19 +68,8 @@ export class OrganisationsController {
     return this.organisationsService.getPendingOrganisations();
   }
 
-<<<<<<< Updated upstream
-  //get organisation details
-  @Get(':id')
-  @Roles(eROLE.SUPER_ADMIN)
-  async getOrganisation(@Param('id') organisationId: string) {
-    return this.organisationsService.getOrganisation(organisationId);
-  }
-
-  @Roles(eROLE.SUPER_ADMIN)
-=======
   // ── GET /organisations ───────────────────────────────────────────────────
   // SuperAdmin only — list ALL organisations
->>>>>>> Stashed changes
   @Get()
   @Roles(eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'List all organisations (SuperAdmin only)' })
@@ -118,11 +103,6 @@ export class OrganisationsController {
   @ApiOperation({ summary: 'Update organisation (SuperAdmin or owning OrgAdmin)' })
   async update(
     @Param('id') organisationId: string,
-<<<<<<< Updated upstream
-    @Body() dto: UpdateOrganisationDto,
-  ) {
-    return this.organisationsService.updateOrganisation(organisationId, dto);
-=======
     @GetUser('userId') userId: string,
     @GetUser('role') role: string,
     @GetUser('organisationId') userOrgId: string | null,
@@ -133,7 +113,6 @@ export class OrganisationsController {
       throw new ForbiddenException('You can only update your own organisation');
     }
     return this.organisationsService.updateOrganisation(organisationId, userId, dto);
->>>>>>> Stashed changes
   }
 
   // ── DELETE /organisations/:id ────────────────────────────────────────────

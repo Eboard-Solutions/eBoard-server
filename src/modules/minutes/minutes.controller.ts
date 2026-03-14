@@ -9,7 +9,7 @@ import {
   Query,
   ParseUUIDPipe,
 } from '@nestjs/common';
-import { ApiOperation } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { MinutesService } from './minutes.service';
 import {
   CreateMinutesDto,
@@ -20,12 +20,20 @@ import {
   ApproveMinutesDto,
 } from './dto/index';
 import { GetUser } from '../auth/decorators/get-user.decorator';
+import { UseGuards } from '@nestjs/common';
+import { RolesGuard } from '../auth/guards';
 import { eMINUTES_STATUS } from 'src/common/enums/meeting.enum';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { eROLE } from 'src/common/enums/role.enums';
+import { Public } from '../auth/decorators/public.decorator';
 
+@ApiBearerAuth('access-token')
+@UseGuards(RolesGuard)
 @Controller('minutes')
 export class MinutesController {
   constructor(private readonly minutesService: MinutesService) {}
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Post()
   async create(
     @GetUser('organisationId') OrganisationId: string,
@@ -40,6 +48,7 @@ export class MinutesController {
   }
 
   @Get()
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   async findAll(
     @GetUser('organisationId') organisationId: string,
     @Query('page') page?: number,
@@ -55,6 +64,8 @@ export class MinutesController {
   }
 
   @Get('meeting/:meetingId')
+  @Public() // Allow public access to minutes by meeting ID (for now, can be changed later based on requirements)
+  @ApiOperation({ summary: 'Get minutes by meeting ID' })
   async findByMeeting(
     @GetUser('organisationId') organisationId: string,
     @Param('meetingId', ParseUUIDPipe) meetingId: string,
@@ -63,6 +74,7 @@ export class MinutesController {
   }
 
   @Get(':minutesId')
+  @Public() // Allow public access to minutes by ID (for now, can be changed later based on requirements)
   @ApiOperation({ summary: 'Get minutes by ID' })
   async findOne(
     @GetUser('organisationId') organisationId: string,
@@ -72,6 +84,7 @@ export class MinutesController {
   }
 
   @Patch(':minutesId')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN) // Only allow secretaries and org admins to update minutes
   @ApiOperation({ summary: 'Update minutes' })
   async update(
     @GetUser('organisationId') organisationId: string,
@@ -88,6 +101,7 @@ export class MinutesController {
   }
 
   @Delete(':minutesId')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN) // Only allow secretaries and org admins to delete minutes
   @ApiOperation({ summary: 'Delete minutes' })
   async remove(
     @GetUser('organisationId') organisationId: string,
@@ -104,6 +118,7 @@ export class MinutesController {
   // Minute Items Endpoints
 
   @Post(':minutesId/items')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN) // Only allow secretaries and org admins to add minute items
   @ApiOperation({ summary: 'Add a minute item' })
   async addItem(
     @GetUser('organisationId') organisationId: string,
@@ -119,6 +134,7 @@ export class MinutesController {
     );
   }
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN) // Only allow secretaries and org admins to update minute items
   @Patch(':minutesId/items/:itemId')
   @ApiOperation({ summary: 'Update a minute item' })
   async updateItem(
@@ -138,6 +154,7 @@ export class MinutesController {
   }
 
   @Delete(':minutesId/items/:itemId')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN) // Only allow secretaries and org admins to delete minute items
   @ApiOperation({ summary: 'Delete a minute item' })
   async removeItem(
     @GetUser('organisationId') organisationId: string,
@@ -154,6 +171,7 @@ export class MinutesController {
   }
 
   @Post(':minutesId/items/reorder')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN) // Only allow secretaries and org admins to reorder minute items
   @ApiOperation({ summary: 'Reorder minute items' })
   async reorderItems(
     @GetUser('organisationId') organisationId: string,
@@ -172,6 +190,7 @@ export class MinutesController {
   // Workflow Endpoints
 
   @Post(':minutesId/submit-review')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN) // Only allow secretaries and org admins to submit minutes for review
   @ApiOperation({ summary: 'Submit minutes for review' })
   async submitForReview(
     @GetUser('organisationId') organisationId: string,
@@ -188,6 +207,7 @@ export class MinutesController {
   }
 
   @Post(':minutesId/approve')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER) // Only allow secretaries, org admins, and members to approve or reject minutes
   @ApiOperation({ summary: 'Approve or reject minutes' })
   async approve(
     @GetUser('organisationId') organisationId: string,
@@ -204,6 +224,7 @@ export class MinutesController {
   }
 
   @Post(':minutesId/publish')
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN) // Only allow secretaries and org admins to publish minutes
   @ApiOperation({ summary: 'Publish approved minutes' })
   async publish(
     @GetUser('organisationId') organisationId: string,
