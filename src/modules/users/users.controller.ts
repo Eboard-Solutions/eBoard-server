@@ -22,10 +22,6 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { AuthService } from '../auth/auth.service';
 import { ChangeRoleDto } from './dto/change-role.dto';
 import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
-// import { ApiTags } from '@nestjs/swagger';
-// import { InjectRepository } from '@nestjs/typeorm';
-// import { Repository } from 'typeorm';
-// import { User } from './entities/user.entity';
 
 @Controller('user')
 @UseGuards(AtGuard, RolesGuard)
@@ -35,9 +31,12 @@ export class UsersController {
     private readonly authService: AuthService,
   ) {}
 
+  // ── POST /user ─────────────────────────────────────────────────────────────
+  // organisationId is extracted from the JWT — not the request body.
   @ApiBearerAuth('access-token')
   @Post()
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @ApiOperation({ summary: 'Create a new user in the caller\'s organisation' })
   async create(
     @Body() dto: CreateUserDto,
     @GetUser('organisationId') organisationId: string,
@@ -45,35 +44,67 @@ export class UsersController {
     return this.usersService.createUser(organisationId, dto);
   }
 
-  //create super admin user
+  // ── POST /user/super-admin ─────────────────────────────────────────────────
   @Public()
   @Post('super-admin')
+  @ApiOperation({ summary: 'Create super admin account' })
   async createSuperAdmin(@Body() dto: CreateSuperAdminDto) {
     return this.usersService.createSuperAdmin(dto);
   }
 
+<<<<<<< Updated upstream
   //get user by id
+=======
+  // ── GET /user/organisation-users ───────────────────────────────────────────
+  // Must be declared BEFORE /:userId to avoid being caught by the param route.
+  @ApiBearerAuth('access-token')
+  @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @Get('organisation-users')
+  @ApiOperation({ summary: 'Get all users in the caller\'s organisation' })
+  async getOrgUsers(@GetUser('organisationId') organisationId: string) {
+    return this.usersService.findOrganisationUsers(organisationId);
+  }
+
+  // ── GET /user ──────────────────────────────────────────────────────────────
+  // FIX: was @Get('user') which mapped to GET /user/user — wrong path.
+  @ApiBearerAuth('access-token')
+  @Roles(eROLE.SUPER_ADMIN)
+  @Get()
+  @ApiOperation({ summary: 'Get all users (SuperAdmin only)' })
+  findAll() {
+    return this.usersService.findAll();
+  }
+
+  // ── GET /user/:userId ──────────────────────────────────────────────────────
+>>>>>>> Stashed changes
   @ApiBearerAuth('access-token')
   @Get(':userId')
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Get single user by Id' })
+  @ApiOperation({ summary: 'Get single user by ID' })
   async getUserById(@Param('userId', ParseUUIDPipe) userId: string) {
     return this.usersService.findUser(userId);
   }
 
-  //toggle user status
+  // ── PATCH /user/:userId/toggle-status ──────────────────────────────────────
+  // FIX: was @Body() activate: boolean — NestJS cannot deserialize
+  // { isActive: true } to a raw boolean parameter. Use @Body('isActive') instead.
   @ApiBearerAuth('access-token')
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Activate or deactivate user' })
   @Patch(':userId/toggle-status')
+  @ApiOperation({ summary: 'Activate or deactivate a user' })
   async toggleUserStatus(
     @Param('userId', ParseUUIDPipe) userId: string,
-    @Body() activate: boolean,
+    @Body('isActive') isActive: boolean,
   ) {
-    return this.usersService.toggleUserStatus(userId, activate);
+    return this.usersService.toggleUserStatus(userId, isActive);
   }
 
+<<<<<<< Updated upstream
   //change user role
+=======
+  // ── PATCH /user/:userId/change-role ────────────────────────────────────────
+  @ApiBearerAuth('access-token')
+>>>>>>> Stashed changes
   @Patch(':userId/change-role')
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
   @ApiOperation({ summary: 'Change user role' })
@@ -84,6 +115,7 @@ export class UsersController {
     return this.usersService.changeUserRole(userId, dto.role);
   }
 
+<<<<<<< Updated upstream
   // @Roles(eROLE.SUPER_ADMIN)
   @Public()
   @Get('user')
@@ -99,17 +131,21 @@ export class UsersController {
     return this.usersService.findOrganisationUsers(organisationId);
   }
 
+=======
+  // ── PATCH /user/:userId ────────────────────────────────────────────────────
+  @ApiBearerAuth('access-token')
+>>>>>>> Stashed changes
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
   @Patch(':userId')
   @ApiOperation({ summary: 'Update user details' })
   async updateUser(
     @Param('userId') userId: string,
     @Body() dto: UpdateUserDto,
-    //TODO: audit log
   ) {
     return this.usersService.updateUser(userId, dto);
   }
 
+  // ── POST /user/:userId/assign-role ─────────────────────────────────────────
   @ApiBearerAuth('access-token')
   @Post(':userId/assign-role')
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
@@ -122,19 +158,25 @@ export class UsersController {
     return this.usersService.assignRole(userId, dto, assignedBy);
   }
 
+  // ── GET /user/:userId/permissions ──────────────────────────────────────────
   @ApiBearerAuth('access-token')
   @Get(':userId/permissions')
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Get user effective permissions' })
+  @ApiOperation({ summary: 'Get effective permissions for a user' })
   async getUserPermissions(@Param('userId', ParseUUIDPipe) userId: string) {
-    return await this.usersService.getUserPermissions(userId);
+    return this.usersService.getUserPermissions(userId);
   }
 
+<<<<<<< Updated upstream
+=======
+  // ── DELETE /user/:userId ───────────────────────────────────────────────────
+  @ApiBearerAuth('access-token')
+>>>>>>> Stashed changes
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
   @Delete(':userId')
-  async removeUSer(
+  @ApiOperation({ summary: 'Delete a user account' })
+  async removeUser(
     @Param('userId', ParseUUIDPipe) userId: string,
-    //TODO: audit log
   ) {
     return this.authService.deleteAccount(userId);
   }
