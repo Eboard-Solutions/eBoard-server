@@ -4,8 +4,8 @@ import {
   Delete,
   Param,
   ParseUUIDPipe,
-  Patch,
-  UseGuards,
+  Patch, Query,
+  UseGuards, UseInterceptors,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { Get } from '@nestjs/common';
@@ -22,6 +22,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { AuthService } from '../auth/auth.service';
 import { ChangeRoleDto } from './dto/change-role.dto';
 import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
+import { FileInterceptor } from '@nestjs/platform-express';
 // import { ApiTags } from '@nestjs/swagger';
 // import { InjectRepository } from '@nestjs/typeorm';
 // import { Repository } from 'typeorm';
@@ -55,16 +56,32 @@ export class UsersController {
   @ApiBearerAuth('access-token')
   @Roles(eROLE.SUPER_ADMIN)
   @Get('user')
-  findAll() {
-    return this.usersService.findAll();
+  @ApiOperation({ summary: 'Get all users (Super Admin only)' })
+  findAll(
+    @Query('query') query?: string,
+    @Query('role') role?: string,
+    @Query('page') page: number = 1,
+  ) {
+    return this.usersService.findAll(undefined, query, role, page);
   }
 
   //find users in an organisation
   @ApiBearerAuth('access-token')
-  @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN) //orgAdmins to get users in their organisation only
+  @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Get('organisation-users')
-  async getOrgUsers(@GetUser('organisationId') organisationId: string) {
-    return this.usersService.findOrganisationUsers(organisationId);
+  @ApiOperation({ summary: 'Get users in current organisation with pagination and search' })
+  async getOrgUsers(
+    @GetUser('organisationId') organisationId: string,
+    @Query('query') query?: string,
+    @Query('role') role?: string,
+    @Query('page') page: number = 1,
+  ) {
+    return this.usersService.findOrganisationUsers(
+      organisationId,
+      query,
+      role,
+      Number(page),
+    );
   }
 
   //get user by id

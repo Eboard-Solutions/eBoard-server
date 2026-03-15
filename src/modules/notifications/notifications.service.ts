@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -10,6 +11,7 @@ import { Brackets, In, Repository } from 'typeorm';
 import { Notification } from './entities/notification.entity';
 import { NotificationsGateway } from './notifications.gateway';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
+import { ResponseObject } from '../../common/api-response.model';
 
 @Injectable()
 export class NotificationsService {
@@ -72,16 +74,19 @@ export class NotificationsService {
       .skip(skip);
 
     const [notifications, total] = await queryBuilder.getManyAndCount();
+    const totalPages = Math.ceil(total / limit);
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Notifications retrieved successfully',
-      statusCode: 200,
       data: notifications,
-      pageSize: limit,
-      totalRecords: total,
-      totalPages: Math.ceil(total / limit),
-      currentPage: page,
-    };
+      pageInfo: {
+        totalRecords: total,
+        totalPages: totalPages,
+        currentPage: page,
+        isLast: page >= totalPages,
+      },
+    });
   }
 
   async create(user: RequestWithUser, dto: CreateNotificationDto) {
@@ -90,19 +95,19 @@ export class NotificationsService {
       organisationId: user.organisationId,
     });
 
-    if (!dto.recipientId || dto.recipientId === 'ALL') {
-      notification.isRead = true;
-      this.notificationsGateway.sendToAll(notification);
-    } else {
-      this.notificationsGateway.sendToOne(dto.recipientId, notification);
-    }
-
     const saved = await this.notificationRepository.save(notification);
 
-    return {
+    if (!dto.recipientId || dto.recipientId.toLowerCase() === 'all') {
+      this.notificationsGateway.sendToAll(saved);
+    } else {
+      this.notificationsGateway.sendToOne(dto.recipientId, saved);
+    }
+
+    return new ResponseObject({
+      statusCode: HttpStatus.CREATED,
       message: 'Notification saved successfully',
       data: saved,
-    };
+    });
   }
 
   async findOne(user: RequestWithUser, id: string) {
@@ -117,9 +122,11 @@ export class NotificationsService {
       throw new NotFoundException(`Notification with ID ${id} not found`);
     }
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Notification retrieved successfully',
       data: notification,
-    };
+    });
   }
 
   async update(
@@ -137,48 +144,45 @@ export class NotificationsService {
       throw new NotFoundException(`Notification with ID ${id} not found`);
     }
 
-    const preloadOptions: any = {
+    const notification = await this.notificationRepository.preload({
       id: id,
       ...updateNotificationDto,
-    };
-    if (user.organisationId) {
-      preloadOptions.organisationId = user.organisationId;
-    }
-
-    const notification =
-      await this.notificationRepository.preload(preloadOptions);
+      organisationId: user.organisationId ? user.organisationId : existing.organisationId,
+    });
 
     if (!notification) {
-      throw Error('Failed to update');
+      throw new BadRequestException('Failed to update notification');
     }
 
     const saved = await this.notificationRepository.save(notification);
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Notification updated successfully',
       data: saved,
-    };
+    });
+  }
+
+  async bulkUpdateRead(user: RequestWithUser, ids: string[]) {
+    await this.notificationRepository.update(
+      { id: In(ids), organisationId: user.organisationId },
+      { isRead: true },
+    );
+
+    return new ResponseObject({
+      statusCode: 200,
+      message: 'Notifications marked as read',
+    });
   }
 
   async remove(user: RequestWithUser, id: string) {
-    const findOptions: any = { where: { id } };
-    if (user.organisationId) {
-      findOptions.where.organisationId = user.organisationId;
-    }
+    const response = await this.findOne(user, id);
+    const deleted = await this.notificationRepository.remove(response.data!);
 
-    const notification = await this.notificationRepository.findOne(findOptions);
-
-    if (!notification) {
-      throw new NotFoundException(
-        'Notification does not exist or access denied',
-      );
-    }
-
-    const deleted = await this.notificationRepository.remove(notification);
-
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Notification deleted successfully',
       data: deleted,
-    };
+    });
   }
 
   async removeMany(user: RequestWithUser, ids: string[]) {
@@ -204,9 +208,22 @@ export class NotificationsService {
       notificationsToRemove,
     );
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: `${deletedItems.length} notifications deleted successfully`,
       data: deletedItems,
-    };
+    });
+  }
+
+  async clearAll(user: RequestWithUser) {
+    await this.notificationRepository.delete({
+      organisationId: user.organisationId,
+      recipientId: user.userId,
+    });
+
+    return new ResponseObject({
+      statusCode: 200,
+      message: 'All notifications cleared',
+    });
   }
 }

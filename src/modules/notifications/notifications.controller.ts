@@ -26,6 +26,7 @@ import {
   RequestWithUser,
 } from '../auth/decorators/get-user.decorator';
 import { RolesGuard } from '../auth/guards';
+import { Public } from '../auth/decorators/public.decorator';
 
 @ApiBearerAuth('access-token')
 @UseGuards(RolesGuard) // Apply RolesGuard to the entire controller
@@ -76,6 +77,16 @@ export class NotificationsController {
     return this.notificationsService.update(user, id, updateNotificationDto);
   }
 
+  @Patch('bulk-read')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Mark multiple notifications as read' })
+  bulkRead(
+    @GetUser() user: RequestWithUser,
+    @Body() bulkDeleteDto: BulkDeleteDto,
+  ) {
+    return this.notificationsService.bulkUpdateRead(user, bulkDeleteDto.ids);
+  }
+
   @Delete('delete/:id')
   @ApiOperation({ summary: 'Delete a notification' })
   remove(
@@ -94,5 +105,12 @@ export class NotificationsController {
     @Body() bulkDeleteDto: BulkDeleteDto,
   ) {
     return this.notificationsService.removeMany(user, bulkDeleteDto.ids);
+  }
+
+  @Delete('clear-all')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Delete all notifications for the user' })
+  clearAll(@GetUser() user: RequestWithUser) {
+    return this.notificationsService.clearAll(user);
   }
 }

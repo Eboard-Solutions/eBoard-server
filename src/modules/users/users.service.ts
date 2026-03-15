@@ -2,12 +2,13 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { User } from './entities/user.entity';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Brackets, DataSource, Repository } from 'typeorm';
 import { CreateUserDto } from './dto/create-user.dto';
 import * as crypto from 'crypto';
 import { hashData } from '../../common/helper/hashdata.helper';
@@ -20,13 +21,12 @@ import { removeSensitiveData } from 'src/common/helper/user.helper';
 import { CustomRole } from '../custom-roles/entities/custom-role.entity';
 import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
 import { EmailService } from '../email/email.service';
-// import { AuditService } from '../audit/audit.service';
+import { ResponseObject } from '../../common/api-response.model';
 
 @Injectable()
 export class UsersService {
   constructor(
     @InjectRepository(User) private userRepository: Repository<User>,
-    // private auditService: AuditService,
     private dataSource: DataSource,
     @InjectRepository(Organisation)
     private orgRepo: Repository<Organisation>,
@@ -77,7 +77,6 @@ export class UsersService {
     const savedUser = await this.userRepository.save(newUser);
 
     //send onboarding email with temp password
-
     this.emailService
       .userUserOnboarding(
         { email: userDto.email, name: userDto.firstName },
@@ -89,10 +88,14 @@ export class UsersService {
         },
       )
       .catch((err) => console.error('Failed to send onboarding email:', err));
-    //TODO: remove console in prod
+
     console.log(`Temporary password for ${userDto.email}: ${tempPassword}`);
 
-    return removeSensitiveData(savedUser);
+    return new ResponseObject({
+      statusCode: HttpStatus.CREATED,
+      message: 'User created successfully',
+      data: removeSensitiveData(savedUser),
+    });
   }
 
   //create super admin user
@@ -105,11 +108,11 @@ export class UsersService {
     });
 
     if (existingSuperAdmin) {
-      throw new Error('Super Admin already exists');
+      throw new ConflictException('Super Admin already exists');
     }
 
     if (!dto.password) {
-      throw new Error('Password is required for Super Admin');
+      throw new BadRequestException('Password is required for Super Admin');
     }
 
     //use database transaction to create super admin
@@ -134,38 +137,90 @@ export class UsersService {
       const savedSuperAdmin = await queryRunner.manager.save(superAdmin);
       await queryRunner.commitTransaction();
 
-      return removeSensitiveData(savedSuperAdmin);
+      return new ResponseObject({
+        statusCode: HttpStatus.CREATED,
+        message: 'Super Admin created successfully',
+        data: removeSensitiveData(savedSuperAdmin),
+      });
     } catch (error) {
       await queryRunner.rollbackTransaction();
       const message = error instanceof Error ? error.message : 'Unknown error';
-      throw new Error('Error creating Super Admin: ' + message);
+      throw new BadRequestException('Error creating Super Admin: ' + message);
     } finally {
       await queryRunner.release();
     }
   }
+
   //find all users
-  async findAll(): Promise<User[]> {
-    const users = await this.userRepository.find({
-      select: {
-        userId: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        role: true,
-        isOrganisationAdmin: true,
-        title: true,
-        phoneNumber: true,
+  async findAll(
+    organisationId?: string,
+    query: string = '',
+    role: string = 'All',
+    page: number = 1,
+  ) {
+    const limit = 10;
+    const skip = (page - 1) * limit;
+
+    const queryBuilder = this.userRepository.createQueryBuilder('user');
+
+    queryBuilder.select([
+      'user.userId',
+      'user.firstName',
+      'user.lastName',
+      'user.email',
+      'user.role',
+      'user.isOrganisationAdmin',
+      'user.title',
+      'user.phoneNumber',
+      'user.status',
+      'user.createdAt',
+    ]);
+
+    if (organisationId) {
+      queryBuilder.where('user.organisationId = :organisationId', {
+        organisationId,
+      });
+    }
+
+    if (query) {
+      const searchFilter = new Brackets((qb) => {
+        qb.where('user.firstName LIKE :query', { query: `%${query}%` })
+          .orWhere('user.lastName LIKE :query', { query: `%${query}%` })
+          .orWhere('user.email LIKE :query', { query: `%${query}%` });
+      });
+
+      organisationId
+        ? queryBuilder.andWhere(searchFilter)
+        : queryBuilder.where(searchFilter);
+    }
+
+    if (role && role !== 'All') {
+      queryBuilder.andWhere('user.role = :role', { role });
+    }
+
+    queryBuilder
+      .orderBy('user.createdAt', 'DESC')
+      .take(limit)
+      .skip(skip);
+
+    const [users, total] = await queryBuilder.getManyAndCount();
+    const totalPages = Math.ceil(total / limit);
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Users retrieved successfully',
+      data: users,
+      pageInfo: {
+        totalRecords: total,
+        totalPages: totalPages,
+        currentPage: page,
+        isLast: page >= totalPages,
       },
     });
-
-    if (!users) {
-      throw new Error('No users found');
-    }
-    return users;
   }
 
   //find user by id
-  async findUser(userId: string): Promise<User> {
+  async findUser(userId: string) {
     const user = await this.userRepository.findOne({
       where: { userId },
       select: {
@@ -188,42 +243,86 @@ export class UsersService {
     });
 
     if (!user) {
-      throw new Error('User not found');
+      throw new NotFoundException('User not found');
     }
 
-    return user;
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'User retrieved successfully',
+      data: user,
+    });
   }
 
   //find users in an organisation
-  async findOrganisationUsers(organisationId: string): Promise<User[]> {
-    const users = await this.userRepository.find({
-      where: {
-        organisationId,
-      },
-      select: {
-        userId: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        role: true,
-        isOrganisationAdmin: true,
-        title: true,
-        phoneNumber: true,
-      },
+  async findOrganisationUsers(
+    organisationId: string,
+    query: string = '',
+    role: string = 'All',
+    page: number = 1,
+  ) {
+    const limit = 10;
+    const skip = (page - 1) * limit;
+
+    const queryBuilder = this.userRepository.createQueryBuilder('user');
+
+    queryBuilder.select([
+      'user.userId',
+      'user.firstName',
+      'user.lastName',
+      'user.email',
+      'user.role',
+      'user.isOrganisationAdmin',
+      'user.title',
+      'user.phoneNumber',
+      'user.status',
+      'user.profilePictureUrl',
+      'user.createdAt',
+    ]);
+
+    queryBuilder.where('user.organisationId = :organisationId', {
+      organisationId,
     });
 
-    if (!users) {
-      throw new Error('No users found for this organisation');
+    if (query) {
+      queryBuilder.andWhere(
+        new Brackets((qb) => {
+          qb.where('user.firstName LIKE :query', { query: `%${query}%` })
+            .orWhere('user.lastName LIKE :query', { query: `%${query}%` })
+            .orWhere('user.email LIKE :query', { query: `%${query}%` });
+        }),
+      );
     }
 
-    return users;
+    if (role && role !== 'All') {
+      queryBuilder.andWhere('user.role = :role', { role });
+    }
+
+    queryBuilder
+      .orderBy('user.createdAt', 'DESC')
+      .take(limit)
+      .skip(skip);
+
+    const [users, total] = await queryBuilder.getManyAndCount();
+    const totalPages = Math.ceil(total / limit);
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Organisation users retrieved successfully',
+      data: users,
+      pageInfo: {
+        totalRecords: total,
+        totalPages: totalPages,
+        currentPage: page,
+        isLast: page >= totalPages,
+      },
+    });
   }
 
   //update users
   async updateUser(
     userId: string,
     updateDto: UpdateUserDto,
-  ): Promise<{ message: string; user: Partial<User> }> {
+  ) {
     const user = await this.userRepository.findOne({
       where: { userId },
     });
@@ -239,26 +338,27 @@ export class UsersService {
       (key) => updateDto[key] !== undefined,
     );
 
+    if (fieldsToUpdate.length === 0)
+      throw new BadRequestException('No fields provided for update');
+
     //update user
     Object.assign(user, updateDto);
     const updatedUser = await this.userRepository.save(user);
 
-    if (fieldsToUpdate.length === 0)
-      throw new BadRequestException('No fields provided for update');
-
     console.log(`User ${userId} updated by admin`);
 
-    return {
-      message: `User with ID ${userId} updated successfully`,
-      user: removeSensitiveData(updatedUser),
-    };
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: `Updated successfully`,
+      data: removeSensitiveData(updatedUser),
+    });
   }
 
   //activate or deactivate user
   async toggleUserStatus(
     userId: string,
     activate: boolean,
-  ): Promise<{ message: string; user: Partial<User> }> {
+  ) {
     const user = await this.userRepository.findOne({
       where: { userId },
       select: ['userId', 'email', 'status', 'firstName', 'lastName'],
@@ -279,10 +379,11 @@ export class UsersService {
 
     //check if already in desired state
     if (user.status === newStatus) {
-      return {
+      return new ResponseObject({
+        statusCode: HttpStatus.OK,
         message: `User is already ${newStatus}`,
-        user: removeSensitiveData(user),
-      };
+        data: removeSensitiveData(user),
+      });
     }
 
     //clear refresh token
@@ -298,27 +399,22 @@ export class UsersService {
       select: ['userId', 'email', 'status', 'firstName', 'lastName'],
     });
 
-    if (!updatedUser) {
-      throw new NotFoundException(
-        `User with ID ${userId} not found after update`,
-      );
-    }
-
     console.log(
       `User ${user.email} ${activate ? 'activated' : 'deactivated'} successfully`,
     );
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: `User ${activate ? 'activated' : 'deactivated'} successfully`,
-      user: removeSensitiveData(updatedUser),
-    };
+      data: removeSensitiveData(updatedUser!),
+    });
   }
 
   //change user role
   async changeUserRole(
     userId: string,
     newRole: eROLE,
-  ): Promise<{ message: string; user: Partial<User> }> {
+  ) {
     const user = await this.userRepository.findOne({
       where: { userId },
       select: ['userId', 'email', 'role', 'firstName', 'lastName', 'status'],
@@ -340,10 +436,11 @@ export class UsersService {
 
     //check if already has new role
     if (user.role === newRole) {
-      return {
+      return new ResponseObject({
+        statusCode: HttpStatus.OK,
         message: `User already has role: ${newRole}`,
-        user: removeSensitiveData(user),
-      };
+        data: removeSensitiveData(user),
+      });
     }
 
     await this.userRepository.update(userId, { role: newRole });
@@ -353,20 +450,15 @@ export class UsersService {
       select: ['userId', 'email', 'role', 'firstName', 'lastName'],
     });
 
-    if (!updatedUser) {
-      throw new NotFoundException(
-        `User with ID ${userId} not found after update`,
-      );
-    }
-
     console.log(
       `User ${user.email} role changed from ${user.role} to ${newRole}`,
     );
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: `User role changed to ${newRole} successfully`,
-      user: removeSensitiveData(updatedUser),
-    };
+      data: removeSensitiveData(updatedUser!),
+    });
   }
 
   //assign role to user (system or custom)
@@ -374,7 +466,7 @@ export class UsersService {
     userId: string,
     dto: AssignRoleDto,
     assignedBy: string,
-  ): Promise<{ message: string; user: Partial<User> }> {
+  ) {
     const user = await this.userRepository.findOne({
       where: { userId },
       select: [
@@ -420,16 +512,12 @@ export class UsersService {
       const updatedUser = await this.userRepository.findOne({
         where: { userId },
       });
-      if (!updatedUser) {
-        throw new NotFoundException(
-          `User with ID ${userId} not found after update`,
-        );
-      }
 
-      return {
+      return new ResponseObject({
+        statusCode: HttpStatus.OK,
         message: `System role ${dto.systemRole} assigned successfully`,
-        user: removeSensitiveData(updatedUser),
-      };
+        data: removeSensitiveData(updatedUser!),
+      });
     } else if (dto.roleType === 'custom') {
       if (!dto.customRoleId) {
         throw new BadRequestException(
@@ -465,23 +553,19 @@ export class UsersService {
         where: { userId },
         relations: ['customRole'],
       });
-      if (!updatedUser) {
-        throw new NotFoundException(
-          `User with ID ${userId} not found after update`,
-        );
-      }
 
-      return {
+      return new ResponseObject({
+        statusCode: HttpStatus.OK,
         message: `Custom role ${customRole.roleName} assigned successfully`,
-        user: removeSensitiveData(updatedUser),
-      };
+        data: removeSensitiveData(updatedUser!),
+      });
     }
 
     throw new BadRequestException('Invalid roleType');
   }
 
   //get user's effective permissions
-  async getUserPermissions(userId: string): Promise<any> {
+  async getUserPermissions(userId: string) {
     const user = await this.userRepository.findOne({
       where: { userId },
       relations: ['customRole'],
@@ -491,21 +575,28 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
+    let permissions;
     //if user has custom role, return those permissions
     if (user.customRole) {
-      return {
+      permissions = {
         roleType: 'custom',
         roleName: user.customRole.roleName,
         permissions: user.customRole.permissions,
       };
+    } else {
+      //otherwise return system role permissions
+      permissions = {
+        roleType: 'system',
+        roleName: user.role,
+        permissions: this.getSystemRolePermissions(user.role),
+      };
     }
 
-    //otherwise return system role permissions (you can define these)
-    return {
-      roleType: 'system',
-      roleName: user.role,
-      permissions: this.getSystemRolePermissions(user.role),
-    };
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'User permissions retrieved successfully',
+      data: permissions,
+    });
   }
 
   //helper method for system role permissions
@@ -519,24 +610,6 @@ export class UsersService {
         resolutions: { create: true, read: true, update: true, delete: true },
         reports: { view: true, export: true },
       },
-      // [eROLE.CHAIRPERSON]: {
-      //   meetings: {
-      //     create: true,
-      //     read: true,
-      //     update: true,
-      //     delete: false,
-      //     approve: true,
-      //   },
-      //   documents: { create: true, read: true, update: true, delete: false },
-      //   resolutions: {
-      //     create: true,
-      //     read: true,
-      //     update: true,
-      //     delete: false,
-      //     vote: true,
-      //   },
-      //   reports: { view: true, export: true },
-      // },
       [eROLE.SECRETARY]: {
         meetings: { create: true, read: true, update: true, delete: false },
         documents: { create: true, read: true, update: true, delete: false },
@@ -561,12 +634,6 @@ export class UsersService {
         },
         reports: { view: true, export: false },
       },
-      // [eROLE.OBSERVER]: {
-      //   meetings: { read: true },
-      //   documents: { read: true },
-      //   resolutions: { read: true },
-      //   reports: { view: true },
-      // },
     };
 
     return permissionsMap[role] || {};
