@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  HttpStatus,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -12,7 +13,7 @@ import { DocumentEntity } from './entities/document.entity';
 import { StorageService } from 'src/storage/storage.service';
 import { StorageDirectory } from 'src/common/enums/storage-directory.enum';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
-// import { use } from 'passport';
+import { ResponseObject } from '../../common/api-response.model';
 
 @Injectable()
 export class DocumentService {
@@ -32,6 +33,8 @@ export class DocumentService {
     const skip = (page - 1) * limit;
 
     const queryBuilder = this.documentRepository.createQueryBuilder('document');
+
+    console.log(user)
 
     if (user.organisationId) {
       queryBuilder.where('document.organisationId = :organisationId', {
@@ -58,16 +61,19 @@ export class DocumentService {
     queryBuilder.orderBy('document.createdAt', 'DESC').take(limit).skip(skip);
 
     const [documents, total] = await queryBuilder.getManyAndCount();
+    const totalPages = Math.ceil(total / limit);
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Documents retrieved successfully',
-      statusCode: 200,
       data: documents,
-      pageSize: limit,
-      totalRecords: total,
-      totalPages: Math.ceil(total / limit),
-      currentPage: page,
-    };
+      pageInfo: {
+        totalRecords: total,
+        totalPages: totalPages,
+        currentPage: page,
+        isLast: page >= totalPages,
+      },
+    });
   }
 
   async create(
@@ -99,10 +105,11 @@ export class DocumentService {
 
       const savedDocument = await this.documentRepository.save(document);
 
-      return {
+      return new ResponseObject({
+        statusCode: HttpStatus.CREATED,
         message: 'Document saved successfully',
         data: savedDocument,
-      };
+      });
     } catch (error) {
       await this.storageService.deleteFile(result.url);
       throw new InternalServerErrorException(
@@ -123,9 +130,11 @@ export class DocumentService {
       throw new NotFoundException(`Document with ID ${id} not found`);
     }
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Document retrieved successfully',
       data: document,
-    };
+    });
   }
 
   async update(
@@ -170,37 +179,31 @@ export class DocumentService {
     });
 
     if (!updatedDocument) {
-      throw Error('Failed to update');
+      throw new BadRequestException('Failed to update document');
     }
 
     const saved = await this.documentRepository.save(updatedDocument);
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Document updated successfully',
       data: saved,
-    };
+    });
   }
 
   async remove(user: RequestWithUser, id: string) {
-    const document = await this.documentRepository.findOne({
-      where: {
-        id: id,
-        organisationId: user.organisationId,
-      },
-    });
+    const response = await this.findOne(user, id);
+    const deleted = await this.documentRepository.remove(response.data!);
 
-    if (!document) {
-      throw Error('Failed, document does not exist');
+    if (deleted.fileUrl) {
+      await this.storageService.deleteFile(deleted.fileUrl);
     }
 
-    const deleted = await this.documentRepository.remove(document);
-
-    await this.storageService.deleteFile(deleted.fileUrl);
-
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Document deleted successfully',
       data: deleted,
-    };
+    });
   }
 
   async removeMany(user: RequestWithUser, ids: string[]) {
@@ -219,18 +222,20 @@ export class DocumentService {
       throw new NotFoundException('No documents found with the provided IDs');
     }
 
-    const deletedItems =
-      await this.documentRepository.remove(documentsToRemove);
+    const deletedItems = await this.documentRepository.remove(documentsToRemove);
 
     const fileUrls = documentsToRemove
       .map((doc) => doc.fileUrl)
-      .filter((url) => url !== null && url !== undefined);
+      .filter((url) => !!url);
 
-    await this.storageService.deleteFiles(fileUrls);
+    if (fileUrls.length > 0) {
+      await this.storageService.deleteFiles(fileUrls);
+    }
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: `${deletedItems.length} documents deleted successfully`,
       data: deletedItems,
-    };
+    });
   }
 }

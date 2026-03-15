@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { Response, Request } from 'express';
+import { ResponseObject } from '../api-response.model';
 
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
@@ -18,10 +19,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const request = ctx.getRequest<Request>();
 
     const statusCode = this.getStatusCode(exception);
-
-    const errorResponse = this.buildErrorResponse(exception, statusCode);
+    const errorMessage = this.getErrorMessage(exception);
 
     this.logException(exception, request, statusCode);
+
+    const errorResponse = new ResponseObject({
+      statusCode: statusCode,
+      message: errorMessage
+    });
 
     response.status(statusCode).json(errorResponse);
   }
@@ -33,7 +38,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     return HttpStatus.INTERNAL_SERVER_ERROR;
   }
 
-  private buildErrorResponse(exception: unknown, statusCode: number) {
+  private getErrorMessage(exception: unknown): string {
     let errorMessage = 'Internal server error';
 
     if (exception instanceof HttpException) {
@@ -49,11 +54,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       errorMessage = exception.message;
     }
 
-    return {
-      statusCode: statusCode,
-      message: errorMessage,
-      data: null,
-    };
+    return errorMessage;
   }
 
   private logException(
