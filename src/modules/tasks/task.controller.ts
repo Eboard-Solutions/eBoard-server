@@ -24,6 +24,7 @@ import {
   GetUser,
   RequestWithUser,
 } from '../auth/decorators/get-user.decorator';
+import { Public } from '../auth/decorators/public.decorator';
 
 @ApiTags('Tasks')
 @Controller('tasks')

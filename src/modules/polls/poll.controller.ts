@@ -27,6 +27,7 @@ import {
 } from '../auth/decorators/get-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { eROLE } from 'src/common/enums/role.enums';
+import { Public } from '../auth/decorators/public.decorator';
 
 @ApiTags('Polls')
 @Controller('polls')

@@ -7,7 +7,7 @@ import {
   Param,
   Delete,
   Query,
-  ParseUUIDPipe,
+  ParseUUIDPipe, HttpStatus,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { MinutesService } from './minutes.service';
@@ -19,13 +19,14 @@ import {
   // SubmitForReviewDto,
   ApproveMinutesDto,
 } from './dto/index';
-import { GetUser } from '../auth/decorators/get-user.decorator';
+import { GetUser, RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { UseGuards } from '@nestjs/common';
 import { RolesGuard } from '../auth/guards';
 import { eMINUTES_STATUS } from 'src/common/enums/meeting.enum';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { eROLE } from 'src/common/enums/role.enums';
 import { Public } from '../auth/decorators/public.decorator';
+import { ResponseObject } from '../../common/api-response.model';
 
 @ApiBearerAuth('access-token')
 @UseGuards(RolesGuard)
@@ -50,16 +51,18 @@ export class MinutesController {
   @Get()
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   async findAll(
-    @GetUser('organisationId') organisationId: string,
+    @GetUser() user: RequestWithUser,
     @Query('page') page?: number,
     @Query('limit') limit?: number,
+    @Query('query') query?: string,
     @Query('status') status?: eMINUTES_STATUS,
   ) {
     return await this.minutesService.findAll(
-      organisationId,
-      page,
+      user,
       limit,
+      query,
       status,
+      page,
     );
   }
 
@@ -80,7 +83,11 @@ export class MinutesController {
     @GetUser('organisationId') organisationId: string,
     @Param('minutesId', ParseUUIDPipe) minutesId: string,
   ) {
-    return await this.minutesService.findOne(organisationId, minutesId);
+    return new ResponseObject({
+      statusCode:HttpStatus.OK,
+      message: "success",
+      data: await this.minutesService.findOne(organisationId, minutesId)
+    });
   }
 
   @Patch(':minutesId')
@@ -193,15 +200,13 @@ export class MinutesController {
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN) // Only allow secretaries and org admins to submit minutes for review
   @ApiOperation({ summary: 'Submit minutes for review' })
   async submitForReview(
-    @GetUser('organisationId') organisationId: string,
-    @GetUser('userId') userId: string,
+    @GetUser() user: RequestWithUser,
     @Param('minutesId', ParseUUIDPipe) minutesId: string,
     // @Body() submitDto: SubmitForReviewDto,
   ) {
     return await this.minutesService.submitForReview(
-      organisationId,
       minutesId,
-      userId,
+      user,
       // submitDto,
     );
   }
@@ -227,12 +232,12 @@ export class MinutesController {
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN) // Only allow secretaries and org admins to publish minutes
   @ApiOperation({ summary: 'Publish approved minutes' })
   async publish(
-    @GetUser('organisationId') organisationId: string,
+    @GetUser() user: RequestWithUser,
     // @GetUser('userId') userId: string,
     @Param('minutesId', ParseUUIDPipe) minutesId: string,
   ) {
     return await this.minutesService.publishMinutes(
-      organisationId,
+      user,
       minutesId,
       // userId,
     );

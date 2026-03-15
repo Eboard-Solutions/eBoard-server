@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -10,6 +11,7 @@ import { OrganizationSettingEntity } from './entities/organization-setting.entit
 import { StorageService } from 'src/storage/storage.service';
 import { StorageDirectory } from 'src/common/enums/storage-directory.enum';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
+import { ResponseObject } from '../../common/api-response.model';
 
 @Injectable()
 export class SettingService {
@@ -24,10 +26,14 @@ export class SettingService {
     const setting = await this.organizationSettingRepository.findOne({
       where: { id: orgCode },
     });
-    if (!setting) {
-      return this.createInitialOrganizationSettings(orgCode);
-    }
-    return setting;
+
+    const finalSetting = setting || (await this.createInitialOrganizationSettings(orgCode));
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Default settings retrieved successfully',
+      data: finalSetting,
+    });
   }
 
   async findAllOrganizationSettings() {
@@ -35,11 +41,11 @@ export class SettingService {
       order: { createdAt: 'DESC' },
     });
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Settings retrieved successfully',
-      statusCode: 200,
       data: settings,
-    };
+    });
   }
 
   async findOneOrganizationSettings(id: string) {
@@ -49,9 +55,11 @@ export class SettingService {
       throw new NotFoundException(`Setting with ID ${id} not found`);
     }
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Setting retrieved successfully',
       data: setting,
-    };
+    });
   }
 
   async updateOrganizationSettings(
@@ -82,24 +90,23 @@ export class SettingService {
       ...cleanDto,
     });
 
-    if (setting) {
-      setting.organizationSettings = {
-        ...(setting.organizationSettings || {}),
-        logoUrl: oldLogoUrl,
-      };
+    if (!setting) {
+      throw new NotFoundException('Could not prepare settings for update');
     }
 
-    if (file && setting) {
+    setting.organizationSettings = {
+      ...(setting.organizationSettings || {}),
+      logoUrl: oldLogoUrl,
+    };
+
+    if (file) {
       const storageResult = await this.storageService.uploadFile(
         user.organisationId,
         file,
         StorageDirectory.LOGO,
       );
 
-      setting.organizationSettings = {
-        ...(setting.organizationSettings || {}),
-        logoUrl: storageResult.url,
-      };
+      setting.organizationSettings.logoUrl = storageResult.url;
 
       if (oldLogoUrl) {
         try {
@@ -110,17 +117,13 @@ export class SettingService {
       }
     }
 
-    if (!setting) {
-      throw new NotFoundException('Could not prepare settings for update');
-    }
-
     const saved = await this.organizationSettingRepository.save(setting);
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Settings updated successfully',
-      statusCode: 200,
       data: saved,
-    };
+    });
   }
 
   async createInitialOrganizationSettings(orgCode: string) {
