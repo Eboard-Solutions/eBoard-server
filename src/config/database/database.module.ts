@@ -17,8 +17,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
         return {
           type: 'postgres',
-          host:     configService.getOrThrow<string>('PG_HOST'),
-          port:     configService.getOrThrow<number>('PG_PORT'),
+          host: configService.getOrThrow<string>('PG_HOST'),
+          port: configService.getOrThrow<number>('PG_PORT'),
           username: configService.getOrThrow<string>('PG_USERNAME'),
           password: configService.getOrThrow<string>('PG_PASSWORD'),
           database: configService.getOrThrow<string>('PG_DATABASE'),
@@ -27,11 +27,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
             configService.getOrThrow<string>('PGCHANNELBINDING') === 'requires'
               ? 'require'
               : 'none',
-          entities:          [__dirname + '/../**/*.entity{.ts,.js}'],
-          synchronize:       shouldSync,
-          logging:           configService.getOrThrow<boolean>('PG_LOGGING'),
-          migrations:        [__dirname + '/migrations/**/*{.ts,.js}'],
-          autoLoadEntities:  true,
+          entities: [__dirname + '/../**/*.entity{.ts,.js}'],
+          synchronize: shouldSync,
+          logging: configService.getOrThrow<boolean>('PG_LOGGING'),
+          migrations: [__dirname + '/migrations/**/*{.ts,.js}'],
+          autoLoadEntities: true,
 
           // Keeps the TypeORM connection object alive across requests.
           // Without this, NestJS recreates the connection on every module
@@ -40,7 +40,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
           // Retry connecting on startup (handles cold-start DB delays)
           retryAttempts: 10,
-          retryDelay:    2000,
+          retryDelay: 2000,
 
           // pg (node-postgres) pool configuration.
           // These settings prevent "Connection terminated unexpectedly" errors
@@ -83,6 +83,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
   ],
 
   controllers: [],
-  providers:   [],
+  providers: [],
 })
 export class DatabaseModule {}

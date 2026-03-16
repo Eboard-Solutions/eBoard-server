@@ -100,16 +100,19 @@ export class UsersService {
     const existingSuperAdmin = await this.userRepository.findOne({
       where: {
         email: dto.email,
-        role: eROLE.SUPER_ADMIN,
       },
     });
 
     if (existingSuperAdmin) {
-      throw new Error('Super Admin already exists');
+      if (existingSuperAdmin.role === eROLE.SUPER_ADMIN) {
+        throw new ConflictException(
+          'Super Admin with this email already exists',
+        );
+      }
+      throw new ConflictException('Super Admin already exists');
     }
-
-    if (!dto.password) {
-      throw new Error('Password is required for Super Admin');
+    if (!dto.password || dto.password.trim() === '') {
+      throw new BadRequestException('Password is required for Super Admin');
     }
 
     //use database transaction to create super admin
@@ -135,10 +138,14 @@ export class UsersService {
       await queryRunner.commitTransaction();
 
       return removeSensitiveData(savedSuperAdmin);
-    } catch (error) {
+    } catch (error: any) {
       await queryRunner.rollbackTransaction();
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+      if (error?.code === '23505') {
+        throw new ConflictException('User with this email already exists');
+      }
       const message = error instanceof Error ? error.message : 'Unknown error';
-      throw new Error('Error creating Super Admin: ' + message);
+      throw new BadRequestException('Error creating Super Admin: ' + message);
     } finally {
       await queryRunner.release();
     }
@@ -159,7 +166,7 @@ export class UsersService {
     });
 
     if (!users) {
-      throw new Error('No users found');
+      throw new NotFoundException('No users found');
     }
     return users;
   }
@@ -188,7 +195,7 @@ export class UsersService {
     });
 
     if (!user) {
-      throw new Error('User not found');
+      throw new NotFoundException('User not found');
     }
 
     return user;
@@ -213,7 +220,7 @@ export class UsersService {
     });
 
     if (!users) {
-      throw new Error('No users found for this organisation');
+      throw new NotFoundException('No users found for this organisation');
     }
 
     return users;
@@ -481,7 +488,7 @@ export class UsersService {
   }
 
   //get user's effective permissions
-  async getUserPermissions(userId: string): Promise<any> {
+  async getUserPermissions(userId: string) {
     const user = await this.userRepository.findOne({
       where: { userId },
       relations: ['customRole'],
