@@ -8,7 +8,6 @@ import {
   Delete,
   BadRequestException,
   UseGuards,
-  ForbiddenException,
 } from '@nestjs/common';
 import { OrganisationsService } from './organisations.service';
 import { RegisterOrganisationDto } from './dto/register-organisation.dto';
@@ -30,7 +29,9 @@ export class OrganisationsController {
   // OrgAdmin registers their new organisation
   @Post('register')
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Register a new organisation (OrgAdmin / SuperAdmin)' })
+  @ApiOperation({
+    summary: 'Register a new organisation (OrgAdmin / SuperAdmin)',
+  })
   registerOrganisation(
     @GetUser('userId') userId: string,
     @Body() dto: RegisterOrganisationDto,
@@ -46,7 +47,7 @@ export class OrganisationsController {
   // This must be declared BEFORE /:id so it is not swallowed by the param route.
   @Get('my-organisation')
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Get the calling OrgAdmin\'s own organisation' })
+  @ApiOperation({ summary: "Get the calling OrgAdmin's own organisation" })
   async getMyOrganisation(
     @GetUser('userId') userId: string,
     @GetUser('organisationId') organisationId: string | null,
@@ -54,7 +55,10 @@ export class OrganisationsController {
     if (!organisationId) {
       // OrgAdmin has no org yet — return null so the frontend shows the
       // "Create Organisation" screen instead of a hard error.
-      return { data: null, message: 'No organisation linked to this account yet.' };
+      return {
+        data: null,
+        message: 'No organisation linked to this account yet.',
+      };
     }
     return this.organisationsService.getOrganisation(organisationId, userId);
   }
@@ -82,17 +86,14 @@ export class OrganisationsController {
   // The service layer should verify the OrgAdmin actually owns that org.
   @Get(':id')
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
-  @ApiOperation({ summary: 'Get organisation by ID (SuperAdmin or owning OrgAdmin)' })
+  @ApiOperation({
+    summary: 'Get organisation by ID (SuperAdmin or owning OrgAdmin)',
+  })
   async getOrganisation(
     @GetUser('userId') userId: string,
-    @GetUser('role') role: string,
-    @GetUser('organisationId') userOrgId: string | null,
-    @Param('id') organisationId: string,
+    @GetUser('organisationId') organisationId: string,
+    // @Param('id') organisationId: string,
   ) {
-    // OrgAdmin can only fetch their OWN organisation — enforce at controller level
-    if (role === eROLE.ORG_ADMIN && userOrgId !== organisationId) {
-      throw new ForbiddenException('You can only access your own organisation');
-    }
     return this.organisationsService.getOrganisation(organisationId, userId);
   }
 
@@ -100,7 +101,9 @@ export class OrganisationsController {
   // OrgAdmin can update their own org; SuperAdmin can update any
   @Patch(':id')
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
-  @ApiOperation({ summary: 'Update organisation (SuperAdmin or owning OrgAdmin)' })
+  @ApiOperation({
+    summary: 'Update organisation (SuperAdmin or owning OrgAdmin)',
+  })
   async update(
     @Param('id') organisationId: string,
     @GetUser('userId') userId: string,
@@ -108,11 +111,15 @@ export class OrganisationsController {
     @GetUser('organisationId') userOrgId: string | null,
     @Body() dto: UpdateOrganisationDto,
   ) {
-    // OrgAdmin can only update their own org
-    if (role === eROLE.ORG_ADMIN && userOrgId !== organisationId) {
-      throw new ForbiddenException('You can only update your own organisation');
-    }
-    return this.organisationsService.updateOrganisation(organisationId, userId, dto);
+    // // OrgAdmin can only update their own org
+    // if (role === eROLE.ORG_ADMIN && userOrgId !== organisationId) {
+    //   throw new ForbiddenException('You can only update your own organisation');
+    // }
+    return this.organisationsService.updateOrganisation(
+      organisationId,
+      userId,
+      dto,
+    );
   }
 
   // ── DELETE /organisations/:id ────────────────────────────────────────────

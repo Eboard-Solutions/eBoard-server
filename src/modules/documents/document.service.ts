@@ -115,7 +115,7 @@ export class DocumentService {
         // For now we use email or a role label so the field is never blank.
         uploadedByName: (user as any).firstName
           ? `${(user as any).firstName} ${(user as any).lastName ?? ''}`.trim()
-          : (user as any).email ?? user.role ?? 'Unknown',
+          : ((user as any).email ?? user.role ?? 'Unknown'),
         version: 1,
       });
 
@@ -272,7 +272,8 @@ export class DocumentService {
       .map((doc) => doc.fileUrl)
       .filter((url) => !!url);
 
-    const deletedItems = await this.documentRepository.remove(documentsToRemove);
+    const deletedItems =
+      await this.documentRepository.remove(documentsToRemove);
 
     await this.storageService.deleteFiles(fileUrls);
 

@@ -53,7 +53,7 @@ async function bootstrap() {
   const configService = app.get(ConfigService);
   const PORT: number = configService.getOrThrow<number>('PORT') || 3000;
 
-  //swagger setup
+  // swagger setup
   const nodeEnv =
     configService.get<string>('NODE_ENV') ??
     process.env.NODE_ENV ??

@@ -36,7 +36,7 @@ export class UsersController {
   @ApiBearerAuth('access-token')
   @Post()
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Create a new user in the caller\'s organisation' })
+  @ApiOperation({ summary: "Create a new user in the caller's organisation" })
   async create(
     @Body() dto: CreateUserDto,
     @GetUser('organisationId') organisationId: string,
@@ -54,7 +54,7 @@ export class UsersController {
 
   @ApiBearerAuth('access-token')
   @Roles(eROLE.SUPER_ADMIN)
-  @Get('user')
+  @Get()
   findAll() {
     return this.usersService.findAll();
   }
@@ -141,9 +141,7 @@ export class UsersController {
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
   @Delete(':userId')
   @ApiOperation({ summary: 'Delete a user account' })
-  async removeUser(
-    @Param('userId', ParseUUIDPipe) userId: string,
-  ) {
+  async removeUser(@Param('userId', ParseUUIDPipe) userId: string) {
     return this.authService.deleteAccount(userId);
   }
 }
