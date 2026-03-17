@@ -20,8 +20,7 @@ export class AppService {
     }
 
     const serverUrl = (
-      this.configService.get<string>('SERVER_URL') ||
-      'https://roadwatch-api.onrender.com'
+      this.configService.get<string>('BACKEND_URL') || 'http://localhost:3000'
     ).replace(/\/+$/, '');
     const pingUrl = `${serverUrl}/ping`;
 
