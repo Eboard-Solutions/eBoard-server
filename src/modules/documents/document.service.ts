@@ -68,7 +68,7 @@ export class DocumentService {
 
     qb.orderBy('document.createdAt', 'DESC').take(limit).skip(skip);
 
-    const [documents, total] = await queryBuilder.getManyAndCount();
+    const [documents, total] = await qb.getManyAndCount();
     const totalPages = Math.ceil(total / limit);
 
     return new ResponseObject({
@@ -246,7 +246,8 @@ export class DocumentService {
       statusCode: HttpStatus.OK,
       message: 'Document deleted successfully',
       data: deleted,
-    });
+    };
+
   }
 
   async removeMany(user: RequestWithUser, ids: string[]) {
