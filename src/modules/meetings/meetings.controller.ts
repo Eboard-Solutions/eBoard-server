@@ -62,7 +62,7 @@ export class MeetingsController {
       organisationId,
       page,
       limit,
-      query
+      query,
     );
   }
 

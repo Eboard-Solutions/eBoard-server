@@ -24,7 +24,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
           database: configService.getOrThrow<string>('PG_DATABASE'),
           ssl: isSsl ? { rejectUnauthorized: false } : false,
           channelBinding:
-            configService.getOrThrow<string>('PGCHANNELBINDING') === 'requires'
+            configService.getOrThrow<string>('PGCHANNELBINDING') === 'require'
               ? 'require'
               : 'none',
           entities: [__dirname + '/../**/*.entity{.ts,.js}'],
@@ -66,7 +66,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
             // ── KEY FIX 3: Connection timeout ────────────────────────────
             // How long to wait when acquiring a connection from the pool.
-            connectionTimeoutMillis: 15000,
+            connectionTimeoutMillis: 60000,
 
             // ── KEY FIX 4: Statement timeout ─────────────────────────────
             // Prevents runaway queries from holding connections forever.
