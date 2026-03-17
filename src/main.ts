@@ -54,13 +54,6 @@ async function bootstrap() {
   const PORT: number = configService.getOrThrow<number>('PORT') || 3000;
 
   // swagger setup
-  const nodeEnv =
-    configService.get<string>('NODE_ENV') ??
-    process.env.NODE_ENV ??
-    'development';
-  const isProduction = nodeEnv === 'production';
-
-  if (!isProduction) {
     const config = new DocumentBuilder()
       .setTitle('eBoard API')
       .setDescription('The eBoard API description')
@@ -100,8 +93,7 @@ async function bootstrap() {
       .swagger-ui .opblock.opblock-put { border-left: 5px solid #ffc107; }
       .swagger-ui .opblock.opblock-delete { border-left: 5px solid #dc3545; }
     `,
-    });
-  }
+  });
 
   await app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
