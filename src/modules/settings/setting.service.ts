@@ -1,3 +1,4 @@
+// src/modules/setting/setting.service.ts
 import {
   BadRequestException,
   HttpStatus,
@@ -21,22 +22,23 @@ export class SettingService {
     private readonly storageService: StorageService,
   ) {}
 
+  // ── Get default settings from JWT ─────────────────────────────────────────
   async findOrganizationDefaultSettings(user: RequestWithUser) {
-    const orgCode = user.organisationId || 'DEFAULT';
-    const setting = await this.organizationSettingRepository.findOne({
-      where: { id: orgCode },
-    });
+    const orgId = user.organisationId || 'DEFAULT';
 
-    const finalSetting =
-      setting || (await this.createInitialOrganizationSettings(orgCode));
+    const setting =
+      (await this.organizationSettingRepository.findOne({
+        where: { id: orgId },
+      })) ?? (await this.createInitialOrganizationSettings(orgId));
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Default settings retrieved successfully',
-      data: finalSetting,
+      data: setting,
     });
   }
 
+  // ── Get all settings ──────────────────────────────────────────────────────
   async findAllOrganizationSettings() {
     const settings = await this.organizationSettingRepository.find({
       order: { createdAt: 'DESC' },
@@ -49,6 +51,8 @@ export class SettingService {
     });
   }
 
+  // ── Get one by ID (hard 404 if missing) ───────────────────────────────────
+  // Kept for internal use / SuperAdmin tooling where a hard 404 is appropriate.
   async findOneOrganizationSettings(id: string) {
     const setting = await this.organizationSettingRepository.findOneBy({ id });
 
@@ -63,6 +67,23 @@ export class SettingService {
     });
   }
 
+  // ── Get or auto-create settings by organisationId ─────────────────────────
+  // FIX: This is what GET /settings/organizations/:id now calls.
+  // A newly registered org has no settings row yet — instead of throwing 404
+  // it creates a default record on the fly and returns it.
+  async findOrCreateOrganizationSettings(id: string) {
+    const setting =
+      (await this.organizationSettingRepository.findOneBy({ id })) ??
+      (await this.createInitialOrganizationSettings(id));
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Setting retrieved successfully',
+      data: setting,
+    });
+  }
+
+  // ── Update settings ───────────────────────────────────────────────────────
   async updateOrganizationSettings(
     user: RequestWithUser,
     updateSettingDto: UpdateOrganizationSettingDto,
@@ -75,19 +96,16 @@ export class SettingService {
       );
     }
 
-    let existingSetting = await this.organizationSettingRepository.findOneBy({
-      id,
-    });
-
-    if (!existingSetting) {
-      existingSetting = await this.createInitialOrganizationSettings(id);
-    }
+    // Auto-create if missing so update never 404s on a fresh org
+    let existingSetting =
+      (await this.organizationSettingRepository.findOneBy({ id })) ??
+      (await this.createInitialOrganizationSettings(id));
 
     const oldLogoUrl = existingSetting.organizationSettings?.logoUrl;
     const { version, ...cleanDto } = updateSettingDto as any;
 
     const setting = await this.organizationSettingRepository.preload({
-      id: id,
+      id,
       ...cleanDto,
     });
 
@@ -95,6 +113,7 @@ export class SettingService {
       throw new NotFoundException('Could not prepare settings for update');
     }
 
+    // Preserve existing logo unless a new file is uploaded
     setting.organizationSettings = {
       ...(setting.organizationSettings || {}),
       logoUrl: oldLogoUrl,
@@ -127,9 +146,10 @@ export class SettingService {
     });
   }
 
-  async createInitialOrganizationSettings(orgCode: string) {
+  // ── Create initial default settings ──────────────────────────────────────
+  async createInitialOrganizationSettings(orgId: string) {
     const setting = this.organizationSettingRepository.create({
-      id: orgCode,
+      id: orgId,
       appName: 'E-Board',
       organizationSettings: {
         name: '',
@@ -164,6 +184,6 @@ export class SettingService {
       },
     });
 
-    return await this.organizationSettingRepository.save(setting);
+    return this.organizationSettingRepository.save(setting);
   }
 }
