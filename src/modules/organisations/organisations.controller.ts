@@ -7,8 +7,8 @@ import {
   Param,
   Delete,
   BadRequestException,
-  ForbiddenException,
   UseGuards,
+  ForbiddenException,
 } from '@nestjs/common';
 import { OrganisationsService } from './organisations.service';
 import { RegisterOrganisationDto } from './dto/register-organisation.dto';
@@ -27,12 +27,9 @@ export class OrganisationsController {
   constructor(private readonly organisationsService: OrganisationsService) {}
 
   // ── POST /organisations/register ─────────────────────────────────────────
-  // OrgAdmin registers their new organisation
   @Post('register')
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
-  @ApiOperation({
-    summary: 'Register a new organisation (OrgAdmin / SuperAdmin)',
-  })
+  @ApiOperation({ summary: 'Register a new organisation (OrgAdmin / SuperAdmin)' })
   registerOrganisation(
     @GetUser('userId') userId: string,
     @Body() dto: RegisterOrganisationDto,
@@ -44,28 +41,24 @@ export class OrganisationsController {
   }
 
   // ── GET /organisations/my-organisation ───────────────────────────────────
-  // KEY FIX: OrgAdmin fetches ONLY their own organisation.
-  // This must be declared BEFORE /:id so it is not swallowed by the param route.
+  // Must be declared BEFORE /:id so it is not swallowed by the param route.
   @Get('my-organisation')
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
-  @ApiOperation({ summary: "Get the calling OrgAdmin's own organisation" })
+  @ApiOperation({ summary: "Get the calling user's own organisation" })
   async getMyOrganisation(
-    @GetUser('userId') userId: string,
     @GetUser('organisationId') organisationId: string | null,
   ) {
     if (!organisationId) {
-      // OrgAdmin has no org yet — return null so the frontend shows the
-      // "Create Organisation" screen instead of a hard error.
-      return {
-        data: null,
-        message: 'No organisation linked to this account yet.',
-      };
+      // No org linked yet — return null so the frontend shows the
+      // "Create Organisation" screen instead of throwing an error.
+      return { data: null, message: 'No organisation linked to this account yet.' };
     }
-    return this.organisationsService.getOrganisation(organisationId, userId);
+    // FIX: service no longer needs userId — ownership is enforced here
+    const org = await this.organisationsService.getOrganisation(organisationId);
+    return { data: org };
   }
 
   // ── GET /organisations/pending ───────────────────────────────────────────
-  // SuperAdmin sees all pending organisations awaiting approval
   @Get('pending')
   @Roles(eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Get all pending organisations (SuperAdmin only)' })
@@ -74,7 +67,6 @@ export class OrganisationsController {
   }
 
   // ── GET /organisations ───────────────────────────────────────────────────
-  // SuperAdmin only — list ALL organisations
   @Get()
   @Roles(eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'List all organisations (SuperAdmin only)' })
@@ -83,52 +75,42 @@ export class OrganisationsController {
   }
 
   // ── GET /organisations/:id ───────────────────────────────────────────────
-  // FIX: Allow OrgAdmin too — they need to fetch their org by UUID.
-  // The service layer should verify the OrgAdmin actually owns that org.
   @Get(':id')
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
-  @ApiOperation({
-    summary: 'Get organisation by ID (SuperAdmin or owning OrgAdmin)',
-  })
+  @ApiOperation({ summary: 'Get organisation by ID (SuperAdmin or owning OrgAdmin)' })
   async getOrganisation(
-    @GetUser('userId') userId: string,
-    @GetUser('role') role: eROLE,
+    @GetUser('role') role: string,
     @GetUser('organisationId') userOrgId: string | null,
     @Param('id') organisationId: string,
   ) {
+    // OrgAdmin can only fetch their own organisation
     if (role === eROLE.ORG_ADMIN && userOrgId !== organisationId) {
-      throw new ForbiddenException('You can only view your own organisation');
+      throw new ForbiddenException('You can only access your own organisation');
     }
-    return this.organisationsService.getOrganisation(organisationId, userId);
+    // FIX: service no longer needs userId
+    const org = await this.organisationsService.getOrganisation(organisationId);
+    return { data: org };
   }
 
   // ── PATCH /organisations/:id ─────────────────────────────────────────────
-  // OrgAdmin can update their own org; SuperAdmin can update any
   @Patch(':id')
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
-  @ApiOperation({
-    summary: 'Update organisation (SuperAdmin or owning OrgAdmin)',
-  })
+  @ApiOperation({ summary: 'Update organisation (SuperAdmin or owning OrgAdmin)' })
   async update(
     @Param('id') organisationId: string,
-    @GetUser('userId') userId: string,
-    @GetUser('role') role: eROLE,
+    @GetUser('role') role: string,
     @GetUser('organisationId') userOrgId: string | null,
     @Body() dto: UpdateOrganisationDto,
   ) {
-    // OrgAdmin can only update their own org
     if (role === eROLE.ORG_ADMIN && userOrgId !== organisationId) {
       throw new ForbiddenException('You can only update your own organisation');
     }
-    return this.organisationsService.updateOrganisation(
-      organisationId,
-      userId,
-      dto,
-    );
+    // FIX: service no longer needs userId
+    const org = await this.organisationsService.updateOrganisation(organisationId, dto);
+    return { data: org };
   }
 
   // ── DELETE /organisations/:id ────────────────────────────────────────────
-  // SuperAdmin only
   @Delete(':id')
   @Roles(eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Delete organisation (SuperAdmin only)' })
