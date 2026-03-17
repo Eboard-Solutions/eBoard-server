@@ -247,7 +247,6 @@ export class DocumentService {
       message: 'Document deleted successfully',
       data: deleted,
     };
-
   }
 
   async removeMany(user: RequestWithUser, ids: string[]) {

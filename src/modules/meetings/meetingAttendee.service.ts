@@ -1,5 +1,6 @@
 import {
-  BadRequestException, HttpStatus,
+  BadRequestException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -37,7 +38,7 @@ export class MeetingAttendeeService {
     addDto: AddAttendeeDto,
   ): Promise<ResponseObject<MeetingAttendees[]>> {
     const meeting = await this.meetingRepo.findOne({
-      where: { meetingId, organisationId:user.organisationId },
+      where: { meetingId, organisationId: user.organisationId },
       relations: ['creator'],
     });
 
@@ -55,7 +56,10 @@ export class MeetingAttendeeService {
 
     //verify all users exist and belong to the organization
     const users = await this.userRepo.find({
-      where: addDto.userIds.map((userId) => ({ userId, organisationId:user.organisationId })),
+      where: addDto.userIds.map((userId) => ({
+        userId,
+        organisationId: user.organisationId,
+      })),
     });
 
     if (users.length !== addDto.userIds.length)
@@ -68,7 +72,7 @@ export class MeetingAttendeeService {
     for (const userId of addDto.userIds) {
       //check if already added
       const existing = await this.attendeeRepo.findOne({
-        where: { meetingId, userId, organisationId:user.organisationId },
+        where: { meetingId, userId, organisationId: user.organisationId },
       });
 
       if (existing) {
@@ -124,8 +128,8 @@ export class MeetingAttendeeService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success",
-      data: attendees
+      message: 'success',
+      data: attendees,
     });
   }
 
@@ -159,8 +163,8 @@ export class MeetingAttendeeService {
     await this.attendeeRepo.remove(attendee);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success",
-    })
+      message: 'success',
+    });
   }
 
   //update RSVP status
@@ -190,10 +194,10 @@ export class MeetingAttendeeService {
     attendee.attendanceStatus = rsvpDto.status;
 
     return new ResponseObject({
-      statusCode:HttpStatus.OK,
-      message: "success",
-      data: await this.attendeeRepo.save(attendee)
-    })
+      statusCode: HttpStatus.OK,
+      message: 'success',
+      data: await this.attendeeRepo.save(attendee),
+    });
   }
 
   //get all attendees for a meeting
@@ -215,21 +219,23 @@ export class MeetingAttendeeService {
   async getAttendeeStats(
     organisationId: string,
     meetingId: string,
-  ): Promise<ResponseObject<{
-    total: number;
-    accepted: number;
-    declined: number;
-    tentative: number;
-    attended: number;
-    absent: number;
-    invited: number;
-  }>> {
+  ): Promise<
+    ResponseObject<{
+      total: number;
+      accepted: number;
+      declined: number;
+      tentative: number;
+      attended: number;
+      absent: number;
+      invited: number;
+    }>
+  > {
     const attendee = await this.attendeeRepo.find({
       where: { meetingId, organisationId },
     });
 
     return new ResponseObject({
-      statusCode:HttpStatus.OK,
+      statusCode: HttpStatus.OK,
       message: `success`,
       data: {
         total: attendee.length,
@@ -251,8 +257,8 @@ export class MeetingAttendeeService {
         absent: attendee.filter(
           (a) => a.attendanceStatus === eATTENDANCE_STATUS.ABSENT,
         ).length,
-      }
-    })
+      },
+    });
   }
 
   //get user's upcoming meetings
@@ -277,7 +283,7 @@ export class MeetingAttendeeService {
         where,
         relations: ['meeting'],
         order: { meeting: { startTime: 'ASC' } },
-      })
+      }),
     });
   }
 }

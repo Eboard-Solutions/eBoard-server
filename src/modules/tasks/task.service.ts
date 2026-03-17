@@ -125,7 +125,11 @@ export class TaskService {
     });
   }
 
-  async update(user: RequestWithUser, id: string, updateTaskDto: UpdateTaskDto) {
+  async update(
+    user: RequestWithUser,
+    id: string,
+    updateTaskDto: UpdateTaskDto,
+  ) {
     const findOptions: any = { where: { id } };
     if (user.organisationId) {
       findOptions.where.organisationId = user.organisationId;
@@ -139,7 +143,9 @@ export class TaskService {
     const task = await this.taskRepository.preload({
       id: id,
       ...updateTaskDto,
-      organisationId: user.organisationId ? user.organisationId : existing.organisationId,
+      organisationId: user.organisationId
+        ? user.organisationId
+        : existing.organisationId,
     });
 
     if (!task) {

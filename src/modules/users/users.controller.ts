@@ -4,8 +4,10 @@ import {
   Delete,
   Param,
   ParseUUIDPipe,
-  Patch, Query,
-  UseGuards, UseInterceptors,
+  Patch,
+  Query,
+  UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { Get } from '@nestjs/common';
@@ -68,7 +70,9 @@ export class UsersController {
   @ApiBearerAuth('access-token')
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Get('organisation-users')
-  @ApiOperation({ summary: 'Get users in current organisation with pagination and search' })
+  @ApiOperation({
+    summary: 'Get users in current organisation with pagination and search',
+  })
   async getOrgUsers(
     @GetUser('organisationId') organisationId: string,
     @Query('query') query?: string,

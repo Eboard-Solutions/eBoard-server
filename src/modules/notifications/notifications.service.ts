@@ -147,7 +147,9 @@ export class NotificationsService {
     const notification = await this.notificationRepository.preload({
       id: id,
       ...updateNotificationDto,
-      organisationId: user.organisationId ? user.organisationId : existing.organisationId,
+      organisationId: user.organisationId
+        ? user.organisationId
+        : existing.organisationId,
     });
 
     if (!notification) {

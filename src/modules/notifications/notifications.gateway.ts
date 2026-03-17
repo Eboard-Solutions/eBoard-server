@@ -27,7 +27,9 @@ export class NotificationsGateway
 
   async handleConnection(client: Socket) {
     try {
-      const token = client.handshake.query.token as string || client.handshake.headers.authorization?.split(' ')[1];
+      const token =
+        (client.handshake.query.token as string) ||
+        client.handshake.headers.authorization?.split(' ')[1];
 
       if (!token) {
         this.logger.error('No token provided');

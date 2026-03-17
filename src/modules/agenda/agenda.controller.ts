@@ -7,7 +7,8 @@ import {
   Param,
   Delete,
   Query,
-  ParseUUIDPipe, HttpStatus,
+  ParseUUIDPipe,
+  HttpStatus,
 } from '@nestjs/common';
 import { AgendaService } from './agenda.service';
 import {
@@ -17,7 +18,10 @@ import {
   UpdateAgendaItemDto,
   ReorderItemsDto,
 } from './dto';
-import { GetUser, RequestWithUser } from '../auth/decorators/get-user.decorator';
+import {
+  GetUser,
+  RequestWithUser,
+} from '../auth/decorators/get-user.decorator';
 import {
   ApiBearerAuth,
   ApiTags,
@@ -59,13 +63,7 @@ export class AgendaController {
     @Query('limit') limit?: number,
     @Query('status') status?: eAGENDA_STATUS,
   ) {
-    return await this.agendaService.findAll(
-      user,
-      query,
-      status,
-      page,
-      limit
-    );
+    return await this.agendaService.findAll(user, query, status, page, limit);
   }
 
   @Get('meeting/:meetingId')
@@ -85,8 +83,8 @@ export class AgendaController {
   ) {
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success",
-      data: await this.agendaService.findOne(organisationId, agendaId)
+      message: 'success',
+      data: await this.agendaService.findOne(organisationId, agendaId),
     });
   }
 
@@ -126,10 +124,7 @@ export class AgendaController {
     @GetUser() user: RequestWithUser,
     @Param('agendaId', ParseUUIDPipe) agendaId: string,
   ) {
-    return await this.agendaService.publishAgenda(
-      user,
-      agendaId,
-    );
+    return await this.agendaService.publishAgenda(user, agendaId);
   }
 
   // ===== AGENDA ITEM ENDPOINTS =====

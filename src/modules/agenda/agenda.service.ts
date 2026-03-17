@@ -2,7 +2,8 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
-  ForbiddenException, HttpStatus,
+  ForbiddenException,
+  HttpStatus,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, FindOptionsWhere, Repository } from 'typeorm';
@@ -77,9 +78,9 @@ export class AgendaService {
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
-      message: "Success",
-      data: await this.agendaRepo.save(agenda)
-    }) ;
+      message: 'Success',
+      data: await this.agendaRepo.save(agenda),
+    });
   }
 
   // Get agenda by ID
@@ -118,8 +119,8 @@ export class AgendaService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success",
-      data: agenda
+      message: 'Success',
+      data: agenda,
     });
   }
 
@@ -129,9 +130,8 @@ export class AgendaService {
     query: string = '',
     agendaStatus?: eAGENDA_STATUS,
     page: number = 1,
-    limit: number = 10
+    limit: number = 10,
   ) {
-
     const skip = (page - 1) * limit;
 
     const queryBuilder = this.agendaRepo.createQueryBuilder('agenda');
@@ -168,10 +168,7 @@ export class AgendaService {
     }
 
     // Ordering and Pagination
-    queryBuilder
-      .orderBy('agenda.createdAt', 'DESC')
-      .take(limit)
-      .skip(skip);
+    queryBuilder.orderBy('agenda.createdAt', 'DESC').take(limit).skip(skip);
 
     const [agendas, total] = await queryBuilder.getManyAndCount();
     const totalPages = Math.ceil(total / limit);
@@ -208,8 +205,8 @@ export class AgendaService {
     Object.assign(agenda, updateDto);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success",
-      data: await this.agendaRepo.save(agenda)
+      message: 'Success',
+      data: await this.agendaRepo.save(agenda),
     });
   }
 
@@ -241,14 +238,14 @@ export class AgendaService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success"
-    })
+      message: 'Success',
+    });
   }
 
   // Publish agenda (make it available to attendees)
   async publishAgenda(
     user: RequestWithUser,
-    agendaId: string
+    agendaId: string,
   ): Promise<ResponseObject<Agenda>> {
     const agenda = await this.findOne(user.organisationId, agendaId);
 
@@ -303,8 +300,8 @@ export class AgendaService {
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
-      message: "Success",
-      data: await this.agendaRepo.save(agenda)
+      message: 'Success',
+      data: await this.agendaRepo.save(agenda),
     });
   }
 
@@ -329,8 +326,8 @@ export class AgendaService {
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
-      message: "Success",
-      data: await this.agendaItemRepo.save(item)
+      message: 'Success',
+      data: await this.agendaItemRepo.save(item),
     });
   }
 
@@ -359,8 +356,8 @@ export class AgendaService {
     Object.assign(item, updateItemDto);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success",
-      data: await this.agendaItemRepo.save(item)
+      message: 'Success',
+      data: await this.agendaItemRepo.save(item),
     });
   }
 
@@ -384,8 +381,8 @@ export class AgendaService {
     }
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success"
-    })
+      message: 'Success',
+    });
   }
 
   // Reorder agenda items
@@ -412,8 +409,8 @@ export class AgendaService {
     await Promise.all(promises);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success"
-    })
+      message: 'Success',
+    });
   }
 
   // Start agenda item (during meeting)
@@ -441,8 +438,8 @@ export class AgendaService {
     item.startedAt = new Date();
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
-      message: "Success",
-      data: await this.agendaItemRepo.save(item)
+      message: 'Success',
+      data: await this.agendaItemRepo.save(item),
     });
   }
 
@@ -467,8 +464,8 @@ export class AgendaService {
     item.completedAt = new Date();
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success",
-      data: await this.agendaItemRepo.save(item)
+      message: 'Success',
+      data: await this.agendaItemRepo.save(item),
     });
   }
 
@@ -476,13 +473,15 @@ export class AgendaService {
   async getAgendaStats(
     organisationId: string,
     agendaId: string,
-  ): Promise<ResponseObject<{
-    totalItems: number;
-    totalDuration: number;
-    completedItems: number;
-    inProgressItems: number;
-    pendingItems: number;
-  }>> {
+  ): Promise<
+    ResponseObject<{
+      totalItems: number;
+      totalDuration: number;
+      completedItems: number;
+      inProgressItems: number;
+      pendingItems: number;
+    }>
+  > {
     const agenda = await this.findOne(organisationId, agendaId);
 
     const totalItems = agenda.items.length;
@@ -500,14 +499,14 @@ export class AgendaService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success",
+      message: 'Success',
       data: {
         totalItems,
         totalDuration,
         completedItems,
         inProgressItems,
         pendingItems,
-      }
+      },
     });
   }
 }

@@ -27,7 +27,8 @@ export class SettingService {
       where: { id: orgCode },
     });
 
-    const finalSetting = setting || (await this.createInitialOrganizationSettings(orgCode));
+    const finalSetting =
+      setting || (await this.createInitialOrganizationSettings(orgCode));
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,

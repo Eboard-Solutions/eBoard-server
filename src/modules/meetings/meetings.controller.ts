@@ -8,12 +8,16 @@ import {
   Delete,
   Query,
   ParseUUIDPipe,
-  UseGuards, HttpStatus,
+  UseGuards,
+  HttpStatus,
 } from '@nestjs/common';
 import { MeetingsService } from './meetings.service';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { UpdateMeetingDto } from './dto/update-meeting.dto';
-import { GetUser, RequestWithUser } from '../auth/decorators/get-user.decorator';
+import {
+  GetUser,
+  RequestWithUser,
+} from '../auth/decorators/get-user.decorator';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Public } from '../auth/decorators/public.decorator';
 import { AddAttendeeDto, RsvpDto } from './dto';
@@ -99,8 +103,11 @@ export class MeetingsController {
   ) {
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success",
-      data: await this.meetingsService.findOneMeeting(organisationId, meetingId)
+      message: 'success',
+      data: await this.meetingsService.findOneMeeting(
+        organisationId,
+        meetingId,
+      ),
     });
   }
 

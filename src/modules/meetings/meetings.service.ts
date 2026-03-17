@@ -3,7 +3,8 @@ import {
   ConflictException,
   BadRequestException,
   NotFoundException,
-  ForbiddenException, HttpStatus,
+  ForbiddenException,
+  HttpStatus,
 } from '@nestjs/common';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { UpdateMeetingDto } from './dto/update-meeting.dto';
@@ -67,9 +68,9 @@ export class MeetingsService {
     });
 
     return new ResponseObject({
-      statusCode:HttpStatus.CREATED,
-      message: "Success",
-      data: await this.meetingRepo.save(newMeeting)
+      statusCode: HttpStatus.CREATED,
+      message: 'Success',
+      data: await this.meetingRepo.save(newMeeting),
     });
   }
 
@@ -91,10 +92,11 @@ export class MeetingsService {
     if (query) {
       queryBuilder.andWhere(
         new Brackets((qb) => {
-          qb.where('meeting.title LIKE :query', { query: `%${query}%` }).orWhere(
-            'meeting.description LIKE :query',
-            { query: `%${query}%` },
-          );
+          qb.where('meeting.title LIKE :query', {
+            query: `%${query}%`,
+          }).orWhere('meeting.description LIKE :query', {
+            query: `%${query}%`,
+          });
         }),
       );
     }
@@ -184,9 +186,9 @@ export class MeetingsService {
     }
     Object.assign(meeting, updateDto, { updatedBy: { userId: updatedBy } });
     return new ResponseObject({
-      statusCode:HttpStatus.OK,
+      statusCode: HttpStatus.OK,
       message: 'Updated successfully',
-      data: await this.meetingRepo.save(meeting)
+      data: await this.meetingRepo.save(meeting),
     });
   }
 
@@ -205,9 +207,9 @@ export class MeetingsService {
 
     meeting.meetingStatus = eMEETING_STATUS.CANCELLED;
     return new ResponseObject({
-      statusCode:HttpStatus.OK,
+      statusCode: HttpStatus.OK,
       message: 'Meeting cancelled',
-      data: await this.meetingRepo.save(meeting)
+      data: await this.meetingRepo.save(meeting),
     });
   }
 
@@ -222,9 +224,9 @@ export class MeetingsService {
 
     meeting.meetingStatus = eMEETING_STATUS.INPROGRESS;
     return new ResponseObject({
-      statusCode:HttpStatus.OK,
+      statusCode: HttpStatus.OK,
       message: 'Meeting started',
-      data: await this.meetingRepo.save(meeting)
+      data: await this.meetingRepo.save(meeting),
     });
   }
 
@@ -243,7 +245,7 @@ export class MeetingsService {
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Meeting completed successfully',
-      data: await this.meetingRepo.save(meeting)
+      data: await this.meetingRepo.save(meeting),
     });
   }
 
@@ -266,8 +268,8 @@ export class MeetingsService {
 
     await this.meetingRepo.delete(meetingId);
     return new ResponseObject({
-      statusCode:HttpStatus.OK,
-      message: 'Meeting deleted successfully'
-    })
+      statusCode: HttpStatus.OK,
+      message: 'Meeting deleted successfully',
+    });
   }
 }
