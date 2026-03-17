@@ -68,6 +68,7 @@ export const userOnboardingTemplate = (data: {
   email: string;
   tempPassword: string;
   orgName: string;
+  orgCode: string;
   loginLink: string;
 }) =>
   baseTemplate(
@@ -79,7 +80,10 @@ export const userOnboardingTemplate = (data: {
       <p><strong>Email:</strong> ${data.email}</p>
       <p><strong>Temporary Password:</strong></p>
       <p class="code">${data.tempPassword}</p>
+      <p><strong>Organisation Code:</strong></p>
+      <p class="code">${data.orgCode}</p>
       <p style="font-size: 13px; color: #d32f2f;"><strong>You will be required to change this password on first login.</strong></p>
+
     </div>
     <div style="text-align: center;">
       <a href="${data.loginLink}" class="btn">Login to eBoard</a>

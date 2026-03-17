@@ -229,6 +229,7 @@ export class EmailService {
       email: string;
       tempPassword: string;
       orgName: string;
+      orgCode: string;
     },
   ): Promise<void> {
     await this.sendEmail(
