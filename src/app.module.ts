@@ -22,11 +22,14 @@ import { OverviewModule } from './modules/overview/overiew.module';
 import { PollModule } from './modules/polls/poll.module';
 import { SettingModule } from './modules/settings/setting.module';
 
-import { KeepAliveModule } from './common/utils/keep-alive.module';
+// import { KeepAliveModule } from './common/utils/keep-alive.module';
 import { DatabaseService } from './config/database/database.service';
 import { MinutesModule } from './modules/minutes/minutes.module';
 import { AgendaModule } from './modules/agenda/agenda.module';
 import { EmailModule } from './modules/email/email.module';
+import { LogsModule } from './modules/logs/logs.module';
+import { AppService } from './app.service';
+import { HealthModule } from './modules/health/health.module';
 @Module({
   imports: [
     ThrottlerModule.forRoot([
@@ -66,10 +69,12 @@ import { EmailModule } from './modules/email/email.module';
     MeetingsModule,
     CustomRolesModule,
     AdminModule,
-    KeepAliveModule,
+    // KeepAliveModule,
     MinutesModule,
     AgendaModule,
     EmailModule,
+    LogsModule,
+    HealthModule,
     // AuditModule,
   ],
   controllers: [AdminController, AppController],
@@ -83,6 +88,7 @@ import { EmailModule } from './modules/email/email.module';
       useClass: RolesGuard,
     },
     DatabaseService,
+    AppService,
   ],
 })
 export class AppModule {}

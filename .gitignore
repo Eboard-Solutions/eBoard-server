@@ -14,7 +14,7 @@ package-lock.json?          # keep if you prefer to commit, remove this line to 
 .npmignore
 
 # Logs
-logs/
+# logs/
 *.log
 *.log.*
 debug.log

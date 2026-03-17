@@ -108,7 +108,7 @@ export class EmailService {
       orgName: string;
     },
   ): Promise<void> {
-    const activationLink = `${this.frontendUrl}/activate?token=${data.activationToken}`;
+    const activationLink = `${this.frontendUrl}/auth/activate?token=${data.activationToken}`;
 
     await this.sendEmail(
       [to],
@@ -237,7 +237,7 @@ export class EmailService {
       'Welcome to eBoard - Your Account is ready',
       userOnboardingTemplate({
         ...data,
-        loginLink: `${this.frontendUrl}/login`,
+        loginLink: `${this.frontendUrl}/auth/signin`,
       }),
     );
   }

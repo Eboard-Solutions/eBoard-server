@@ -39,7 +39,7 @@ export const orgApprovedTemplate = (data: {
       <p style="font-size: 13px;">Use this code to invite team members to your organisation.</p>
     </div>
     <div style="text-align: center;">
-      <a href="${process.env.FRONTEND_URL || 'http://localhost:4200'}/login" class="btn">Get Started</a>
+      <a href="${process.env.FRONTEND_URL || 'http://localhost:4200'}/auth/signin" class="btn">Get Started</a>
     </div>
   `,
     `Organisation ${data.orgName} approved`,
