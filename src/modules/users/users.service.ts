@@ -103,15 +103,18 @@ export class UsersService {
     const existingSuperAdmin = await this.userRepository.findOne({
       where: {
         email: dto.email,
-        role: eROLE.SUPER_ADMIN,
       },
     });
 
     if (existingSuperAdmin) {
+      if (existingSuperAdmin.role === eROLE.SUPER_ADMIN) {
+        throw new ConflictException(
+          'Super Admin with this email already exists',
+        );
+      }
       throw new ConflictException('Super Admin already exists');
     }
-
-    if (!dto.password) {
+    if (!dto.password || dto.password.trim() === '') {
       throw new BadRequestException('Password is required for Super Admin');
     }
 
@@ -144,6 +147,10 @@ export class UsersService {
       });
     } catch (error) {
       await queryRunner.rollbackTransaction();
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+      if (error?.code === '23505') {
+        throw new ConflictException('User with this email already exists');
+      }
       const message = error instanceof Error ? error.message : 'Unknown error';
       throw new BadRequestException('Error creating Super Admin: ' + message);
     } finally {

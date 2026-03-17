@@ -23,13 +23,19 @@ export class CreateTaskDto {
   @IsString()
   description?: string;
 
-  @ApiProperty({ enum: TaskStatus, default: TaskStatus.TODO })
+  // FIX 1: Added @IsOptional() so class-validator skips the @IsEnum check
+  // when the field is absent. The class-level default (= TaskStatus.TODO)
+  // only applies after validation passes — it does NOT prevent validation
+  // from running on an undefined value, which is why the 400 was thrown.
+  @ApiProperty({ enum: TaskStatus, default: TaskStatus.TODO, required: false })
+  @IsOptional()
   @IsEnum(TaskStatus)
-  status: TaskStatus = TaskStatus.TODO;
+  status?: TaskStatus = TaskStatus.TODO;
 
-  @ApiProperty({ enum: TaskPriority, default: TaskPriority.MEDIUM })
+  @ApiProperty({ enum: TaskPriority, default: TaskPriority.MEDIUM, required: false })
+  @IsOptional()
   @IsEnum(TaskPriority)
-  priority: TaskPriority = TaskPriority.MEDIUM;
+  priority?: TaskPriority = TaskPriority.MEDIUM;
 
   @ApiProperty({ example: 'assignee-uuid' })
   @IsString()
@@ -46,8 +52,14 @@ export class CreateTaskDto {
   @IsString()
   meetingId?: string;
 
-  @ApiProperty({ example: 'creator-uuid' })
-  @IsString()
-  @IsNotEmpty()
-  createdBy?: string;
+  // FIX 2: Removed createdBy entirely from the DTO.
+  // The TaskService already sets createdBy: user.userId from the JWT via
+  // @GetUser() — sending it from the frontend is redundant and the
+  // @IsNotEmpty() decorator caused a 400 whenever the frontend omitted it
+  // (which it always should, since it's a server-side concern).
+  //
+  // If you need to keep this field for any reason, change it to:
+  //   @IsOptional()
+  //   @IsString()
+  //   createdBy?: string;
 }

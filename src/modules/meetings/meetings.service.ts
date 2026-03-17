@@ -28,7 +28,10 @@ export class MeetingsService {
     creator: string,
   ): Promise<ResponseObject<Meeting>> {
     //1. validate time ordering
-    const dateStr= typeof createDto.date === 'string' ? createDto.date.split('T')[0] : new Date(createDto.date).toISOString().split('T')[0];
+    const dateStr =
+      typeof createDto.date === 'string'
+        ? createDto.date.split('T')[0]
+        : new Date(createDto.date).toISOString().split('T')[0];
 
     const start = new Date(`${dateStr}T${createDto.startTime}`);
     const end = new Date(`${dateStr}T${createDto.endTime}`);
@@ -154,10 +157,17 @@ export class MeetingsService {
     //validate time if being updated
     if (updateDto.startTime || updateDto.endTime) {
       const dateToUse = updateDto.date || meeting.startTime;
-      const dateStr= typeof dateToUse === 'string' ? dateToUse.split('T')[0] : new Date(dateToUse).toISOString().split('T')[0];
+      const dateStr =
+        typeof dateToUse === 'string'
+          ? dateToUse.split('T')[0]
+          : new Date(dateToUse).toISOString().split('T')[0];
 
-      const start = new Date(`${dateStr}T${updateDto.startTime || meeting.startTime}`);
-      const end = new Date(`${dateStr}T${updateDto.endTime || meeting.endTime}`);
+      const start = new Date(
+        `${dateStr}T${updateDto.startTime || meeting.startTime}`,
+      );
+      const end = new Date(
+        `${dateStr}T${updateDto.endTime || meeting.endTime}`,
+      );
 
       if (end <= start) {
         throw new BadRequestException('End time must be after start time');

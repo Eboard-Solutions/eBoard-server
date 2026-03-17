@@ -32,33 +32,41 @@ export class DocumentService {
     const limit = 10;
     const skip = (page - 1) * limit;
 
-    const queryBuilder = this.documentRepository.createQueryBuilder('document');
+    const qb = this.documentRepository
+      .createQueryBuilder('document')
+      // Explicitly select all fields including those marked select:false
+      // so that organisationId WHERE clause works and version/uploadedBy
+      // are available in the response.
+      .addSelect('document.organisationId')
+      .addSelect('document.uploadedBy')
+      .addSelect('document.version')
+      .addSelect('document.createdAt');
 
-    console.log(user)
-
+    // Scope to the org admin's organisation — every member of the same org
+    // can see all documents belonging to that org.
     if (user.organisationId) {
-      queryBuilder.where('document.organisationId = :organisationId', {
+      qb.where('document.organisationId = :organisationId', {
         organisationId: user.organisationId,
       });
     }
 
     if (query) {
-      queryBuilder.andWhere(
-        new Brackets((qb) => {
-          qb.where('document.title LIKE :query', {
-            query: `%${query}%`,
-          }).orWhere('document.fileName LIKE :query', { query: `%${query}%` });
+      qb.andWhere(
+        new Brackets((inner) => {
+          inner
+            .where('document.title ILIKE :query', { query: `%${query}%` })
+            .orWhere('document.fileName ILIKE :query', { query: `%${query}%` });
         }),
       );
     }
 
     if (level && level !== 'All') {
-      queryBuilder.andWhere('document.accessLevel = :level', {
+      qb.andWhere('document.accessLevel = :level', {
         level: level.toUpperCase(),
       });
     }
 
-    queryBuilder.orderBy('document.createdAt', 'DESC').take(limit).skip(skip);
+    qb.orderBy('document.createdAt', 'DESC').take(limit).skip(skip);
 
     const [documents, total] = await queryBuilder.getManyAndCount();
     const totalPages = Math.ceil(total / limit);
@@ -94,12 +102,21 @@ export class DocumentService {
     try {
       const document = this.documentRepository.create({
         ...dto,
+        // Always overwrite file fields from the actual uploaded file —
+        // values sent in the DTO are placeholders only.
         fileUrl: result.url,
-        fileName: result.fileName,
+        fileName: result.fileName ?? file.originalname,
         fileSize: file.size,
         fileType: file.mimetype,
         organisationId: user.organisationId,
+        // uploadedBy comes from the JWT, not the DTO
         uploadedBy: user.userId,
+        // uploadedByName: pulled from JWT payload role field as fallback;
+        // ideally the JWT payload should include the user's display name.
+        // For now we use email or a role label so the field is never blank.
+        uploadedByName: (user as any).firstName
+          ? `${(user as any).firstName} ${(user as any).lastName ?? ''}`.trim()
+          : ((user as any).email ?? user.role ?? 'Unknown'),
         version: 1,
       });
 
@@ -119,12 +136,17 @@ export class DocumentService {
   }
 
   async findOne(user: RequestWithUser, id: string) {
-    const document = await this.documentRepository.findOne({
-      where: {
-        id: id,
+    const document = await this.documentRepository
+      .createQueryBuilder('document')
+      .addSelect('document.organisationId')
+      .addSelect('document.uploadedBy')
+      .addSelect('document.version')
+      .addSelect('document.createdAt')
+      .where('document.id = :id', { id })
+      .andWhere('document.organisationId = :organisationId', {
         organisationId: user.organisationId,
-      },
-    });
+      })
+      .getOne();
 
     if (!document) {
       throw new NotFoundException(`Document with ID ${id} not found`);
@@ -141,14 +163,20 @@ export class DocumentService {
     user: RequestWithUser,
     id: string,
     updateDto: UpdateDocumentDto,
-    file?: any,
+    file?: Express.Multer.File,
   ) {
-    const existingDocument = await this.documentRepository.findOne({
-      where: {
-        id: id,
+    // Org admins can update any document in their organisation,
+    // not just their own — scope by organisationId only.
+    const existingDocument = await this.documentRepository
+      .createQueryBuilder('document')
+      .addSelect('document.organisationId')
+      .addSelect('document.uploadedBy')
+      .addSelect('document.version')
+      .where('document.id = :id', { id })
+      .andWhere('document.organisationId = :organisationId', {
         organisationId: user.organisationId,
-      },
-    });
+      })
+      .getOne();
 
     if (!existingDocument) {
       throw new NotFoundException(`Document with ID ${id} not found`);
@@ -166,14 +194,14 @@ export class DocumentService {
       }
 
       updateDto.fileUrl = storageResult.url;
-      updateDto.fileName = storageResult.fileName;
+      updateDto.fileName = storageResult.fileName ?? file.originalname;
       updateDto.fileSize = file.size;
       updateDto.fileType = file.mimetype;
       updateDto.version = (existingDocument.version || 1) + 1;
     }
 
     const updatedDocument = await this.documentRepository.preload({
-      id: id,
+      id,
       organisationId: user.organisationId,
       ...updateDto,
     });
@@ -192,14 +220,29 @@ export class DocumentService {
   }
 
   async remove(user: RequestWithUser, id: string) {
-    const response = await this.findOne(user, id);
-    const deleted = await this.documentRepository.remove(response.data!);
+    // Org admins can delete any document in their organisation
+    const document = await this.documentRepository
+      .createQueryBuilder('document')
+      .addSelect('document.organisationId')
+      .addSelect('document.uploadedBy')
+      .where('document.id = :id', { id })
+      .andWhere('document.organisationId = :organisationId', {
+        organisationId: user.organisationId,
+      })
+      .getOne();
 
-    if (deleted.fileUrl) {
-      await this.storageService.deleteFile(deleted.fileUrl);
+    if (!document) {
+      throw new NotFoundException('Document not found or already deleted');
     }
 
-    return new ResponseObject({
+    const fileUrl = document.fileUrl;
+    const deleted = await this.documentRepository.remove(document);
+
+    if (fileUrl) {
+      await this.storageService.deleteFile(fileUrl);
+    }
+
+    return {
       statusCode: HttpStatus.OK,
       message: 'Document deleted successfully',
       data: deleted,
@@ -211,22 +254,27 @@ export class DocumentService {
       throw new BadRequestException('No IDs provided for deletion');
     }
 
-    const documentsToRemove = await this.documentRepository.find({
-      where: {
-        id: In(ids),
+    // Scope to org — admins can bulk-delete any docs in their organisation
+    const documentsToRemove = await this.documentRepository
+      .createQueryBuilder('document')
+      .addSelect('document.organisationId')
+      .addSelect('document.uploadedBy')
+      .where('document.id IN (:...ids)', { ids })
+      .andWhere('document.organisationId = :organisationId', {
         organisationId: user.organisationId,
-      },
-    });
+      })
+      .getMany();
 
     if (documentsToRemove.length === 0) {
       throw new NotFoundException('No documents found with the provided IDs');
     }
 
-    const deletedItems = await this.documentRepository.remove(documentsToRemove);
-
     const fileUrls = documentsToRemove
       .map((doc) => doc.fileUrl)
       .filter((url) => !!url);
+
+    const deletedItems =
+      await this.documentRepository.remove(documentsToRemove);
 
     if (fileUrls.length > 0) {
       await this.storageService.deleteFiles(fileUrls);
