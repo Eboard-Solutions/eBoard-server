@@ -5,7 +5,6 @@ import {
   JoinColumn,
   ManyToOne,
   OneToMany,
-  OneToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { eROLE } from '../../../common/enums/role.enums';
@@ -99,14 +98,6 @@ export class User {
     foreignKeyConstraintName: 'fk_users_organisation',
   })
   organisation: Organisation;
-
-  @OneToOne(() => Organisation, { nullable: true })
-  @JoinColumn({
-    name: 'organisationId',
-    referencedColumnName: 'organisationId',
-    foreignKeyConstraintName: 'fk_users_organisation_orgcode',
-  })
-  orgCode: Organisation | null;
 
   @OneToMany(() => Meeting, (meeting) => meeting.creator)
   meetings: Meeting[];
