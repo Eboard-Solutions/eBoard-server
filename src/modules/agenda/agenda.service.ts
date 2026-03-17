@@ -2,10 +2,10 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
-  ForbiddenException,
+  ForbiddenException, HttpStatus,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, Repository } from 'typeorm';
+import { Brackets, FindOptionsWhere, Repository } from 'typeorm';
 import { Agenda, AgendaItem } from './entities';
 import { Meeting } from '../meetings/entities/meeting.entity';
 import { eAGENDA_STATUS } from 'src/common/enums/meeting.enum';
@@ -17,6 +17,11 @@ import {
   ReorderItemsDto,
 } from './dto';
 import { EmailService } from '../email/email.service';
+import { ResponseObject } from '../../common/api-response.model';
+import { RequestWithUser } from '../auth/decorators/get-user.decorator';
+import { NotificationCategory } from '../../common/enums/notification-category.enum';
+import { NotificationPriority } from '../../common/enums/notification-priority.enum';
+import { NotificationsService } from '../notifications/notifications.service';
 // import { eMEETING_STATUS } from 'src/common/enums/meeting.enum';
 
 @Injectable()
@@ -29,6 +34,7 @@ export class AgendaService {
     @InjectRepository(Meeting)
     private meetingRepo: Repository<Meeting>,
     private readonly emailService: EmailService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   // Create new agenda for a meeting
@@ -36,7 +42,7 @@ export class AgendaService {
     organisationId: string,
     userId: string,
     createDto: CreateAgendaDto,
-  ): Promise<Agenda> {
+  ): Promise<ResponseObject<Agenda>> {
     const meeting = await this.meetingRepo.findOne({
       where: {
         meetingId: createDto.meetingId,
@@ -69,7 +75,11 @@ export class AgendaService {
       agendaStatus: eAGENDA_STATUS.DRAFT,
     });
 
-    return await this.agendaRepo.save(agenda);
+    return new ResponseObject({
+      statusCode: HttpStatus.CREATED,
+      message: "Success",
+      data: await this.agendaRepo.save(agenda)
+    }) ;
   }
 
   // Get agenda by ID
@@ -93,7 +103,7 @@ export class AgendaService {
   async findByMeeting(
     organisationId: string,
     meetingId: string,
-  ): Promise<Agenda> {
+  ): Promise<ResponseObject<Agenda>> {
     const agenda = await this.agendaRepo.findOne({
       where: { meetingId, organisationId },
       relations: ['meeting', 'creator', 'items', 'items.presenter'],
@@ -106,38 +116,77 @@ export class AgendaService {
       throw new NotFoundException('Agenda not found for this meeting');
     }
 
-    return agenda;
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "Success",
+      data: agenda
+    });
   }
 
   // List all agendas for organization
   async findAll(
-    organisationId: string,
-    page = 1,
-    limit = 10,
+    user: RequestWithUser,
+    query: string = '',
     agendaStatus?: eAGENDA_STATUS,
-  ): Promise<{ data: Agenda[]; meta: any }> {
-    const where: FindOptionsWhere<Agenda> = { organisationId };
-    if (agendaStatus) {
-      where.agendaStatus = agendaStatus;
+    page: number = 1,
+    limit: number = 10
+  ) {
+
+    const skip = (page - 1) * limit;
+
+    const queryBuilder = this.agendaRepo.createQueryBuilder('agenda');
+
+    // Relations
+    queryBuilder
+      .leftJoinAndSelect('agenda.meeting', 'meeting')
+      .leftJoinAndSelect('agenda.creator', 'creator');
+
+    // Organisation Filter
+    if (user.organisationId) {
+      queryBuilder.where('agenda.organisationId = :organisationId', {
+        organisationId: user.organisationId,
+      });
     }
 
-    const [data, total] = await this.agendaRepo.findAndCount({
-      where,
-      relations: ['meeting', 'creator'],
-      skip: (page - 1) * limit,
-      take: limit,
-      order: { createdAt: 'DESC' },
-    });
+    // Search Filter
+    if (query) {
+      const searchFilter = new Brackets((qb) => {
+        qb.where('agenda.title ILIKE :query', {
+          query: `%${query}%`,
+        }).orWhere('agenda.description ILIKE :query', { query: `%${query}%` });
+      });
+      user.organisationId
+        ? queryBuilder.andWhere(searchFilter)
+        : queryBuilder.where(searchFilter);
+    }
 
-    return {
-      data,
-      meta: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit),
+    // Status Filter
+    if (agendaStatus) {
+      queryBuilder.andWhere('agenda.agendaStatus = :agendaStatus', {
+        agendaStatus,
+      });
+    }
+
+    // Ordering and Pagination
+    queryBuilder
+      .orderBy('agenda.createdAt', 'DESC')
+      .take(limit)
+      .skip(skip);
+
+    const [agendas, total] = await queryBuilder.getManyAndCount();
+    const totalPages = Math.ceil(total / limit);
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Agendas retrieved successfully',
+      data: agendas,
+      pageInfo: {
+        totalRecords: total,
+        totalPages: totalPages,
+        currentPage: page,
+        isLast: page >= totalPages,
       },
-    };
+    });
   }
 
   // Update agenda
@@ -146,7 +195,7 @@ export class AgendaService {
     agendaId: string,
     userId: string,
     updateDto: UpdateAgendaDto,
-  ): Promise<Agenda> {
+  ): Promise<ResponseObject<Agenda>> {
     const agenda = await this.findOne(organisationId, agendaId);
 
     // Cannot edit published agendas
@@ -157,7 +206,11 @@ export class AgendaService {
     }
 
     Object.assign(agenda, updateDto);
-    return await this.agendaRepo.save(agenda);
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "Success",
+      data: await this.agendaRepo.save(agenda)
+    });
   }
 
   // Delete agenda
@@ -165,7 +218,7 @@ export class AgendaService {
     organisationId: string,
     agendaId: string,
     userId: string,
-  ): Promise<void> {
+  ): Promise<ResponseObject<void>> {
     const agenda = await this.findOne(organisationId, agendaId);
 
     // Only creator or admin can delete
@@ -185,15 +238,19 @@ export class AgendaService {
     }
 
     await this.agendaRepo.delete(agendaId);
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "Success"
+    })
   }
 
   // Publish agenda (make it available to attendees)
   async publishAgenda(
-    organisationId: string,
-    agendaId: string,
-    userId: string,
-  ): Promise<Agenda> {
-    const agenda = await this.findOne(organisationId, agendaId);
+    user: RequestWithUser,
+    agendaId: string
+  ): Promise<ResponseObject<Agenda>> {
+    const agenda = await this.findOne(user.organisationId, agendaId);
 
     if (agenda.agendaStatus !== eAGENDA_STATUS.DRAFT) {
       throw new BadRequestException('Only draft agendas can be published');
@@ -201,7 +258,7 @@ export class AgendaService {
 
     agenda.agendaStatus = eAGENDA_STATUS.PUBLISHED;
     agenda.publishedAt = new Date();
-    agenda.publishedBy = userId;
+    agenda.publishedBy = user.userId;
 
     // TODO: Send notifications to attendees
     const meeting = await this.meetingRepo.findOne({
@@ -226,9 +283,29 @@ export class AgendaService {
         .catch((err) =>
           console.error('Failed to send agenda published email:', err),
         );
+
+      for (const attendee of meeting.attendees) {
+        await this.notificationsService.create(user, {
+          title: 'Meeting Agenda Published',
+          message: `The agenda for the meeting "${meeting.title}" has been published.`,
+          category: NotificationCategory.SYSTEM,
+          priority: NotificationPriority.NORMAL,
+          recipientId: attendee.userId,
+          senderId: user.userId,
+          senderName: user.email,
+          type: 'AGENDA_PUBLISHED',
+          content: agenda.title,
+          isRead: false,
+          targetRoute: `/meetings/${meeting.meetingId}/agenda`,
+        });
+      }
     }
 
-    return await this.agendaRepo.save(agenda);
+    return new ResponseObject({
+      statusCode: HttpStatus.CREATED,
+      message: "Success",
+      data: await this.agendaRepo.save(agenda)
+    });
   }
 
   // Add agenda item
@@ -237,7 +314,7 @@ export class AgendaService {
     agendaId: string,
     userId: string,
     createItemDto: CreateAgendaItemDto,
-  ): Promise<AgendaItem> {
+  ): Promise<ResponseObject<AgendaItem>> {
     const agenda = await this.findOne(organisationId, agendaId);
 
     // Cannot edit published agendas
@@ -250,7 +327,11 @@ export class AgendaService {
       agendaId,
     });
 
-    return await this.agendaItemRepo.save(item);
+    return new ResponseObject({
+      statusCode: HttpStatus.CREATED,
+      message: "Success",
+      data: await this.agendaItemRepo.save(item)
+    });
   }
 
   // Update agenda item
@@ -260,7 +341,7 @@ export class AgendaService {
     itemId: string,
     userId: string,
     updateItemDto: UpdateAgendaItemDto,
-  ): Promise<AgendaItem> {
+  ): Promise<ResponseObject<AgendaItem>> {
     const agenda = await this.findOne(organisationId, agendaId);
 
     if (agenda.agendaStatus === eAGENDA_STATUS.PUBLISHED) {
@@ -276,7 +357,11 @@ export class AgendaService {
     }
 
     Object.assign(item, updateItemDto);
-    return await this.agendaItemRepo.save(item);
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "Success",
+      data: await this.agendaItemRepo.save(item)
+    });
   }
 
   // Delete agenda item
@@ -285,7 +370,7 @@ export class AgendaService {
     agendaId: string,
     itemId: string,
     // userId: string,
-  ): Promise<void> {
+  ): Promise<ResponseObject<void>> {
     const agenda = await this.findOne(organisationId, agendaId);
 
     if (agenda.agendaStatus === eAGENDA_STATUS.PUBLISHED) {
@@ -297,6 +382,10 @@ export class AgendaService {
     if (result.affected === 0) {
       throw new NotFoundException('Agenda item not found');
     }
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "Success"
+    })
   }
 
   // Reorder agenda items
@@ -305,7 +394,7 @@ export class AgendaService {
     agendaId: string,
     userId: string,
     reorderDto: ReorderItemsDto,
-  ): Promise<void> {
+  ): Promise<ResponseObject<void>> {
     const agenda = await this.findOne(organisationId, agendaId);
 
     if (agenda.agendaStatus === eAGENDA_STATUS.PUBLISHED) {
@@ -321,6 +410,10 @@ export class AgendaService {
     );
 
     await Promise.all(promises);
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "Success"
+    })
   }
 
   // Start agenda item (during meeting)
@@ -328,7 +421,7 @@ export class AgendaService {
     organisationId: string,
     agendaId: string,
     itemId: string,
-  ): Promise<AgendaItem> {
+  ): Promise<ResponseObject<AgendaItem>> {
     const agenda = await this.findOne(organisationId, agendaId);
 
     if (agenda.agendaStatus !== eAGENDA_STATUS.IN_PROGRESS) {
@@ -346,7 +439,11 @@ export class AgendaService {
     }
 
     item.startedAt = new Date();
-    return await this.agendaItemRepo.save(item);
+    return new ResponseObject({
+      statusCode: HttpStatus.CREATED,
+      message: "Success",
+      data: await this.agendaItemRepo.save(item)
+    });
   }
 
   // Complete agenda item (during meeting)
@@ -354,7 +451,7 @@ export class AgendaService {
     organisationId: string,
     agendaId: string,
     itemId: string,
-  ): Promise<AgendaItem> {
+  ): Promise<ResponseObject<AgendaItem>> {
     const item = await this.agendaItemRepo.findOne({
       where: { itemId, agendaId },
     });
@@ -368,20 +465,24 @@ export class AgendaService {
     }
 
     item.completedAt = new Date();
-    return await this.agendaItemRepo.save(item);
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "Success",
+      data: await this.agendaItemRepo.save(item)
+    });
   }
 
   // Get agenda statistics
   async getAgendaStats(
     organisationId: string,
     agendaId: string,
-  ): Promise<{
+  ): Promise<ResponseObject<{
     totalItems: number;
     totalDuration: number;
     completedItems: number;
     inProgressItems: number;
     pendingItems: number;
-  }> {
+  }>> {
     const agenda = await this.findOne(organisationId, agendaId);
 
     const totalItems = agenda.items.length;
@@ -397,12 +498,16 @@ export class AgendaService {
     ).length;
     const pendingItems = agenda.items.filter((item) => !item.startedAt).length;
 
-    return {
-      totalItems,
-      totalDuration,
-      completedItems,
-      inProgressItems,
-      pendingItems,
-    };
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "Success",
+      data: {
+        totalItems,
+        totalDuration,
+        completedItems,
+        inProgressItems,
+        pendingItems,
+      }
+    });
   }
 }

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,12 +10,17 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, In, Repository } from 'typeorm';
 import { TaskEntity } from './entities/task.entity';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
+import { ResponseObject } from '../../common/api-response.model';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationCategory } from 'src/common/enums/notification-category.enum';
+import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
 
 @Injectable()
 export class TaskService {
   constructor(
     @InjectRepository(TaskEntity)
     private readonly taskRepository: Repository<TaskEntity>,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async findAll(
@@ -55,16 +61,19 @@ export class TaskService {
     queryBuilder.orderBy('task.createdAt', 'DESC').take(limit).skip(skip);
 
     const [tasks, total] = await queryBuilder.getManyAndCount();
+    const totalPages = Math.ceil(total / limit);
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Tasks retrieved successfully',
-      statusCode: 200,
       data: tasks,
-      pageSize: limit,
-      totalRecords: total,
-      totalPages: Math.ceil(total / limit),
-      currentPage: page,
-    };
+      pageInfo: {
+        totalRecords: total,
+        totalPages: totalPages,
+        currentPage: page,
+        isLast: page >= totalPages,
+      },
+    });
   }
 
   async create(user: RequestWithUser, dto: CreateTaskDto) {
@@ -76,10 +85,25 @@ export class TaskService {
 
     const saved = await this.taskRepository.save(task);
 
-    return {
+    await this.notificationsService.create(user, {
+      title: 'New Task Assigned',
+      message: `You have been assigned a new task: ${saved.title}`,
+      category: NotificationCategory.SYSTEM,
+      priority: NotificationPriority.NORMAL,
+      recipientId: saved.assigneeId,
+      senderId: user.userId,
+      senderName: 'System',
+      type: 'TASK_ASSIGNMENT',
+      content: saved.description || '',
+      isRead: false,
+      targetRoute: `/tasks/${saved.id}`,
+    });
+
+    return new ResponseObject({
+      statusCode: HttpStatus.CREATED,
       message: 'Task saved successfully',
       data: saved,
-    };
+    });
   }
 
   async findOne(user: RequestWithUser, id: string) {
@@ -94,16 +118,14 @@ export class TaskService {
       throw new NotFoundException(`Task with ID ${id} not found`);
     }
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Task retrieved successfully',
       data: task,
-    };
+    });
   }
 
-  async update(
-    user: RequestWithUser,
-    id: string,
-    updateTaskDto: UpdateTaskDto,
-  ) {
+  async update(user: RequestWithUser, id: string, updateTaskDto: UpdateTaskDto) {
     const findOptions: any = { where: { id } };
     if (user.organisationId) {
       findOptions.where.organisationId = user.organisationId;
@@ -114,35 +136,50 @@ export class TaskService {
       throw new NotFoundException(`Task with ID ${id} not found`);
     }
 
-    const preloadOptions: any = {
+    const task = await this.taskRepository.preload({
       id: id,
       ...updateTaskDto,
-    };
-    if (user.organisationId) {
-      preloadOptions.organisationId = user.organisationId;
-    }
-
-    const task = await this.taskRepository.preload(preloadOptions);
+      organisationId: user.organisationId ? user.organisationId : existing.organisationId,
+    });
 
     if (!task) {
       throw new BadRequestException('Failed to update task');
     }
 
     const saved = await this.taskRepository.save(task);
-    return {
+
+    if (updateTaskDto.status && updateTaskDto.status !== existing.status) {
+      await this.notificationsService.create(user, {
+        title: 'Task Status Updated',
+        message: `Task "${saved.title}" is now ${saved.status}`,
+        category: NotificationCategory.SYSTEM,
+        priority: NotificationPriority.NORMAL,
+        recipientId: saved.createdBy,
+        senderId: user.userId,
+        senderName: 'System',
+        type: 'TASK_UPDATE',
+        content: `Status changed to ${saved.status}`,
+        isRead: false,
+        targetRoute: `/tasks/${saved.id}`,
+      });
+    }
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Task updated successfully',
       data: saved,
-    };
+    });
   }
 
   async remove(user: RequestWithUser, id: string) {
-    const taskResponse = await this.findOne(user, id);
-    const deleted = await this.taskRepository.remove(taskResponse.data);
+    const response = await this.findOne(user, id);
+    const deleted = await this.taskRepository.remove(response.data!);
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Task deleted successfully',
       data: deleted,
-    };
+    });
   }
 
   async removeMany(user: RequestWithUser, ids: string[]) {
@@ -163,9 +200,10 @@ export class TaskService {
 
     const deletedItems = await this.taskRepository.remove(tasksToRemove);
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: `${deletedItems.length} tasks deleted successfully`,
       data: deletedItems,
-    };
+    });
   }
 }

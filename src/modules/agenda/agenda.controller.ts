@@ -7,7 +7,7 @@ import {
   Param,
   Delete,
   Query,
-  ParseUUIDPipe,
+  ParseUUIDPipe, HttpStatus,
 } from '@nestjs/common';
 import { AgendaService } from './agenda.service';
 import {
@@ -17,7 +17,7 @@ import {
   UpdateAgendaItemDto,
   ReorderItemsDto,
 } from './dto';
-import { GetUser } from '../auth/decorators/get-user.decorator';
+import { GetUser, RequestWithUser } from '../auth/decorators/get-user.decorator';
 import {
   ApiBearerAuth,
   ApiTags,
@@ -25,6 +25,7 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 import { eAGENDA_STATUS } from '../../common/enums/meeting.enum';
+import { ResponseObject } from '../../common/api-response.model';
 
 @ApiTags('Agenda')
 @ApiBearerAuth('access-token')
@@ -52,16 +53,18 @@ export class AgendaController {
   @ApiQuery({ name: 'limit', required: false, type: Number })
   @ApiQuery({ name: 'status', required: false, enum: eAGENDA_STATUS })
   async findAll(
-    @GetUser('organisationId') organisationId: string,
+    @GetUser() user: RequestWithUser,
     @Query('page') page?: number,
+    @Query('query') query?: string,
     @Query('limit') limit?: number,
     @Query('status') status?: eAGENDA_STATUS,
   ) {
     return await this.agendaService.findAll(
-      organisationId,
-      page,
-      limit,
+      user,
+      query,
       status,
+      page,
+      limit
     );
   }
 
@@ -80,7 +83,11 @@ export class AgendaController {
     @GetUser('organisationId') organisationId: string,
     @Param('agendaId', ParseUUIDPipe) agendaId: string,
   ) {
-    return await this.agendaService.findOne(organisationId, agendaId);
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "success",
+      data: await this.agendaService.findOne(organisationId, agendaId)
+    });
   }
 
   @Patch(':agendaId')
@@ -116,14 +123,12 @@ export class AgendaController {
   @Post(':agendaId/publish')
   @ApiOperation({ summary: 'Publish agenda' })
   async publish(
-    @GetUser('organisationId') organisationId: string,
-    @GetUser('userId') userId: string,
+    @GetUser() user: RequestWithUser,
     @Param('agendaId', ParseUUIDPipe) agendaId: string,
   ) {
     return await this.agendaService.publishAgenda(
-      organisationId,
+      user,
       agendaId,
-      userId,
     );
   }
 

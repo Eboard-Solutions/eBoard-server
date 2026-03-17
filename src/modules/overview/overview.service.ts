@@ -1,20 +1,21 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { FinanceData } from './models/finance-data.model';
 import { BudgetStatus } from 'src/common/enums/budget-status.enum';
 import { DashboardStats } from './models/dashboard-stats.model';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
+import { ResponseObject } from '../../common/api-response.model';
 
 @Injectable()
 export class OverviewService {
   constructor() {}
 
-  async getFinanceData(user: RequestWithUser): Promise<FinanceData> {
-    return {
+  async getFinanceData(user: RequestWithUser) {
+    const data: FinanceData = {
       budget: {
         total: {
           label: 'Total Budget',
           amount: 5000000,
-          subtext: `Fiscal Year 2026 - Org: ${user.organisationId || 'Global'}`,
+          subtext: `Fiscal Year 2026`,
         },
         spent: {
           label: 'Total Spent',
@@ -34,10 +35,16 @@ export class OverviewService {
       },
       recentExpenses: [],
     };
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Finance data retrieved successfully',
+      data: data,
+    });
   }
 
-  async getDashboardStats(user: RequestWithUser): Promise<DashboardStats> {
-    return {
+  async getDashboardStats(user: RequestWithUser) {
+    const data: DashboardStats = {
       upcomingMeetings: [],
       openTasks: [],
       activePolls: [],
@@ -52,5 +59,11 @@ export class OverviewService {
         { month: 'Feb', value: 92 },
       ],
     };
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Dashboard statistics retrieved successfully',
+      data: data,
+    });
   }
 }

@@ -1,5 +1,5 @@
 import {
-  BadRequestException,
+  BadRequestException, HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -14,6 +14,11 @@ import {
 } from 'src/common/enums/meeting.enum';
 import { RsvpDto } from './dto';
 import { EmailService } from '../email/email.service';
+import { ResponseObject } from '../../common/api-response.model';
+import { NotificationsService } from '../notifications/notifications.service';
+import { RequestWithUser } from '../auth/decorators/get-user.decorator';
+import { NotificationPriority } from '../../common/enums/notification-priority.enum';
+import { NotificationCategory } from '../../common/enums/notification-category.enum';
 
 @Injectable()
 export class MeetingAttendeeService {
@@ -23,15 +28,16 @@ export class MeetingAttendeeService {
     @InjectRepository(Meeting) private meetingRepo: Repository<Meeting>,
     @InjectRepository(User) private userRepo: Repository<User>,
     private readonly emailService: EmailService,
+    private readonly notificationsService: NotificationsService,
   ) {}
   //add attendees to meeting (Admin/secretary function)
   async addAttendees(
-    organisationId: string,
+    user: RequestWithUser,
     meetingId: string,
     addDto: AddAttendeeDto,
-  ): Promise<MeetingAttendees[]> {
+  ): Promise<ResponseObject<MeetingAttendees[]>> {
     const meeting = await this.meetingRepo.findOne({
-      where: { meetingId, organisationId },
+      where: { meetingId, organisationId:user.organisationId },
       relations: ['creator'],
     });
 
@@ -49,7 +55,7 @@ export class MeetingAttendeeService {
 
     //verify all users exist and belong to the organization
     const users = await this.userRepo.find({
-      where: addDto.userIds.map((userId) => ({ userId, organisationId })),
+      where: addDto.userIds.map((userId) => ({ userId, organisationId:user.organisationId })),
     });
 
     if (users.length !== addDto.userIds.length)
@@ -62,7 +68,7 @@ export class MeetingAttendeeService {
     for (const userId of addDto.userIds) {
       //check if already added
       const existing = await this.attendeeRepo.findOne({
-        where: { meetingId, userId, organisationId },
+        where: { meetingId, userId, organisationId:user.organisationId },
       });
 
       if (existing) {
@@ -72,7 +78,7 @@ export class MeetingAttendeeService {
       const attendee = this.attendeeRepo.create({
         meetingId,
         userId,
-        organisationId,
+        organisationId: user.organisationId,
         attendanceStatus: eATTENDANCE_STATUS.INVITED,
       });
 
@@ -81,6 +87,19 @@ export class MeetingAttendeeService {
     }
 
     //TODO: Send invitation notifications
+    await this.notificationsService.create(user, {
+      title: 'New Meeting Invitation',
+      message: `You have been invited to: ${meeting.title}`,
+      category: NotificationCategory.SYSTEM,
+      priority: NotificationPriority.NORMAL,
+      recipientId: user.userId,
+      senderId: user.userId,
+      senderName: user.email,
+      type: 'MEETING_INVITATION',
+      content: meeting.title,
+      isRead: false,
+      targetRoute: `/meetings/${meetingId}`,
+    });
     //1. email
     const attendeeUsers = await this.userRepo.findByIds(addDto.userIds);
     this.emailService
@@ -103,7 +122,11 @@ export class MeetingAttendeeService {
         console.error('Failed to send meeting invitations', err);
       });
 
-    return attendees;
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "success",
+      data: attendees
+    });
   }
 
   //Remove attendee from meeting
@@ -111,7 +134,7 @@ export class MeetingAttendeeService {
     organisationId: string,
     userId: string,
     meetingId: string,
-  ): Promise<void> {
+  ): Promise<ResponseObject<void>> {
     //check if meeting exist
     const meeting = await this.meetingRepo.findOne({
       where: { organisationId, meetingId },
@@ -134,6 +157,10 @@ export class MeetingAttendeeService {
 
     //else remove attendee
     await this.attendeeRepo.remove(attendee);
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "success",
+    })
   }
 
   //update RSVP status
@@ -142,7 +169,7 @@ export class MeetingAttendeeService {
     meetingId: string,
     userId: string,
     rsvpDto: RsvpDto,
-  ): Promise<MeetingAttendees> {
+  ): Promise<ResponseObject<MeetingAttendees>> {
     const attendee = await this.attendeeRepo.findOne({
       where: { organisationId, meetingId, userId },
     });
@@ -162,25 +189,33 @@ export class MeetingAttendeeService {
 
     attendee.attendanceStatus = rsvpDto.status;
 
-    return await this.attendeeRepo.save(attendee);
+    return new ResponseObject({
+      statusCode:HttpStatus.OK,
+      message: "success",
+      data: await this.attendeeRepo.save(attendee)
+    })
   }
 
   //get all attendees for a meeting
   async getAttendees(
     organisationId: string,
     meetingId: string,
-  ): Promise<MeetingAttendees[]> {
-    return await this.attendeeRepo.find({
-      where: { organisationId, meetingId },
-      relations: ['users'],
-      order: { checkedInAt: 'ASC' },
+  ): Promise<ResponseObject<MeetingAttendees[]>> {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'success',
+      data: await this.attendeeRepo.find({
+        where: { organisationId, meetingId },
+        relations: ['users'],
+        order: { checkedInAt: 'ASC' },
+      }),
     });
   }
   //get attendee statistics
   async getAttendeeStats(
     organisationId: string,
     meetingId: string,
-  ): Promise<{
+  ): Promise<ResponseObject<{
     total: number;
     accepted: number;
     declined: number;
@@ -188,32 +223,36 @@ export class MeetingAttendeeService {
     attended: number;
     absent: number;
     invited: number;
-  }> {
+  }>> {
     const attendee = await this.attendeeRepo.find({
       where: { meetingId, organisationId },
     });
 
-    return {
-      total: attendee.length,
-      accepted: attendee.filter(
-        (a) => a.attendanceStatus === eATTENDANCE_STATUS.ACCEPTED,
-      ).length,
-      declined: attendee.filter(
-        (a) => a.attendanceStatus === eATTENDANCE_STATUS.DECLINED,
-      ).length,
-      tentative: attendee.filter(
-        (a) => a.attendanceStatus === eATTENDANCE_STATUS.TENTATIVE,
-      ).length,
-      invited: attendee.filter(
-        (a) => a.attendanceStatus === eATTENDANCE_STATUS.INVITED,
-      ).length,
-      attended: attendee.filter(
-        (a) => a.attendanceStatus === eATTENDANCE_STATUS.ATTENDED,
-      ).length,
-      absent: attendee.filter(
-        (a) => a.attendanceStatus === eATTENDANCE_STATUS.ABSENT,
-      ).length,
-    };
+    return new ResponseObject({
+      statusCode:HttpStatus.OK,
+      message: `success`,
+      data: {
+        total: attendee.length,
+        accepted: attendee.filter(
+          (a) => a.attendanceStatus === eATTENDANCE_STATUS.ACCEPTED,
+        ).length,
+        declined: attendee.filter(
+          (a) => a.attendanceStatus === eATTENDANCE_STATUS.DECLINED,
+        ).length,
+        tentative: attendee.filter(
+          (a) => a.attendanceStatus === eATTENDANCE_STATUS.TENTATIVE,
+        ).length,
+        invited: attendee.filter(
+          (a) => a.attendanceStatus === eATTENDANCE_STATUS.INVITED,
+        ).length,
+        attended: attendee.filter(
+          (a) => a.attendanceStatus === eATTENDANCE_STATUS.ATTENDED,
+        ).length,
+        absent: attendee.filter(
+          (a) => a.attendanceStatus === eATTENDANCE_STATUS.ABSENT,
+        ).length,
+      }
+    })
   }
 
   //get user's upcoming meetings
@@ -221,7 +260,7 @@ export class MeetingAttendeeService {
     organisationId: string,
     userId: string,
     includeDeclined = false,
-  ): Promise<MeetingAttendees[]> {
+  ): Promise<ResponseObject<MeetingAttendees[]>> {
     const where: FindOptionsWhere<MeetingAttendees> = {
       userId,
       organisationId,
@@ -231,10 +270,14 @@ export class MeetingAttendeeService {
       where.attendanceStatus = Not(eATTENDANCE_STATUS.DECLINED);
     }
 
-    return await this.attendeeRepo.find({
-      where,
-      relations: ['meeting'],
-      order: { meeting: { startTime: 'ASC' } },
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: `success`,
+      data: await this.attendeeRepo.find({
+        where,
+        relations: ['meeting'],
+        order: { meeting: { startTime: 'ASC' } },
+      })
     });
   }
 }

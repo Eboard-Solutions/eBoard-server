@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  HttpStatus,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -12,6 +13,7 @@ import { DocumentEntity } from './entities/document.entity';
 import { StorageService } from 'src/storage/storage.service';
 import { StorageDirectory } from 'src/common/enums/storage-directory.enum';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
+import { ResponseObject } from '../../common/api-response.model';
 
 @Injectable()
 export class DocumentService {
@@ -66,21 +68,20 @@ export class DocumentService {
 
     qb.orderBy('document.createdAt', 'DESC').take(limit).skip(skip);
 
-    const [documents, total] = await qb.getManyAndCount();
+    const [documents, total] = await queryBuilder.getManyAndCount();
+    const totalPages = Math.ceil(total / limit);
 
-    // Return shape that matches the frontend PaginatedResponse<Document> type:
-    // { items, total, page, limit, totalPages }
-    return {
-      statusCode: 200,
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Documents retrieved successfully',
-      data: {
-        items: documents,
-        total,
-        page: Number(page),
-        limit,
-        totalPages: Math.ceil(total / limit),
+      data: documents,
+      pageInfo: {
+        totalRecords: total,
+        totalPages: totalPages,
+        currentPage: page,
+        isLast: page >= totalPages,
       },
-    };
+    });
   }
 
   async create(
@@ -121,11 +122,11 @@ export class DocumentService {
 
       const savedDocument = await this.documentRepository.save(document);
 
-      return {
-        statusCode: 201,
+      return new ResponseObject({
+        statusCode: HttpStatus.CREATED,
         message: 'Document saved successfully',
         data: savedDocument,
-      };
+      });
     } catch (error) {
       await this.storageService.deleteFile(result.url);
       throw new InternalServerErrorException(
@@ -151,11 +152,11 @@ export class DocumentService {
       throw new NotFoundException(`Document with ID ${id} not found`);
     }
 
-    return {
-      statusCode: 200,
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Document retrieved successfully',
       data: document,
-    };
+    });
   }
 
   async update(
@@ -206,16 +207,16 @@ export class DocumentService {
     });
 
     if (!updatedDocument) {
-      throw new InternalServerErrorException('Failed to update document');
+      throw new BadRequestException('Failed to update document');
     }
 
     const saved = await this.documentRepository.save(updatedDocument);
 
-    return {
-      statusCode: 200,
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Document updated successfully',
       data: saved,
-    };
+    });
   }
 
   async remove(user: RequestWithUser, id: string) {
@@ -242,10 +243,10 @@ export class DocumentService {
     }
 
     return {
-      statusCode: 200,
+      statusCode: HttpStatus.OK,
       message: 'Document deleted successfully',
       data: deleted,
-    };
+    });
   }
 
   async removeMany(user: RequestWithUser, ids: string[]) {
@@ -275,12 +276,14 @@ export class DocumentService {
     const deletedItems =
       await this.documentRepository.remove(documentsToRemove);
 
-    await this.storageService.deleteFiles(fileUrls);
+    if (fileUrls.length > 0) {
+      await this.storageService.deleteFiles(fileUrls);
+    }
 
-    return {
-      statusCode: 200,
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: `${deletedItems.length} documents deleted successfully`,
       data: deletedItems,
-    };
+    });
   }
 }

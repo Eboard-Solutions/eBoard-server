@@ -8,12 +8,12 @@ import {
   Delete,
   Query,
   ParseUUIDPipe,
-  UseGuards,
+  UseGuards, HttpStatus,
 } from '@nestjs/common';
 import { MeetingsService } from './meetings.service';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { UpdateMeetingDto } from './dto/update-meeting.dto';
-import { GetUser } from '../auth/decorators/get-user.decorator';
+import { GetUser, RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { Public } from '../auth/decorators/public.decorator';
 import { AddAttendeeDto, RsvpDto } from './dto';
@@ -21,6 +21,7 @@ import { MeetingAttendeeService } from './meetingAttendee.service';
 import { eROLE } from 'src/common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards';
+import { ResponseObject } from '../../common/api-response.model';
 
 @ApiBearerAuth('access-token')
 @Controller('meetings')
@@ -55,11 +56,13 @@ export class MeetingsController {
     @GetUser('organisationId') organisationId: string,
     @Query('limit') limit?: number,
     @Query('page') page?: number,
+    @Query('query') query?: string,
   ) {
     return await this.meetingsService.findAllMeetings(
       organisationId,
       page,
       limit,
+      query
     );
   }
 
@@ -94,7 +97,11 @@ export class MeetingsController {
     @Param('meetingId') meetingId: string,
     @GetUser('organisationId') organisationId: string,
   ) {
-    return await this.meetingsService.findOneMeeting(organisationId, meetingId);
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "success",
+      data: await this.meetingsService.findOneMeeting(organisationId, meetingId)
+    });
   }
 
   //cancel meeting
@@ -165,12 +172,12 @@ export class MeetingsController {
   @ApiOperation({ summary: 'Add attendees' })
   @Post(':meetingId/attendee')
   async addAttendee(
-    @GetUser('organisationId') organisationId: string,
+    @GetUser() user: RequestWithUser,
     @Param('meetingId', ParseUUIDPipe) meetingId: string,
     @Body() addDto: AddAttendeeDto,
   ) {
     return await this.meetingAttendeeService.addAttendees(
-      organisationId,
+      user,
       meetingId,
       addDto,
     );

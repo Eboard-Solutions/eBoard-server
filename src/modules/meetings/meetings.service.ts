@@ -3,16 +3,17 @@ import {
   ConflictException,
   BadRequestException,
   NotFoundException,
-  ForbiddenException,
+  ForbiddenException, HttpStatus,
 } from '@nestjs/common';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { UpdateMeetingDto } from './dto/update-meeting.dto';
 import { Meeting } from './entities/meeting.entity';
-import { Repository } from 'typeorm';
+import { Brackets, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MeetingAttendees } from './entities';
 import { eMEETING_STATUS } from 'src/common/enums/meeting.enum';
 import { create } from 'node_modules/axios/index.cjs';
+import { ResponseObject } from '../../common/api-response.model';
 
 @Injectable()
 export class MeetingsService {
@@ -25,7 +26,7 @@ export class MeetingsService {
     organisationId: string,
     createDto: CreateMeetingDto,
     creator: string,
-  ): Promise<Meeting> {
+  ): Promise<ResponseObject<Meeting>> {
     //1. validate time ordering
     const dateStr =
       typeof createDto.date === 'string'
@@ -65,31 +66,59 @@ export class MeetingsService {
       endTime: createDto.endTime,
     });
 
-    return this.meetingRepo.save(newMeeting);
+    return new ResponseObject({
+      statusCode:HttpStatus.CREATED,
+      message: "Success",
+      data: await this.meetingRepo.save(newMeeting)
+    });
   }
 
   async findAllMeetings(
     organisationId: string,
     page = 1,
     limit = 10,
-  ): Promise<{ data: Meeting[]; meta: any }> {
-    const [data, total] = await this.meetingRepo.findAndCount({
-      where: { organisationId },
-      relations: ['creator', 'attendees'],
-      skip: (page - 1) * limit,
-      take: limit,
-      order: { scheduledDate: 'DESC', startTime: 'DESC' },
-    });
+    query?: string,
+  ): Promise<ResponseObject<Meeting[]>> {
+    const skip = (page - 1) * limit;
 
-    return {
+    const queryBuilder = this.meetingRepo.createQueryBuilder('meeting');
+
+    queryBuilder
+      .leftJoinAndSelect('meeting.creator', 'creator')
+      .leftJoinAndSelect('meeting.attendees', 'attendees')
+      .where('meeting.organisationId = :organisationId', { organisationId });
+
+    if (query) {
+      queryBuilder.andWhere(
+        new Brackets((qb) => {
+          qb.where('meeting.title LIKE :query', { query: `%${query}%` }).orWhere(
+            'meeting.description LIKE :query',
+            { query: `%${query}%` },
+          );
+        }),
+      );
+    }
+
+    queryBuilder
+      .orderBy('meeting.scheduledDate', 'DESC')
+      .addOrderBy('meeting.startTime', 'DESC')
+      .take(limit)
+      .skip(skip);
+
+    const [data, total] = await queryBuilder.getManyAndCount();
+    const totalPages = Math.ceil(total / limit);
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Meetings retrieved successfully',
       data,
-      meta: {
-        total,
-        limit,
-        page,
-        totalPages: Math.ceil(total / limit),
+      pageInfo: {
+        totalRecords: total,
+        totalPages: totalPages,
+        currentPage: page,
+        isLast: page >= totalPages,
       },
-    };
+    });
   }
 
   async findOneMeeting(
@@ -111,7 +140,7 @@ export class MeetingsService {
     meetingId: string,
     updateDto: UpdateMeetingDto,
     updatedBy: string,
-  ): Promise<Meeting> {
+  ): Promise<ResponseObject<Meeting>> {
     const meeting = await this.findOneMeeting(organisationId, meetingId);
 
     //prevent updating completed or cancelled meetings
@@ -154,14 +183,18 @@ export class MeetingsService {
       throw new BadRequestException('No fields provided for update');
     }
     Object.assign(meeting, updateDto, { updatedBy: { userId: updatedBy } });
-    return this.meetingRepo.save(meeting);
+    return new ResponseObject({
+      statusCode:HttpStatus.OK,
+      message: 'Updated successfully',
+      data: await this.meetingRepo.save(meeting)
+    });
   }
 
   async cancelMeeting(
     organisationId: string,
     meetingId: string,
     // userId: string
-  ): Promise<Meeting> {
+  ): Promise<ResponseObject<Meeting>> {
     const meeting = await this.findOneMeeting(organisationId, meetingId);
 
     if (meeting.meetingStatus === eMEETING_STATUS.COMPLETED)
@@ -171,26 +204,34 @@ export class MeetingsService {
       throw new BadRequestException('Meeting is already cancelled');
 
     meeting.meetingStatus = eMEETING_STATUS.CANCELLED;
-    return this.meetingRepo.save(meeting);
+    return new ResponseObject({
+      statusCode:HttpStatus.OK,
+      message: 'Meeting cancelled',
+      data: await this.meetingRepo.save(meeting)
+    });
   }
 
   async startMeeting(
     organisationId: string,
     meetingId: string,
-  ): Promise<Meeting> {
+  ): Promise<ResponseObject<Meeting>> {
     const meeting = await this.findOneMeeting(organisationId, meetingId);
 
     if (meeting.meetingStatus !== eMEETING_STATUS.SCHEDULED)
       throw new BadRequestException('only scheduled meetings can be started');
 
     meeting.meetingStatus = eMEETING_STATUS.INPROGRESS;
-    return this.meetingRepo.save(meeting);
+    return new ResponseObject({
+      statusCode:HttpStatus.OK,
+      message: 'Meeting started',
+      data: await this.meetingRepo.save(meeting)
+    });
   }
 
   async completeMeeting(
     organisationId: string,
     meetingId: string,
-  ): Promise<Meeting> {
+  ): Promise<ResponseObject<Meeting>> {
     const meeting = await this.findOneMeeting(organisationId, meetingId);
 
     if (meeting.meetingStatus !== eMEETING_STATUS.INPROGRESS)
@@ -199,7 +240,11 @@ export class MeetingsService {
       );
 
     meeting.meetingStatus = eMEETING_STATUS.COMPLETED;
-    return this.meetingRepo.save(meeting);
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Meeting completed successfully',
+      data: await this.meetingRepo.save(meeting)
+    });
   }
 
   // async removeMeeting(organisationId: string, meetingId: string): Promise<void> {
@@ -210,7 +255,7 @@ export class MeetingsService {
   async deleteMeeting(
     organisationId: string,
     meetingId: string,
-  ): Promise<void> {
+  ): Promise<ResponseObject<void>> {
     const meeting = await this.findOneMeeting(organisationId, meetingId);
 
     //only allow deletion of scheduled meetings
@@ -220,5 +265,9 @@ export class MeetingsService {
       );
 
     await this.meetingRepo.delete(meetingId);
+    return new ResponseObject({
+      statusCode:HttpStatus.OK,
+      message: 'Meeting deleted successfully'
+    })
   }
 }

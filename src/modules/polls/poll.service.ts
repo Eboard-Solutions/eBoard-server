@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,14 +10,21 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository, In } from 'typeorm';
 import { PollEntity } from './entities/poll.entity';
 import { PollStatus } from 'src/common/enums/poll-status.enum';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import { VoteDto } from './dto/vote.dto';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
+import { ResponseObject } from '../../common/api-response.model';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationCategory } from 'src/common/enums/notification-category.enum';
+import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
 
 @Injectable()
 export class PollService {
-  @InjectRepository(PollEntity)
-  private pollRepository: Repository<PollEntity>;
+  constructor(
+    @InjectRepository(PollEntity)
+    private readonly pollRepository: Repository<PollEntity>,
+    private readonly notificationsService: NotificationsService,
+  ) {}
 
   async findAll(
     user: RequestWithUser,
@@ -56,16 +64,19 @@ export class PollService {
     queryBuilder.orderBy('poll.createdAt', 'DESC').take(limit).skip(skip);
 
     const [polls, total] = await queryBuilder.getManyAndCount();
+    const totalPages = Math.ceil(total / limit);
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Polls retrieved successfully',
-      statusCode: 200,
       data: polls,
-      pageSize: limit,
-      totalRecords: total,
-      totalPages: Math.ceil(total / limit),
-      currentPage: page,
-    };
+      pageInfo: {
+        totalRecords: total,
+        totalPages: totalPages,
+        currentPage: page,
+        isLast: page >= totalPages,
+      },
+    });
   }
 
   async create(user: RequestWithUser, dto: CreatePollDto) {
@@ -74,7 +85,7 @@ export class PollService {
       organisationId: user.organisationId,
       createdBy: user.userId,
       options: dto.options.map((opt) => ({
-        id: opt.id || uuidv4(),
+        id: opt.id || randomUUID(),
         text: opt.text,
         votes: opt.votes || 0,
         voterIds: opt.voterIds || [],
@@ -83,10 +94,27 @@ export class PollService {
 
     const saved = await this.pollRepository.save(poll);
 
-    return {
+    if (saved.status === PollStatus.ACTIVE) {
+      await this.notificationsService.create(user, {
+        title: 'New Poll Created',
+        message: `A new poll has been started: ${saved.question}`,
+        category: NotificationCategory.SYSTEM,
+        priority: NotificationPriority.NORMAL,
+        recipientId: 'ALL',
+        senderId: user.userId,
+        senderName: 'System',
+        type: 'POLL_CREATED',
+        content: saved.question,
+        isRead: false,
+        targetRoute: `/polls/${saved.id}`,
+      });
+    }
+
+    return new ResponseObject({
+      statusCode: HttpStatus.CREATED,
       message: 'Poll created successfully',
       data: saved,
-    };
+    });
   }
 
   async findOne(user: RequestWithUser, id: string) {
@@ -101,16 +129,14 @@ export class PollService {
       throw new NotFoundException(`Poll with ID ${id} not found`);
     }
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Poll retrieved successfully',
       data: poll,
-    };
+    });
   }
 
-  async update(
-    user: RequestWithUser,
-    id: string,
-    updatePollDto: UpdatePollDto,
-  ) {
+  async update(user: RequestWithUser, id: string, updatePollDto: UpdatePollDto) {
     const findOptions: any = { where: { id } };
     if (user.organisationId) {
       findOptions.where.organisationId = user.organisationId;
@@ -121,35 +147,50 @@ export class PollService {
       throw new NotFoundException(`Poll with ID ${id} not found`);
     }
 
-    const preloadOptions: any = {
+    const poll = await this.pollRepository.preload({
       id: id,
       ...updatePollDto,
-    };
-    if (user.organisationId) {
-      preloadOptions.organisationId = user.organisationId;
-    }
-
-    const poll = await this.pollRepository.preload(preloadOptions);
+      organisationId: user.organisationId ? user.organisationId : existing.organisationId,
+    });
 
     if (!poll) {
-      throw Error('Failed to updated!');
+      throw new BadRequestException('Failed to update poll');
     }
 
     const saved = await this.pollRepository.save(poll);
-    return {
+
+    if (existing.status !== PollStatus.ACTIVE && saved.status === PollStatus.ACTIVE) {
+      await this.notificationsService.create(user, {
+        title: 'Poll Now Active',
+        message: `The poll "${saved.question}" is now open for voting.`,
+        category: NotificationCategory.SYSTEM,
+        priority: NotificationPriority.NORMAL,
+        recipientId: 'ALL',
+        senderId: user.userId,
+        senderName: 'System',
+        type: 'POLL_ACTIVE',
+        content: saved.question,
+        isRead: false,
+        targetRoute: `/polls/${saved.id}`,
+      });
+    }
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Poll updated successfully',
       data: saved,
-    };
+    });
   }
 
   async remove(user: RequestWithUser, id: string) {
-    const pollResponse = await this.findOne(user, id);
-    const deleted = await this.pollRepository.remove(pollResponse.data);
+    const response = await this.findOne(user, id);
+    const deleted = await this.pollRepository.remove(response.data!);
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Poll deleted successfully',
       data: deleted,
-    };
+    });
   }
 
   async removeMany(user: RequestWithUser, ids: string[]) {
@@ -170,27 +211,26 @@ export class PollService {
 
     const deletedItems = await this.pollRepository.remove(pollsToRemove);
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: `${deletedItems.length} polls deleted successfully`,
       data: deletedItems,
-    };
+    });
   }
 
   async castVote(user: RequestWithUser, voteDto: VoteDto) {
-    const pollResponse = await this.findOne(user, voteDto.pollId);
-    const poll = pollResponse.data;
+    const response = await this.findOne(user, voteDto.pollId);
+    const poll = response.data!;
 
     if (poll.status !== PollStatus.ACTIVE) {
       throw new BadRequestException('Voting is only allowed on active polls');
     }
 
-    if (poll.expiresAt && Number(poll.expiresAt) < Date.now()) {
+    if (poll.expiresAt && new Date(poll.expiresAt).getTime() < Date.now()) {
       throw new BadRequestException('This poll has expired');
     }
 
-    const targetOption = poll.options.find(
-      (opt) => opt.id === voteDto.optionId,
-    );
+    const targetOption = poll.options.find((opt) => opt.id === voteDto.optionId);
     if (!targetOption) {
       throw new NotFoundException('Target option not found');
     }
@@ -210,7 +250,7 @@ export class PollService {
       poll.options.forEach((opt) => {
         if (!opt.voterIds) opt.voterIds = [];
         if (opt.voterIds.includes(user.userId)) {
-          opt.voterIds = opt.voterIds.filter((id) => id !== user.userId);
+          opt.voterIds = opt.voterIds.filter((uid) => uid !== user.userId);
           opt.votes = opt.voterIds.length;
         }
       });
@@ -222,9 +262,10 @@ export class PollService {
 
     const saved = await this.pollRepository.save(poll);
 
-    return {
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
       message: 'Vote cast successfully',
       data: saved,
-    };
+    });
   }
 }

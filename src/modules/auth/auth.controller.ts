@@ -7,7 +7,7 @@ import {
   Get,
   Post,
   UseGuards,
-  Patch,
+  Patch, HttpStatus,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
@@ -27,6 +27,7 @@ import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { ActivateAccountDto } from './dto/activate-account.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { ResponseObject } from '../../common/api-response.model';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -90,7 +91,10 @@ export class AuthController {
   @Post('logout/:userId')
   async logout(@Param('userId') userId: string) {
     await this.authService.logoutUser(userId);
-    return { message: 'Logged out successfully' };
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Logged out successfully'
+    });
   }
 
   @Public()
@@ -99,7 +103,7 @@ export class AuthController {
   refreshTokens(
     @GetUser('userId') userId: string,
     rt: string,
-  ): Promise<{ rt: string }> {
+  ) {
     return this.authService.refreshTokens(userId, rt);
   }
 
@@ -155,7 +159,6 @@ export class AuthController {
   @Public()
   @Delete('delete-account/:id')
   async deleteAccount(@Param('id') userId: string) {
-    await this.authService.deleteAccount(userId);
-    return { message: 'Account deleted successfully' };
+    return await this.authService.deleteAccount(userId);
   }
 }

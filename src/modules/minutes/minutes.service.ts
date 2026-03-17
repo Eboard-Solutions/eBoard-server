@@ -1,6 +1,6 @@
 import {
   BadRequestException,
-  ForbiddenException,
+  ForbiddenException, HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -18,6 +18,12 @@ import {
 } from './dto';
 import { EmailService } from '../email/email.service';
 import { Meeting } from '../meetings/entities';
+import { ResponseObject } from '../../common/api-response.model';
+import { Brackets } from 'typeorm';
+import { RequestWithUser } from '../auth/decorators/get-user.decorator';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationCategory } from '../../common/enums/notification-category.enum';
+import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
 
 @Injectable()
 export class MinutesService {
@@ -30,6 +36,7 @@ export class MinutesService {
     private userRepo: Repository<User>,
     @InjectRepository(Meeting)
     private meetingRepo: Repository<Meeting>,
+    private readonly notificationsService: NotificationsService,
     private readonly emailService: EmailService,
   ) {}
 
@@ -37,7 +44,7 @@ export class MinutesService {
     organisationId: string,
     userId: string,
     createDto: CreateMinutesDto,
-  ): Promise<MeetingMinutes> {
+  ): Promise<ResponseObject<MeetingMinutes>> {
     //check if mins already exists for this meeting
     const existingMins = await this.minutesRepo.findOne({
       where: { organisationId, meetingId: createDto.meetingId },
@@ -54,7 +61,11 @@ export class MinutesService {
       recordedBy: userId,
       status: eMINUTES_STATUS.DRAFT,
     });
-    return await this.minutesRepo.save(newMins);
+    return new ResponseObject({
+      statusCode:HttpStatus.CREATED,
+      message: 'Minutes created successfully.',
+      data: await this.minutesRepo.save(newMins)
+    });
   }
 
   //get minutes by id
@@ -87,7 +98,7 @@ export class MinutesService {
   async findByMeeting(
     organisationId: string,
     meetingId: string,
-  ): Promise<MeetingMinutes> {
+  ): Promise<ResponseObject<MeetingMinutes>> {
     const minutes = await this.minutesRepo.findOne({
       where: { meetingId, organisationId },
       relations: [
@@ -107,30 +118,72 @@ export class MinutesService {
 
     if (!minutes)
       throw new BadRequestException('Minutes not found for this meeting');
-    return minutes;
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Minutes found successfully.',
+      data:  minutes
+    });
   }
 
   async findAll(
-    organisationId: string,
-    page = 1,
-    limit = 10,
-    status?: eMINUTES_STATUS,
-  ): Promise<{
-    data: MeetingMinutes[];
-    meta: { total: number; page: number; limit: number };
-  }> {
-    const [data, total] = await this.minutesRepo.findAndCount({
-      where: { organisationId, ...(status && { status }) },
-      relations: ['meeting', 'recorder', 'reviewer', 'approver'],
-      order: { createdAt: 'DESC' },
-      skip: (page - 1) * limit,
-      take: limit,
-    });
+    user: RequestWithUser,
+    limit: number = 10,
+    query: string = '',
+    status: string = 'All',
+    page: number = 1,
+  ) {
+    const skip = (page - 1) * limit;
 
-    return {
+    const queryBuilder = this.minutesRepo.createQueryBuilder('minutes');
+
+    queryBuilder
+      .leftJoinAndSelect('minutes.meeting', 'meeting')
+      .leftJoinAndSelect('minutes.recorder', 'recorder')
+      .leftJoinAndSelect('minutes.reviewer', 'reviewer')
+      .leftJoinAndSelect('minutes.approver', 'approver');
+
+    if (user.organisationId) {
+      queryBuilder.where('minutes.organisationId = :organisationId', {
+        organisationId: user.organisationId,
+      });
+    }
+
+    if (query) {
+      const searchFilter = new Brackets((qb) => {
+        qb.where('minutes.title LIKE :query', {
+          query: `%${query}%`,
+        }).orWhere('minutes.summary LIKE :query', { query: `%${query}%` });
+      });
+      user.organisationId
+        ? queryBuilder.andWhere(searchFilter)
+        : queryBuilder.where(searchFilter);
+    }
+
+    if (status && status !== 'All') {
+      queryBuilder.andWhere('minutes.status = :status', {
+        status: status,
+      });
+    }
+
+    queryBuilder
+      .orderBy('minutes.createdAt', 'DESC')
+      .take(limit)
+      .skip(skip);
+
+    const [data, total] = await queryBuilder.getManyAndCount();
+    const totalPages = Math.ceil(total / limit);
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Meeting minutes retrieved successfully',
       data,
-      meta: { total, page, limit },
-    };
+      pageInfo: {
+        totalRecords: total,
+        totalPages: totalPages,
+        currentPage: page,
+        isLast: page >= totalPages,
+      },
+    });
   }
 
   async updateMinutes(
@@ -138,7 +191,7 @@ export class MinutesService {
     minutesId: string,
     userId: string,
     updateDto: UpdateMinutesDto,
-  ): Promise<MeetingMinutes> {
+  ): Promise<ResponseObject<MeetingMinutes>> {
     const minutes = await this.findOne(organisationId, minutesId);
 
     //check if user can edit
@@ -163,7 +216,11 @@ export class MinutesService {
     minutes.lastEditedBy = userId;
     minutes.lastAutoSaveAt = new Date();
 
-    return await this.minutesRepo.save(minutes);
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Minutes updated successfully',
+      data: await this.minutesRepo.save(minutes)
+    });
   }
 
   //add minute item
@@ -172,7 +229,7 @@ export class MinutesService {
     minutesId: string,
     userId: string,
     createItemDto: CreateMinuteItemDto,
-  ): Promise<MinuteItem> {
+  ): Promise<ResponseObject<MinuteItem>> {
     const minutes = await this.findOne(organisationId, minutesId);
 
     //check if user can edit
@@ -196,7 +253,11 @@ export class MinutesService {
       lastEditedBy: userId,
     });
 
-    return savedItem;
+    return new ResponseObject({
+      statusCode: HttpStatus.CREATED,
+      message: 'Minutes added successfully',
+      data: savedItem,
+    });
   }
 
   //update minute item
@@ -206,7 +267,7 @@ export class MinutesService {
     itemId: string,
     userId: string,
     updateItemDto: UpdateMinuteItemDto,
-  ): Promise<MinuteItem> => {
+  ): Promise<ResponseObject<MinuteItem>> => {
     const minutes = await this.findOne(organisationId, minutesId);
 
     // Check permissions
@@ -234,7 +295,11 @@ export class MinutesService {
       lastEditedBy: userId,
     });
 
-    return updated;
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Minutes updated successfully',
+      data: updated,
+    });
   };
 
   //delete minute item
@@ -243,7 +308,7 @@ export class MinutesService {
     minutesId: string,
     itemId: string,
     userId: string,
-  ): Promise<void> => {
+  ): Promise<ResponseObject<void>> => {
     const minutes = await this.findOne(organisationId, minutesId);
 
     //check permissions
@@ -259,6 +324,11 @@ export class MinutesService {
 
     if (result.affected === 0)
       throw new NotFoundException('Minute item not found');
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "success"
+    })
   };
 
   //recorder minute items
@@ -267,7 +337,7 @@ export class MinutesService {
     minutesId: string,
     userId: string,
     itemOrders: { itemId: string; orderIndex: number }[],
-  ): Promise<void> => {
+  ): Promise<ResponseObject<void>> => {
     const minutes = await this.findOne(organisationId, minutesId);
 
     //check permissions
@@ -288,18 +358,22 @@ export class MinutesService {
     );
 
     await Promise.all(promises);
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "success"
+    })
   };
 
   //submit mins for review
   submitForReview = async (
-    organisationId: string,
     minutesId: string,
-    userId: string,
+    user: RequestWithUser,
     // submitDto: SubmitForReviewDto, why and where do we use this !!
-  ): Promise<MeetingMinutes> => {
-    const minutes = await this.findOne(organisationId, minutesId);
+  ): Promise<ResponseObject<MeetingMinutes>> => {
+    const minutes = await this.findOne(user.organisationId, minutesId);
 
-    if (minutes.recordedBy !== userId)
+    if (minutes.recordedBy !== user.userId)
       throw new ForbiddenException(
         'Only the recorder can submit minutes for review',
       );
@@ -318,6 +392,22 @@ export class MinutesService {
 
     minutes.status = eMINUTES_STATUS.REVIEW;
     //TODO: Send notification to reviewers
+    if (minutes?.reviewedBy) {
+      await this.notificationsService.create(user, {
+        title: 'Minutes Review Request',
+        message: `You have been requested to review minutes for: ${minutes.title}`,
+        category: NotificationCategory.SYSTEM,
+        priority: NotificationPriority.NORMAL,
+        recipientId: minutes.reviewedBy,
+        senderId: user.userId,
+        senderName: user.email,
+        type: 'MINUTES_REVIEW',
+        content: minutes.title,
+        isRead: false,
+        targetRoute: `/minutes/${minutes.minutesId}`,
+      });
+    }
+
     const reviewerData = await this.minutesRepo.findOne({
       where: { minutesId },
       relations: ['reviewer', 'reviewer.user', 'recorder'],
@@ -344,7 +434,11 @@ export class MinutesService {
         );
     }
 
-    return await this.minutesRepo.save(minutes);
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "success",
+      data: await this.minutesRepo.save(minutes)
+    });
   };
 
   //approve or reject minutes
@@ -353,7 +447,7 @@ export class MinutesService {
     minutesId: string,
     userId: string,
     approveDto: ApproveMinutesDto,
-  ): Promise<MeetingMinutes> {
+  ): Promise<ResponseObject<MeetingMinutes>> {
     const minutes = await this.findOne(organisationId, minutesId);
 
     if (minutes.status !== eMINUTES_STATUS.REVIEW)
@@ -372,16 +466,20 @@ export class MinutesService {
       minutes.reviewedAt = new Date();
     }
 
-    return await this.minutesRepo.save(minutes);
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "success",
+      data: await this.minutesRepo.save(minutes)
+    });
   }
 
   //publish minutes
   async publishMinutes(
-    organisationId: string,
+    user: RequestWithUser,
     minutesId: string,
     // userId: string,
-  ): Promise<MeetingMinutes> {
-    const minutes = await this.findOne(organisationId, minutesId);
+  ): Promise<ResponseObject<MeetingMinutes>> {
+    const minutes = await this.findOne(user.organisationId, minutesId);
 
     if (minutes.status !== eMINUTES_STATUS.APPROVED)
       throw new BadRequestException('Can only publish approved minutes');
@@ -397,6 +495,22 @@ export class MinutesService {
     });
 
     if (meeting?.attendees?.length) {
+      for (const attendee of meeting.attendees) {
+        await this.notificationsService.create(user, {
+          title: 'Minutes Published',
+          message: `The minutes for meeting "${minutes.title}" are now available.`,
+          category: NotificationCategory.SYSTEM,
+          priority: NotificationPriority.NORMAL,
+          recipientId: attendee.userId,
+          senderId: user.userId,
+          senderName: 'System',
+          type: 'MINUTES_PUBLISHED',
+          content: minutes.title,
+          isRead: false,
+          targetRoute: `/minutes/${minutes.minutesId}`,
+        });
+      }
+
       this.emailService
         .sendMinutesPublished(
           meeting.attendees.map((a) => ({
@@ -409,12 +523,14 @@ export class MinutesService {
             minutesId,
           },
         )
-        .catch((err) =>
-          console.error('Failed to send minutes published email', err),
-        );
+        .catch((err) => console.error('Publishing email failed', err));
     }
 
-    return await this.minutesRepo.save(minutes);
+    return new ResponseObject({
+      statusCode: HttpStatus.CREATED,
+      message: "success",
+      data: await this.minutesRepo.save(minutes)
+    });
   }
 
   //delete minutes
@@ -422,7 +538,7 @@ export class MinutesService {
     organisationId: string,
     minutesId: string,
     userId: string,
-  ): Promise<void> {
+  ): Promise<ResponseObject<void>> {
     const minutes = await this.findOne(organisationId, minutesId);
 
     //only recorder or admin can delete
@@ -434,5 +550,9 @@ export class MinutesService {
       throw new ForbiddenException('Cannot delete published minutes');
 
     await this.minutesRepo.delete(minutesId);
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: "success"
+    })
   }
 }
