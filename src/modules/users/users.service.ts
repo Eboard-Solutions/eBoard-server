@@ -74,7 +74,20 @@ export class UsersService {
       passwordChangeAt: new Date(),
     });
 
-    const savedUser = await this.userRepository.save(newUser);
+    let savedUser: User;
+    try {
+      savedUser = await this.userRepository.save(newUser);
+    } catch (error: any) {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+      if (error?.code === '23505') {
+        // unique_violation
+        throw new ConflictException(
+          'A user with this email already exists. Please use a different email or invite the existing user.',
+        );
+      }
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      throw new BadRequestException('Error creating user: ' + message);
+    }
 
     //send onboarding email with temp password
     this.emailService
@@ -205,10 +218,7 @@ export class UsersService {
       queryBuilder.andWhere('user.role = :role', { role });
     }
 
-    queryBuilder
-      .orderBy('user.createdAt', 'DESC')
-      .take(limit)
-      .skip(skip);
+    queryBuilder.orderBy('user.createdAt', 'DESC').take(limit).skip(skip);
 
     const [users, total] = await queryBuilder.getManyAndCount();
     const totalPages = Math.ceil(total / limit);
@@ -304,10 +314,7 @@ export class UsersService {
       queryBuilder.andWhere('user.role = :role', { role });
     }
 
-    queryBuilder
-      .orderBy('user.createdAt', 'DESC')
-      .take(limit)
-      .skip(skip);
+    queryBuilder.orderBy('user.createdAt', 'DESC').take(limit).skip(skip);
 
     const [users, total] = await queryBuilder.getManyAndCount();
     const totalPages = Math.ceil(total / limit);
@@ -326,10 +333,7 @@ export class UsersService {
   }
 
   //update users
-  async updateUser(
-    userId: string,
-    updateDto: UpdateUserDto,
-  ) {
+  async updateUser(userId: string, updateDto: UpdateUserDto) {
     const user = await this.userRepository.findOne({
       where: { userId },
     });
@@ -362,10 +366,7 @@ export class UsersService {
   }
 
   //activate or deactivate user
-  async toggleUserStatus(
-    userId: string,
-    activate: boolean,
-  ) {
+  async toggleUserStatus(userId: string, activate: boolean) {
     const user = await this.userRepository.findOne({
       where: { userId },
       select: ['userId', 'email', 'status', 'firstName', 'lastName'],
@@ -418,10 +419,7 @@ export class UsersService {
   }
 
   //change user role
-  async changeUserRole(
-    userId: string,
-    newRole: eROLE,
-  ) {
+  async changeUserRole(userId: string, newRole: eROLE) {
     const user = await this.userRepository.findOne({
       where: { userId },
       select: ['userId', 'email', 'role', 'firstName', 'lastName', 'status'],
@@ -469,11 +467,7 @@ export class UsersService {
   }
 
   //assign role to user (system or custom)
-  async assignRole(
-    userId: string,
-    dto: AssignRoleDto,
-    assignedBy: string,
-  ) {
+  async assignRole(userId: string, dto: AssignRoleDto, assignedBy: string) {
     const user = await this.userRepository.findOne({
       where: { userId },
       select: [
