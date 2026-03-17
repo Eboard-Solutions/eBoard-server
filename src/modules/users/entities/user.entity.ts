@@ -28,7 +28,7 @@ export class User {
   @Column()
   lastName: string;
 
-  @Column({ unique: true })
+  @Column()
   email: string;
 
   /** Nullable until user activates account via invite */
