@@ -7,6 +7,7 @@ import {
   Param,
   Delete,
   BadRequestException,
+  ForbiddenException,
   UseGuards,
 } from '@nestjs/common';
 import { OrganisationsService } from './organisations.service';
@@ -91,9 +92,13 @@ export class OrganisationsController {
   })
   async getOrganisation(
     @GetUser('userId') userId: string,
-    @GetUser('organisationId') organisationId: string,
-    // @Param('id') organisationId: string,
+    @GetUser('role') role: eROLE,
+    @GetUser('organisationId') userOrgId: string | null,
+    @Param('id') organisationId: string,
   ) {
+    if (role === eROLE.ORG_ADMIN && userOrgId !== organisationId) {
+      throw new ForbiddenException('You can only view your own organisation');
+    }
     return this.organisationsService.getOrganisation(organisationId, userId);
   }
 
@@ -107,14 +112,14 @@ export class OrganisationsController {
   async update(
     @Param('id') organisationId: string,
     @GetUser('userId') userId: string,
-    @GetUser('role') role: string,
+    @GetUser('role') role: eROLE,
     @GetUser('organisationId') userOrgId: string | null,
     @Body() dto: UpdateOrganisationDto,
   ) {
-    // // OrgAdmin can only update their own org
-    // if (role === eROLE.ORG_ADMIN && userOrgId !== organisationId) {
-    //   throw new ForbiddenException('You can only update your own organisation');
-    // }
+    // OrgAdmin can only update their own org
+    if (role === eROLE.ORG_ADMIN && userOrgId !== organisationId) {
+      throw new ForbiddenException('You can only update your own organisation');
+    }
     return this.organisationsService.updateOrganisation(
       organisationId,
       userId,
