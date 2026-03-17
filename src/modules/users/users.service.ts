@@ -98,6 +98,7 @@ export class UsersService {
           email: userDto.email,
           tempPassword,
           orgName: org?.organisationName || 'your organisation',
+          orgCode: org.orgCode || '#SKJD2Q',
         },
       )
       .catch((err) => console.error('Failed to send onboarding email:', err));
