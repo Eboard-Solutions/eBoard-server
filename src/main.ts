@@ -54,37 +54,37 @@ async function bootstrap() {
   const PORT: number = configService.getOrThrow<number>('PORT') || 3000;
 
   // swagger setup
-    const config = new DocumentBuilder()
-      .setTitle('eBoard API')
-      .setDescription('The eBoard API description')
-      .setVersion('1.0')
-      .addTag('eBoard')
-      .addTag('Auth', '🔐 Authentication endpoints')
-      .addTag('Users', '👥 User management endpoints')
-      .addBearerAuth(
-        {
-          type: 'http',
-          scheme: 'bearer',
-          bearerFormat: 'JWT',
-          name: 'Authorization',
-          in: 'header',
-        },
-        'access-token',
-      )
-      .build();
-
-    const documentFactory = () => SwaggerModule.createDocument(app, config);
-    SwaggerModule.setup('api/docs', app, documentFactory(), {
-      swaggerOptions: {
-        persistAuthorization: true, // Keep the authorization token after page refresh
-        tagsSorter: 'alpha',
-        operationsSorter: 'alpha',
-        docExpansion: 'none', // Collapse all endpoints by default
-        filter: true, // Enable the search filter
-        showRequestDuration: true, // Show request duration in the UI
-        tryItOutEnabled: true, // Enable the "Try it out" feature
+  const config = new DocumentBuilder()
+    .setTitle('eBoard API')
+    .setDescription('The eBoard API description')
+    .setVersion('1.0')
+    .addTag('eBoard')
+    .addTag('Auth', '🔐 Authentication endpoints')
+    .addTag('Users', '👥 User management endpoints')
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        name: 'Authorization',
+        in: 'header',
       },
-      customCss: `
+      'access-token',
+    )
+    .build();
+
+  const documentFactory = () => SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup('api/docs', app, documentFactory(), {
+    swaggerOptions: {
+      persistAuthorization: true, // Keep the authorization token after page refresh
+      tagsSorter: 'alpha',
+      operationsSorter: 'alpha',
+      docExpansion: 'none', // Collapse all endpoints by default
+      filter: true, // Enable the search filter
+      showRequestDuration: true, // Show request duration in the UI
+      tryItOutEnabled: true, // Enable the "Try it out" feature
+    },
+    customCss: `
       .swagger-ui .topbar { background-color: #4a90e2; }
       .swagger-ui .topbar a { color: #fff; font-weight: bold; }
       .swagger-ui .info { border-bottom: 2px solid #4a90e2; }

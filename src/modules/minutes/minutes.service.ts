@@ -1,6 +1,7 @@
 import {
   BadRequestException,
-  ForbiddenException, HttpStatus,
+  ForbiddenException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -62,9 +63,9 @@ export class MinutesService {
       status: eMINUTES_STATUS.DRAFT,
     });
     return new ResponseObject({
-      statusCode:HttpStatus.CREATED,
+      statusCode: HttpStatus.CREATED,
       message: 'Minutes created successfully.',
-      data: await this.minutesRepo.save(newMins)
+      data: await this.minutesRepo.save(newMins),
     });
   }
 
@@ -121,7 +122,7 @@ export class MinutesService {
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Minutes found successfully.',
-      data:  minutes
+      data: minutes,
     });
   }
 
@@ -165,10 +166,7 @@ export class MinutesService {
       });
     }
 
-    queryBuilder
-      .orderBy('minutes.createdAt', 'DESC')
-      .take(limit)
-      .skip(skip);
+    queryBuilder.orderBy('minutes.createdAt', 'DESC').take(limit).skip(skip);
 
     const [data, total] = await queryBuilder.getManyAndCount();
     const totalPages = Math.ceil(total / limit);
@@ -219,7 +217,7 @@ export class MinutesService {
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Minutes updated successfully',
-      data: await this.minutesRepo.save(minutes)
+      data: await this.minutesRepo.save(minutes),
     });
   }
 
@@ -327,8 +325,8 @@ export class MinutesService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success"
-    })
+      message: 'success',
+    });
   };
 
   //recorder minute items
@@ -361,8 +359,8 @@ export class MinutesService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success"
-    })
+      message: 'success',
+    });
   };
 
   //submit mins for review
@@ -436,8 +434,8 @@ export class MinutesService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success",
-      data: await this.minutesRepo.save(minutes)
+      message: 'success',
+      data: await this.minutesRepo.save(minutes),
     });
   };
 
@@ -468,8 +466,8 @@ export class MinutesService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success",
-      data: await this.minutesRepo.save(minutes)
+      message: 'success',
+      data: await this.minutesRepo.save(minutes),
     });
   }
 
@@ -528,8 +526,8 @@ export class MinutesService {
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
-      message: "success",
-      data: await this.minutesRepo.save(minutes)
+      message: 'success',
+      data: await this.minutesRepo.save(minutes),
     });
   }
 
@@ -552,7 +550,7 @@ export class MinutesService {
     await this.minutesRepo.delete(minutesId);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success"
-    })
+      message: 'success',
+    });
   }
 }

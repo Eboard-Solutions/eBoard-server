@@ -45,7 +45,9 @@ export class AnnouncementService {
       const searchFilter = new Brackets((qb) => {
         qb.where('announcement.title ILIKE :query', {
           query: `%${query}%`,
-        }).orWhere('announcement.content ILIKE :query', { query: `%${query}%` });
+        }).orWhere('announcement.content ILIKE :query', {
+          query: `%${query}%`,
+        });
       });
       user.organisationId
         ? queryBuilder.andWhere(searchFilter)
@@ -157,7 +159,9 @@ export class AnnouncementService {
     const announcement = await this.announcementRepository.preload({
       id: id,
       ...updateDto,
-      organisationId: user.organisationId ? user.organisationId : existing.organisationId,
+      organisationId: user.organisationId
+        ? user.organisationId
+        : existing.organisationId,
     });
 
     if (!announcement) {

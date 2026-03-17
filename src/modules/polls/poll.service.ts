@@ -136,7 +136,11 @@ export class PollService {
     });
   }
 
-  async update(user: RequestWithUser, id: string, updatePollDto: UpdatePollDto) {
+  async update(
+    user: RequestWithUser,
+    id: string,
+    updatePollDto: UpdatePollDto,
+  ) {
     const findOptions: any = { where: { id } };
     if (user.organisationId) {
       findOptions.where.organisationId = user.organisationId;
@@ -150,7 +154,9 @@ export class PollService {
     const poll = await this.pollRepository.preload({
       id: id,
       ...updatePollDto,
-      organisationId: user.organisationId ? user.organisationId : existing.organisationId,
+      organisationId: user.organisationId
+        ? user.organisationId
+        : existing.organisationId,
     });
 
     if (!poll) {
@@ -159,7 +165,10 @@ export class PollService {
 
     const saved = await this.pollRepository.save(poll);
 
-    if (existing.status !== PollStatus.ACTIVE && saved.status === PollStatus.ACTIVE) {
+    if (
+      existing.status !== PollStatus.ACTIVE &&
+      saved.status === PollStatus.ACTIVE
+    ) {
       await this.notificationsService.create(user, {
         title: 'Poll Now Active',
         message: `The poll "${saved.question}" is now open for voting.`,
@@ -230,7 +239,9 @@ export class PollService {
       throw new BadRequestException('This poll has expired');
     }
 
-    const targetOption = poll.options.find((opt) => opt.id === voteDto.optionId);
+    const targetOption = poll.options.find(
+      (opt) => opt.id === voteDto.optionId,
+    );
     if (!targetOption) {
       throw new NotFoundException('Target option not found');
     }

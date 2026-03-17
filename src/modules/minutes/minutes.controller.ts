@@ -7,7 +7,8 @@ import {
   Param,
   Delete,
   Query,
-  ParseUUIDPipe, HttpStatus,
+  ParseUUIDPipe,
+  HttpStatus,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { MinutesService } from './minutes.service';
@@ -19,7 +20,10 @@ import {
   // SubmitForReviewDto,
   ApproveMinutesDto,
 } from './dto/index';
-import { GetUser, RequestWithUser } from '../auth/decorators/get-user.decorator';
+import {
+  GetUser,
+  RequestWithUser,
+} from '../auth/decorators/get-user.decorator';
 import { UseGuards } from '@nestjs/common';
 import { RolesGuard } from '../auth/guards';
 import { eMINUTES_STATUS } from 'src/common/enums/meeting.enum';
@@ -57,13 +61,7 @@ export class MinutesController {
     @Query('query') query?: string,
     @Query('status') status?: eMINUTES_STATUS,
   ) {
-    return await this.minutesService.findAll(
-      user,
-      limit,
-      query,
-      status,
-      page,
-    );
+    return await this.minutesService.findAll(user, limit, query, status, page);
   }
 
   @Get('meeting/:meetingId')
@@ -84,9 +82,9 @@ export class MinutesController {
     @Param('minutesId', ParseUUIDPipe) minutesId: string,
   ) {
     return new ResponseObject({
-      statusCode:HttpStatus.OK,
-      message: "success",
-      data: await this.minutesService.findOne(organisationId, minutesId)
+      statusCode: HttpStatus.OK,
+      message: 'success',
+      data: await this.minutesService.findOne(organisationId, minutesId),
     });
   }
 

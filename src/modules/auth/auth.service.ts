@@ -2,7 +2,8 @@ import {
   BadGatewayException,
   BadRequestException,
   ConflictException,
-  ForbiddenException, HttpStatus,
+  ForbiddenException,
+  HttpStatus,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -82,7 +83,10 @@ export class AuthService {
   }
 
   //refresh tokens
-  async refreshTokens(userId: string, rt: string): Promise<ResponseObject<{accessToken:string,refreshToken:string}>> {
+  async refreshTokens(
+    userId: string,
+    rt: string,
+  ): Promise<ResponseObject<{ accessToken: string; refreshToken: string }>> {
     const foundUser = await this.userRepository.findOne({
       where: { userId },
       select: ['userId', 'email', 'role', 'refreshToken', 'status'],
@@ -113,13 +117,13 @@ export class AuthService {
     });
     const tokens = await this.genTokens(foundUser);
     return new ResponseObject({
-      statusCode:HttpStatus.OK,
-      message: "Success",
+      statusCode: HttpStatus.OK,
+      message: 'Success',
       data: {
         accessToken: tokens.at,
-        refreshToken: tokens.rt
-      }
-    })
+        refreshToken: tokens.rt,
+      },
+    });
   }
 
   //introspect token
@@ -169,9 +173,7 @@ export class AuthService {
   }
 
   //register organisation admin
-  async signup(
-    dto: RegisterOrgAdminDto,
-  ): Promise<ResponseObject<safeData>> {
+  async signup(dto: RegisterOrgAdminDto): Promise<ResponseObject<safeData>> {
     //check if email exists(global check)
     const existingUser = await this.userRepository.findOne({
       where: { email: dto.email },
@@ -203,19 +205,21 @@ export class AuthService {
     console.log(`OrgAdmin registered: ${dto.email} (pending org creation)`);
 
     return new ResponseObject({
-      statusCode:HttpStatus.CREATED,
-      message: 'Account created successfully. please register your organisation to continue.',
-      data: removeSensitiveData(savedOrgAdmin)
-      });
+      statusCode: HttpStatus.CREATED,
+      message:
+        'Account created successfully. please register your organisation to continue.',
+      data: removeSensitiveData(savedOrgAdmin),
+    });
   }
 
   //login user
-  async loginUser(dto: LoginDto):Promise<ResponseObject<
-    {
-      user: any,
-      accessToken: string,
-      refreshToken: string
-    }>> {
+  async loginUser(dto: LoginDto): Promise<
+    ResponseObject<{
+      user: any;
+      accessToken: string;
+      refreshToken: string;
+    }>
+  > {
     //fetch org and user in parallel performance
     const [org, user] = await Promise.all([
       this.OrgRepo.findOne({
@@ -293,22 +297,24 @@ export class AuthService {
     const tokens: { at: string; rt: string } = await this.genTokens(user);
     const newUser = removeSensitiveData(user);
     return new ResponseObject({
-      statusCode:HttpStatus.OK,
-      message: "Success",
-      data:{
-        user:newUser,
+      statusCode: HttpStatus.OK,
+      message: 'Success',
+      data: {
+        user: newUser,
         accessToken: tokens.at,
-        refreshToken: tokens.rt
-      }
-    })
+        refreshToken: tokens.rt,
+      },
+    });
   }
 
   //login Org admin
-  async loginOrgAdmin(dto: LoginOrgAdminDto): Promise<ResponseObject<{
-    user:any,
-    accessToken: string,
-    refreshToken: string
-  }>> {
+  async loginOrgAdmin(dto: LoginOrgAdminDto): Promise<
+    ResponseObject<{
+      user: any;
+      accessToken: string;
+      refreshToken: string;
+    }>
+  > {
     const user = await this.userRepository.findOne({
       where: {
         email: dto.email,
@@ -364,7 +370,7 @@ export class AuthService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success",
+      message: 'Success',
       data: {
         accessToken: tokens.at,
         refreshToken: tokens.rt,
@@ -378,16 +384,18 @@ export class AuthService {
           organisationStatus: user.organisation?.status || null,
           orgCode: user.organisation?.orgCode || null,
         },
-      }
+      },
     });
   }
 
   //login super admin
-  async loginSuperAdmin(dto: SuperAdminLoginDto): Promise<ResponseObject<{
-    user:any,
-    accessToken: string,
-    refreshToken: string
-  }>> {
+  async loginSuperAdmin(dto: SuperAdminLoginDto): Promise<
+    ResponseObject<{
+      user: any;
+      accessToken: string;
+      refreshToken: string;
+    }>
+  > {
     const user = await this.userRepository.findOne({
       where: {
         email: dto.email,
@@ -423,13 +431,13 @@ export class AuthService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success",
+      message: 'Success',
       data: {
         accessToken: tokens.at,
         refreshToken: tokens.rt,
-        user: newUser
-      }
-    })
+        user: newUser,
+      },
+    });
   }
 
   //get current user
@@ -460,9 +468,9 @@ export class AuthService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success",
-      data: removeSensitiveData(user)
-    })
+      message: 'Success',
+      data: removeSensitiveData(user),
+    });
   }
 
   //update user profile
@@ -513,8 +521,8 @@ export class AuthService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Profile updated successfully",
-      data: removeSensitiveData(updateUser)
+      message: 'Profile updated successfully',
+      data: removeSensitiveData(updateUser),
     });
   }
 
@@ -569,8 +577,8 @@ export class AuthService {
       );
       return new ResponseObject({
         statusCode: HttpStatus.OK,
-        message: successMessage.message
-      })
+        message: successMessage.message,
+      });
     }
 
     //check if user exists and belongs to the org
@@ -580,8 +588,8 @@ export class AuthService {
       );
       return new ResponseObject({
         statusCode: HttpStatus.OK,
-        message: successMessage.message
-      })
+        message: successMessage.message,
+      });
     }
 
     //don't allow password reset for non-active users
@@ -591,8 +599,8 @@ export class AuthService {
       );
       return new ResponseObject({
         statusCode: HttpStatus.OK,
-        message: successMessage.message
-      })
+        message: successMessage.message,
+      });
     }
 
     //generate reset token
@@ -622,8 +630,8 @@ export class AuthService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: successMessage.message
-    })
+      message: successMessage.message,
+    });
   }
 
   //forgot password for super admin
@@ -787,14 +795,14 @@ export class AuthService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: 'Password changed successfully'
+      message: 'Password changed successfully',
     });
   }
 
   //activate account (email verification)
   async activateAccount(
     dto: ActivateAccountDto,
-  ): Promise<ResponseObject<{accessToken:string,refreshToken:string}>> {
+  ): Promise<ResponseObject<{ accessToken: string; refreshToken: string }>> {
     //find user with valid activation token
     const user = await this.userRepository
       .createQueryBuilder('user')
@@ -837,7 +845,7 @@ export class AuthService {
       data: {
         accessToken: tokens.at,
         refreshToken: tokens.rt,
-      }
+      },
     });
   }
 
@@ -866,8 +874,8 @@ export class AuthService {
     }
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success"
-    })
+      message: 'Success',
+    });
   }
 
   getAuthData(): { organizationId: string } {

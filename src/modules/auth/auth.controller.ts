@@ -7,7 +7,8 @@ import {
   Get,
   Post,
   UseGuards,
-  Patch, HttpStatus,
+  Patch,
+  HttpStatus,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
@@ -93,17 +94,14 @@ export class AuthController {
     await this.authService.logoutUser(userId);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: 'Logged out successfully'
+      message: 'Logged out successfully',
     });
   }
 
   @Public()
   @UseGuards(RtGuard)
   @Post('refresh-tokens')
-  refreshTokens(
-    @GetUser('userId') userId: string,
-    rt: string,
-  ) {
+  refreshTokens(@GetUser('userId') userId: string, rt: string) {
     return this.authService.refreshTokens(userId, rt);
   }
 

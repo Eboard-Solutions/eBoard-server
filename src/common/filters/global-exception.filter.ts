@@ -25,7 +25,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     const errorResponse = new ResponseObject({
       statusCode: statusCode,
-      message: errorMessage
+      message: errorMessage,
     });
 
     response.status(statusCode).json(errorResponse);
