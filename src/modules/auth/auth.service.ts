@@ -43,7 +43,7 @@ export class AuthService {
     private readonly configService: ConfigService,
     private readonly emailService: EmailService,
     private dataSource: DataSource,
-  ) {}
+  ) { }
 
   //generate reset token
   private generateResetToken(): string {
@@ -694,7 +694,7 @@ export class AuthService {
     // const hashedToken = await hashData(dto.token);
 
     //find user with valid token
-    const user = await this.userRepository
+    const users = await this.userRepository
       .createQueryBuilder('user')
       .where('user.passwordResetToken IS NOT NULL')
       .andWhere('user.passwordResetTokenExpiry > :now', { now: new Date() })
@@ -705,15 +705,20 @@ export class AuthService {
         'user.passwordResetTokenExpiry',
         'user.status',
       ])
-      .getOne();
+      .getMany();
 
-    if (!user) {
-      throw new UnauthorizedException('Invalid or expired reset');
+    let user = null as User | null;
+    for (const candidate of users) {
+      if (!candidate.passwordResetToken) continue;
+      if (await compareHashData(dto.token, candidate.passwordResetToken)) {
+        user = candidate;
+        break;
+      }
     }
 
-    if (user.status !== UserStatus.ACTIVE) {
+    if (!user) throw new UnauthorizedException('Invalid or expired reset');
+    if (user.status !== UserStatus.ACTIVE)
       throw new UnauthorizedException('Account is not active');
-    }
 
     //hash new password
     const hashedPassword = await hashData(dto.newPassword);
@@ -729,7 +734,6 @@ export class AuthService {
       refreshToken: undefined,
     });
 
-    console.log(`Password reset successful for user: ${user.email}`);
     return {
       message: 'Password reset succesful. please login with your new password',
     };
@@ -803,19 +807,30 @@ export class AuthService {
   async activateAccount(
     dto: ActivateAccountDto,
   ): Promise<ResponseObject<{ accessToken: string; refreshToken: string }>> {
-    //find user with valid activation token
-    const user = await this.userRepository
+    //find invited users with an active activation token and then match token securely
+    const users = await this.userRepository
       .createQueryBuilder('user')
-      .where('user.passwordResetToken = :token', { token: dto.token })
-      .andWhere('user.status = :status', { status: UserStatus.INVITED })
+      .where('user.status = :status', { status: UserStatus.INVITED })
+      .andWhere('user.passwordResetToken IS NOT NULL')
+      .andWhere('user.passwordResetTokenExpiry > :now', { now: new Date() })
       .select([
         'user.userId',
         'user.email',
         'user.status',
         'user.role',
         'user.organisationId',
+        'user.passwordResetToken',
       ])
-      .getOne();
+      .getMany();
+
+    let user = null as User | null;
+    for (const candidate of users) {
+      if (!candidate.passwordResetToken) continue;
+      if (await compareHashData(dto.token, candidate.passwordResetToken)) {
+        user = candidate;
+        break;
+      }
+    }
 
     if (!user) {
       throw new UnauthorizedException('Invalid or expired activation token');
