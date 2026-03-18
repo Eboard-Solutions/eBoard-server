@@ -13,8 +13,28 @@ import { Brackets, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MeetingAttendees } from './entities';
 import { eMEETING_STATUS } from 'src/common/enums/meeting.enum';
-import { create } from 'node_modules/axios/index.cjs';
 import { ResponseObject } from '../../common/api-response.model';
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+/**
+ * Extract just the time portion "HH:mm:ss" from whatever the client sends.
+ * Frontend sends full ISO strings like "2026-03-25T08:15:00" but PostgreSQL
+ * `time` columns only accept "HH:mm" or "HH:mm:ss".
+ */
+function extractTime(value: string): string {
+  if (!value) return value;
+  if (value.includes('T')) return value.split('T')[1].slice(0, 8);
+  return value;
+}
+
+/**
+ * Extract just the date portion "YYYY-MM-DD" from any ISO string.
+ */
+function extractDate(value: string): string {
+  if (!value) return value;
+  return value.split('T')[0];
+}
 
 @Injectable()
 export class MeetingsService {
@@ -23,60 +43,74 @@ export class MeetingsService {
     @InjectRepository(MeetingAttendees)
     private attendeeRepo: Repository<MeetingAttendees>,
   ) {}
+
   async createMeeting(
     organisationId: string,
     createDto: CreateMeetingDto,
     creator: string,
   ): Promise<ResponseObject<Meeting>> {
-    //1. validate time ordering
-    const dateStr =
+    const dateStr = extractDate(
       typeof createDto.date === 'string'
-        ? createDto.date.split('T')[0]
-        : new Date(createDto.date).toISOString().split('T')[0];
+        ? createDto.date
+        : new Date(createDto.date).toISOString(),
+    );
 
-    const start = new Date(`${dateStr}T${createDto.startTime}`);
-    const end = new Date(`${dateStr}T${createDto.endTime}`);
+    const startTimeStr = extractTime(createDto.startTime);
+    const endTimeStr   = extractTime(createDto.endTime);
 
-    if (end <= start)
+    const start = new Date(`${dateStr}T${startTimeStr}`);
+    const end   = new Date(`${dateStr}T${endTimeStr}`);
+
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+      throw new BadRequestException(
+        'Invalid date or time format.',
+      );
+    }
+
+    if (end <= start) {
       throw new BadRequestException('End time must be after start time');
+    }
 
-    if (start < new Date())
-      throw new BadRequestException('Start time cannot be in the past');
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    if (start < today) {
+      throw new BadRequestException('Meeting date cannot be in the past');
+    }
 
     const meetingExists = await this.meetingRepo.findOne({
       where: {
         organisationId,
         title: createDto.title,
-        scheduledDate: new Date(createDto.date),
+        scheduledDate: new Date(dateStr),
       },
       withDeleted: false,
     });
 
     if (meetingExists) {
       throw new ConflictException(
-        'A meeting with this title and exact time already exists',
+        'A meeting with this title already exists on this date',
       );
     }
 
     const newMeeting = this.meetingRepo.create({
       ...createDto,
       organisationId,
-      creator: { userId: creator },
-      scheduledDate: new Date(createDto.date),
-      startTime: createDto.startTime,
-      endTime: createDto.endTime,
+      creator:       { userId: creator },
+      scheduledDate: new Date(dateStr),
+      startTime:     startTimeStr,
+      endTime:       endTimeStr,
     });
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
-      message: 'Success',
-      data: await this.meetingRepo.save(newMeeting),
+      message:    'Meeting created successfully',
+      data:       await this.meetingRepo.save(newMeeting),
     });
   }
 
   async findAllMeetings(
     organisationId: string,
-    page = 1,
+    page  = 1,
     limit = 10,
     query?: string,
   ): Promise<ResponseObject<Meeting[]>> {
@@ -85,7 +119,7 @@ export class MeetingsService {
     const queryBuilder = this.meetingRepo.createQueryBuilder('meeting');
 
     queryBuilder
-      .leftJoinAndSelect('meeting.creator', 'creator')
+      .leftJoinAndSelect('meeting.creator',   'creator')
       .leftJoinAndSelect('meeting.attendees', 'attendees')
       .where('meeting.organisationId = :organisationId', { organisationId });
 
@@ -103,22 +137,22 @@ export class MeetingsService {
 
     queryBuilder
       .orderBy('meeting.scheduledDate', 'DESC')
-      .addOrderBy('meeting.startTime', 'DESC')
+      .addOrderBy('meeting.startTime',  'DESC')
       .take(limit)
       .skip(skip);
 
     const [data, total] = await queryBuilder.getManyAndCount();
-    const totalPages = Math.ceil(total / limit);
+    const totalPages    = Math.ceil(total / limit);
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: 'Meetings retrieved successfully',
+      message:    'Meetings retrieved successfully',
       data,
       pageInfo: {
         totalRecords: total,
-        totalPages: totalPages,
-        currentPage: page,
-        isLast: page >= totalPages,
+        totalPages,
+        currentPage:  page,
+        isLast:       page >= totalPages,
       },
     });
   }
@@ -128,7 +162,7 @@ export class MeetingsService {
     meetingId: string,
   ): Promise<Meeting> {
     const meeting = await this.meetingRepo.findOne({
-      where: { meetingId, organisationId },
+      where:     { meetingId, organisationId },
       relations: ['creator', 'attendees', 'attendees.user'],
     });
 
@@ -145,7 +179,6 @@ export class MeetingsService {
   ): Promise<ResponseObject<Meeting>> {
     const meeting = await this.findOneMeeting(organisationId, meetingId);
 
-    //prevent updating completed or cancelled meetings
     if (
       [eMEETING_STATUS.COMPLETED, eMEETING_STATUS.CANCELLED].includes(
         meeting.meetingStatus,
@@ -156,46 +189,78 @@ export class MeetingsService {
       );
     }
 
-    //validate time if being updated
-    if (updateDto.startTime || updateDto.endTime) {
-      const dateToUse = updateDto.date || meeting.startTime;
-      const dateStr =
-        typeof dateToUse === 'string'
-          ? dateToUse.split('T')[0]
-          : new Date(dateToUse).toISOString().split('T')[0];
+    // Normalise date and time fields from the DTO
+    const normalisedUpdate: UpdateMeetingDto = { ...updateDto };
 
-      const start = new Date(
-        `${dateStr}T${updateDto.startTime || meeting.startTime}`,
-      );
-      const end = new Date(
-        `${dateStr}T${updateDto.endTime || meeting.endTime}`,
-      );
+    if (normalisedUpdate.startTime) {
+      normalisedUpdate.startTime = extractTime(normalisedUpdate.startTime);
+    }
+    if (normalisedUpdate.endTime) {
+      normalisedUpdate.endTime = extractTime(normalisedUpdate.endTime);
+    }
+    if (normalisedUpdate.date) {
+      normalisedUpdate.date = extractDate(normalisedUpdate.date);
+    }
+
+    // Validate time ordering when start or end time is being updated
+    if (normalisedUpdate.startTime || normalisedUpdate.endTime) {
+      // FIX: resolve the date from the DTO first, then fall back to the
+      // stored scheduledDate — never use startTime/endTime as the date source
+      const dateSource = normalisedUpdate.date
+        ? normalisedUpdate.date
+        : extractDate(new Date(meeting.scheduledDate).toISOString());
+
+      if (!dateSource) {
+        throw new BadRequestException(
+          'Cannot validate times: meeting date is missing',
+        );
+      }
+
+      const newStartTime = normalisedUpdate.startTime ?? meeting.startTime;
+      const newEndTime   = normalisedUpdate.endTime   ?? meeting.endTime;
+
+      const start = new Date(`${dateSource}T${newStartTime}`);
+      const end   = new Date(`${dateSource}T${newEndTime}`);
+
+      if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+        throw new BadRequestException('Invalid time format provided');
+      }
 
       if (end <= start) {
         throw new BadRequestException('End time must be after start time');
       }
     }
 
-    //check if there are fields to update
     const fieldsToUpdate = Object.keys(updateDto).filter(
-      (key) => updateDto[key] !== undefined,
+      (key) => (updateDto as any)[key] !== undefined,
     );
 
     if (fieldsToUpdate.length === 0) {
       throw new BadRequestException('No fields provided for update');
     }
-    Object.assign(meeting, updateDto, { updatedBy: { userId: updatedBy } });
+
+    // Apply scalar fields from the DTO onto the entity
+    Object.assign(meeting, normalisedUpdate, {
+      updatedBy: { userId: updatedBy },
+    });
+
+    // FIX: Object.assign copies `date` from the DTO but the entity column
+    // is `scheduledDate`. So even after assign, scheduledDate never changes.
+    // Explicitly update scheduledDate when a new date is provided.
+    if (normalisedUpdate.date) {
+      meeting.scheduledDate = new Date(normalisedUpdate.date);
+    }
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: 'Updated successfully',
-      data: await this.meetingRepo.save(meeting),
+      message:    'Updated successfully',
+      data:       await this.meetingRepo.save(meeting),
     });
   }
 
   async cancelMeeting(
     organisationId: string,
     meetingId: string,
-    // userId: string
   ): Promise<ResponseObject<Meeting>> {
     const meeting = await this.findOneMeeting(organisationId, meetingId);
 
@@ -208,8 +273,8 @@ export class MeetingsService {
     meeting.meetingStatus = eMEETING_STATUS.CANCELLED;
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: 'Meeting cancelled',
-      data: await this.meetingRepo.save(meeting),
+      message:    'Meeting cancelled',
+      data:       await this.meetingRepo.save(meeting),
     });
   }
 
@@ -220,13 +285,13 @@ export class MeetingsService {
     const meeting = await this.findOneMeeting(organisationId, meetingId);
 
     if (meeting.meetingStatus !== eMEETING_STATUS.SCHEDULED)
-      throw new BadRequestException('only scheduled meetings can be started');
+      throw new BadRequestException('Only scheduled meetings can be started');
 
     meeting.meetingStatus = eMEETING_STATUS.INPROGRESS;
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: 'Meeting started',
-      data: await this.meetingRepo.save(meeting),
+      message:    'Meeting started',
+      data:       await this.meetingRepo.save(meeting),
     });
   }
 
@@ -238,21 +303,16 @@ export class MeetingsService {
 
     if (meeting.meetingStatus !== eMEETING_STATUS.INPROGRESS)
       throw new BadRequestException(
-        'only in-progress meetings can be completed',
+        'Only in-progress meetings can be completed',
       );
 
     meeting.meetingStatus = eMEETING_STATUS.COMPLETED;
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: 'Meeting completed successfully',
-      data: await this.meetingRepo.save(meeting),
+      message:    'Meeting completed successfully',
+      data:       await this.meetingRepo.save(meeting),
     });
   }
-
-  // async removeMeeting(organisationId: string, meetingId: string): Promise<void> {
-  //   const meeting = await this.findOne(organisationId, meetingId);
-  //   await this.meetingRepo.softRemove(meeting);
-  // }
 
   async deleteMeeting(
     organisationId: string,
@@ -260,16 +320,15 @@ export class MeetingsService {
   ): Promise<ResponseObject<void>> {
     const meeting = await this.findOneMeeting(organisationId, meetingId);
 
-    //only allow deletion of scheduled meetings
     if (meeting.meetingStatus !== eMEETING_STATUS.SCHEDULED)
       throw new ForbiddenException(
-        'Only scheduled meetings can be deleted. cancel instead.',
+        'Only scheduled meetings can be deleted. Cancel it instead.',
       );
 
     await this.meetingRepo.delete(meetingId);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: 'Meeting deleted successfully',
+      message:    'Meeting deleted successfully',
     });
   }
 }

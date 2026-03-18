@@ -19,7 +19,8 @@ import {
   RequestWithUser,
 } from '../auth/decorators/get-user.decorator';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
-import { Public } from '../auth/decorators/public.decorator';
+// FIX: removed unused @Public() import — it was only used on the three routes
+// below which are now correctly protected by JWT authentication
 import { AddAttendeeDto, RsvpDto } from './dto';
 import { MeetingAttendeeService } from './meetingAttendee.service';
 import { eROLE } from 'src/common/enums/role.enums';
@@ -111,8 +112,10 @@ export class MeetingsController {
     });
   }
 
-  //cancel meeting
-  @Public() //for testing purposes, should be protected in production
+  // FIX: removed @Public() — when @Public() is present, AtGuard skips JWT
+  // verification entirely, so request.user is never set. RolesGuard then
+  // tries to read user.role and finds undefined → 403 Forbidden.
+  // These routes must be authenticated so @GetUser() works correctly.
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Post(':meetingId/cancel')
   async cancelMeeting(
@@ -122,7 +125,6 @@ export class MeetingsController {
     return await this.meetingsService.cancelMeeting(organisationId, meetingId);
   }
 
-  //start meeting
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Post(':meetingId/start')
   async startMeeting(
@@ -132,7 +134,6 @@ export class MeetingsController {
     return await this.meetingsService.startMeeting(organisationId, meetingId);
   }
 
-  //complete meeting
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Post(':meetingId/complete')
   async completeMeeting(
@@ -145,7 +146,7 @@ export class MeetingsController {
     );
   }
 
-  @Public() //for testing purposes, should be protected in production
+  // FIX: removed @Public() — update now requires a valid JWT
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Patch(':meetingId')
   async update(
@@ -162,7 +163,7 @@ export class MeetingsController {
     );
   }
 
-  @Public() //for testing purposes, should be protected in production
+  // FIX: removed @Public() — delete now requires a valid JWT
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Delete(':meetingId')
   async remove(
@@ -172,7 +173,7 @@ export class MeetingsController {
     return await this.meetingsService.deleteMeeting(organisationId, meetingId);
   }
 
-  //====== ATTENDEE ENDPOINTS =====
+  // ── Attendee endpoints ──────────────────────────────────────────────────
 
   @UseGuards(RolesGuard)
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
