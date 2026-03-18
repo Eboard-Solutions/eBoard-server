@@ -33,11 +33,11 @@ export class UsersService {
     @InjectRepository(CustomRole)
     private customRoleRepository: Repository<CustomRole>,
     private readonly emailService: EmailService,
-  ) {}
+  ) { }
 
-  private generateTempPassword(): string {
-    return crypto.randomBytes(8).toString('hex');
-  }
+  // private generateTempPassword(): string {
+  //   return crypto.randomBytes(8).toString('hex');
+  // }
 
   //create user
   async createUser(organisationId: string, userDto: CreateUserDto) {
@@ -59,27 +59,27 @@ export class UsersService {
         `User with email ${userDto.email} and organisation ID ${organisationId} already exists`,
       );
     }
-
-    //generate temporary password
-    const tempPassword = this.generateTempPassword();
-    const hashedPassword = await hashData(tempPassword);
+    const activationToken = crypto.randomBytes(32).toString('hex');
+    const hashedActivationToken = await hashData(activationToken);
+    const activationExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
     //create new user
     const newUser = this.userRepository.create({
       ...userDto,
-      organisationId: organisationId,
-      password: hashedPassword,
+      organisationId,
       status: UserStatus.INVITED,
-      mustChangePassword: true,
-      passwordChangeAt: new Date(),
+      mustChangePassword: false,
+      passwordChangeAt: null as any,
+      passwordResetToken: hashedActivationToken,
+      passwordResetTokenExpiry: activationExpiry,
     });
 
     let savedUser: User;
     try {
       savedUser = await this.userRepository.save(newUser);
-    } catch (error: any) {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-      if (error?.code === '23505') {
+    } catch (error: unknown) {
+      const errorCode = (error as { code?: string })?.code;
+      if (errorCode === '23505') {
         // unique_violation
         throw new ConflictException(
           'A user with this email already exists. Please use a different email or invite the existing user.',
@@ -90,20 +90,15 @@ export class UsersService {
     }
 
     //send onboarding email with temp password
-    this.emailService
-      .userUserOnboarding(
-        { email: userDto.email, name: userDto.firstName },
-        {
-          firstName: userDto.firstName,
-          email: userDto.email,
-          tempPassword,
-          orgName: org?.organisationName || 'your organisation',
-          orgCode: org.orgCode || '#SKJD2Q',
-        },
-      )
-      .catch((err) => console.error('Failed to send onboarding email:', err));
-
-    console.log(`Temporary password for ${userDto.email}: ${tempPassword}`);
+    this.emailService.sendAccountActivation(
+      { email: userDto.email, name: `${userDto.firstName} ${userDto.lastName}` },
+      {
+        firstName: userDto.firstName,
+        activationToken: activationToken,
+        orgName: org?.organisationName || 'your organisation',
+        // orgCode: org?.orgCode || '',
+      },
+    ).catch((error) => console.error('Error sending account activation email:', error));
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
@@ -159,10 +154,10 @@ export class UsersService {
         message: 'Super Admin created successfully',
         data: removeSensitiveData(savedSuperAdmin),
       });
-    } catch (error) {
+    } catch (error: unknown) {
       await queryRunner.rollbackTransaction();
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-      if (error?.code === '23505') {
+      const errorCode = (error as { code?: string })?.code;
+      if (errorCode === '23505') {
         throw new ConflictException('User with this email already exists');
       }
       const message = error instanceof Error ? error.message : 'Unknown error';
