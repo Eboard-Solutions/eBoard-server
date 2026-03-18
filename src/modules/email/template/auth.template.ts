@@ -56,6 +56,7 @@ export const welcomeTemplate = (data: {
   firstName: string;
   orgName: string;
   orgCode: string;
+  loginLink: string;
 }) =>
   baseTemplate(
     `
@@ -68,7 +69,7 @@ export const welcomeTemplate = (data: {
       <p style="font-size: 13px;">Share this code with your team members so they can join your organisation.</p>
     </div>
     <div style="text-align: center;">
-      <a href="${process.env.FRONTEND_URL || 'http://localhost:4200'}auth/signin" class="btn">Go to Dashboard</a>
+      <a href="${data.loginLink}" class="btn">Go to Dashboard</a>
     </div>
   `,
     'Your eBoard organisation is ready',

@@ -5,6 +5,7 @@ export const orgPendingApprovalTemplate = (data: {
   orgName: string;
   adminName: string;
   adminEmail: string;
+  reviewLink: string;
 }) =>
   baseTemplate(
     `
@@ -17,7 +18,7 @@ export const orgPendingApprovalTemplate = (data: {
       <p><strong>Email:</strong> ${data.adminEmail}</p>
     </div>
     <div style="text-align: center;">
-      <a href="${process.env.FRONTEND_URL || 'http://localhost:4200'}/admin/organisations" class="btn">Review Registration</a>
+      <a href="${data.reviewLink}" class="btn">Review Registration</a>
     </div>
   `,
     `New organisation registration: ${data.orgName}`,
@@ -27,6 +28,7 @@ export const orgApprovedTemplate = (data: {
   adminName: string;
   orgName: string;
   orgCode: string;
+  loginLink: string;
 }) =>
   baseTemplate(
     `
@@ -39,7 +41,7 @@ export const orgApprovedTemplate = (data: {
       <p style="font-size: 13px;">Use this code to invite team members to your organisation.</p>
     </div>
     <div style="text-align: center;">
-      <a href="${process.env.FRONTEND_URL || 'http://localhost:4200'}/auth/signin" class="btn">Get Started</a>
+      <a href="${data.loginLink}" class="btn">Get Started</a>
     </div>
   `,
     `Organisation ${data.orgName} approved`,
@@ -78,7 +80,7 @@ export const userOnboardingTemplate = (data: {
     <p>Your account has been created for <span class="highlight">${data.orgName}</span>.</p>
     <div class="info-box">
       <p><strong>Email:</strong> ${data.email}</p>
-      <p><strong>Temporary Password:</strong></p>
+      <p><strong>activation token:</strong></p>
       <p class="code">${data.tempPassword}</p>
       <p><strong>Organisation Code:</strong></p>
       <p class="code">${data.orgCode}</p>
