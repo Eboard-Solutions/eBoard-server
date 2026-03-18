@@ -64,6 +64,17 @@ export class EmailService {
     return value;
   }
 
+  //helper to build frontend urls with optional query params
+  private buildFrontendUrl(path: string, query?: Record<string, string>): string {
+    const base = this.frontendUrl.replace(/\/+$/, '');
+    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+    const url = new URL(`${base}${normalizedPath}`);
+    if (query) {
+      for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
+    }
+    return url.toString();
+  }
+
   //main send method
   private async sendEmail(
     to: EmailRecipient[],
@@ -108,7 +119,9 @@ export class EmailService {
       orgName: string;
     },
   ): Promise<void> {
-    const activationLink = `${this.frontendUrl}/auth/activate?token=${data.activationToken}`;
+    const activationLink = this.buildFrontendUrl('/auth/activate-account', {
+      token: data.activationToken,
+    });
 
     await this.sendEmail(
       [to],
@@ -128,7 +141,9 @@ export class EmailService {
       resetToken: string;
     },
   ): Promise<void> {
-    const resetLink = `${this.frontendUrl}/reset-password?token=${data.resetToken}`;
+    const resetLink = this.buildFrontendUrl('/auth/reset-password', {
+      token: data.resetToken,
+    });
 
     await this.sendEmail(
       [to],
@@ -149,7 +164,14 @@ export class EmailService {
       orgCode: string;
     },
   ): Promise<void> {
-    await this.sendEmail([to], 'Welcome to eBoard!', welcomeTemplate(data));
+    await this.sendEmail(
+      [to],
+      'Welcome to eBoard!',
+      welcomeTemplate({
+        ...data,
+        loginLink: this.buildFrontendUrl('/auth/signin'),
+      }),
+    );
   }
   //passwordchange
   async sendPasswordChanged(
@@ -185,6 +207,7 @@ export class EmailService {
           orgName: data.orgName,
           adminName: data.adminName,
           adminEmail: data.adminEmail,
+          reviewLink: this.buildFrontendUrl('/super-admin/organisations'),
         }),
       );
     }
@@ -202,7 +225,10 @@ export class EmailService {
     await this.sendEmail(
       [to],
       `Organisation Registration Update: ${data.orgName}`,
-      orgApprovedTemplate(data),
+      orgApprovedTemplate({
+        ...data,
+        loginLink: this.buildFrontendUrl('/auth/signin'),
+      }),
     );
   }
   //rejection mail
@@ -237,7 +263,7 @@ export class EmailService {
       'Welcome to eBoard - Your Account is ready',
       userOnboardingTemplate({
         ...data,
-        loginLink: `${this.frontendUrl}/auth/signin`,
+        loginLink: this.buildFrontendUrl('/auth/signin'),
       }),
     );
   }
@@ -268,7 +294,7 @@ export class EmailService {
           location: data.location,
           organizer: data.organizer,
           meetingLink: data.meetingLink,
-          rsvpLink: `${this.frontendUrl}/meeting/${data.rsvpLink}/rsvp`,
+          rsvpLink: this.buildFrontendUrl(`/meetings/${data.rsvpLink}/rsvp`),
         }),
       );
     }
@@ -336,7 +362,9 @@ export class EmailService {
           reviewerName: recipient.name || recipient.email,
           meetingTitle: data.meetingTitle,
           recorderName: data.recorderName,
-          reviewLink: `${this.frontendUrl}/minutes/${data.minutesId}/review`,
+          reviewLink: this.buildFrontendUrl(
+            `/minutes/${data.minutesId}/review`,
+          ),
         }),
       );
     }
@@ -358,7 +386,7 @@ export class EmailService {
           recipientName: recipient.name || recipient.email,
           meetingTitle: data.meetingTitle,
           date: data.date,
-          viewLink: `${this.frontendUrl}/minutes/${data.minutesId}`,
+          viewLink: this.buildFrontendUrl(`/minutes/${data.minutesId}`),
         }),
       );
     }
@@ -383,7 +411,7 @@ export class EmailService {
           meetingTitle: data.meetingTitle,
           date: data.date,
           agendaItems: data.agendaItems,
-          viewLink: `${this.frontendUrl}/agendas/${data.agendaId}`,
+          viewLink: this.buildFrontendUrl(`/agendas/${data.agendaId}`),
         }),
       );
     }
