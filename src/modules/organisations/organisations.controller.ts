@@ -9,6 +9,7 @@ import {
   BadRequestException,
   UseGuards,
   ForbiddenException,
+  UseInterceptors,
 } from '@nestjs/common';
 import { OrganisationsService } from './organisations.service';
 import { RegisterOrganisationDto } from './dto/register-organisation.dto';
@@ -18,9 +19,11 @@ import { GetUser } from '../auth/decorators/get-user.decorator';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AtGuard, RolesGuard } from '../auth/guards';
 import { UpdateOrganisationDto } from './dto/update-organisation.dto';
+import { CacheInterceptor } from '@nestjs/cache-manager';
 
 @ApiTags('Organisations')
 @ApiBearerAuth('access-token')
+@UseInterceptors(CacheInterceptor)
 @Controller('organisations')
 @UseGuards(AtGuard, RolesGuard)
 export class OrganisationsController {
