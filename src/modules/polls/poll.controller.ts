@@ -9,6 +9,7 @@ import {
   Query,
   ParseUUIDPipe,
   HttpCode,
+  UseInterceptors,
 } from '@nestjs/common';
 import { PollService } from './poll.service';
 import { CreatePollDto } from './dto/create-poll.dto';
@@ -28,8 +29,10 @@ import {
 import { Roles } from '../auth/decorators/roles.decorator';
 import { eROLE } from 'src/common/enums/role.enums';
 import { Public } from '../auth/decorators/public.decorator';
+import { CacheInterceptor } from '@nestjs/cache-manager';
 
 @ApiTags('Polls')
+@UseInterceptors(CacheInterceptor)
 @Controller('polls')
 export class PollController {
   constructor(private readonly pollService: PollService) {}

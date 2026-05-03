@@ -9,6 +9,7 @@ import {
   Query,
   ParseUUIDPipe,
   HttpCode,
+  UseInterceptors,
 } from '@nestjs/common';
 import { TaskService } from './task.service';
 import { CreateTaskDto } from './dto/create-task.dto';
@@ -25,8 +26,10 @@ import {
   RequestWithUser,
 } from '../auth/decorators/get-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
+import { CacheInterceptor } from '@nestjs/cache-manager';
 
 @ApiTags('Tasks')
+@UseInterceptors(CacheInterceptor)
 @Controller('tasks')
 export class TaskController {
   constructor(private readonly taskService: TaskService) {}

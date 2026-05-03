@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   HttpStatus,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -27,6 +28,8 @@ export class NotificationsService {
     category: string = 'All',
     page: number = 1,
   ) {
+    console.log("In service")
+
     const limit = 10;
     const skip = (page - 1) * limit;
 

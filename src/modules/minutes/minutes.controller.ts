@@ -9,6 +9,7 @@ import {
   Query,
   ParseUUIDPipe,
   HttpStatus,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { MinutesService } from './minutes.service';
@@ -31,9 +32,11 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { eROLE } from 'src/common/enums/role.enums';
 import { Public } from '../auth/decorators/public.decorator';
 import { ResponseObject } from '../../common/api-response.model';
+import { CacheInterceptor } from '@nestjs/cache-manager';
 
 @ApiBearerAuth('access-token')
 @UseGuards(RolesGuard)
+@UseInterceptors(CacheInterceptor)
 @Controller('minutes')
 export class MinutesController {
   constructor(private readonly minutesService: MinutesService) {}

@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, UseInterceptors } from '@nestjs/common';
 import { OverviewService } from './overview.service';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
@@ -6,8 +6,10 @@ import {
   RequestWithUser,
 } from '../auth/decorators/get-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
+import { CacheInterceptor } from '@nestjs/cache-manager';
 
 @ApiTags('Overview')
+@UseInterceptors(CacheInterceptor)
 @Controller('overview')
 export class OverviewController {
   constructor(private readonly overviewService: OverviewService) {}
