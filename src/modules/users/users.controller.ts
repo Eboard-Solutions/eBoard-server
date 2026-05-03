@@ -25,11 +25,13 @@ import { AuthService } from '../auth/auth.service';
 import { ChangeRoleDto } from './dto/change-role.dto';
 import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { CacheInterceptor } from '@nestjs/cache-manager';
 // import { ApiTags } from '@nestjs/swagger';
 // import { InjectRepository } from '@nestjs/typeorm';
 // import { Repository } from 'typeorm';
 // import { User } from './entities/user.entity';
 
+@UseInterceptors(CacheInterceptor)
 @Controller('user')
 @UseGuards(AtGuard, RolesGuard)
 export class UsersController {

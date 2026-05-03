@@ -10,6 +10,7 @@ import {
   ParseUUIDPipe,
   HttpCode,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
@@ -27,7 +28,9 @@ import {
 } from '../auth/decorators/get-user.decorator';
 import { RolesGuard } from '../auth/guards';
 import { Public } from '../auth/decorators/public.decorator';
+import { CacheInterceptor } from '@nestjs/cache-manager';
 
+@UseInterceptors(CacheInterceptor)
 @ApiBearerAuth('access-token')
 @UseGuards(RolesGuard) // Apply RolesGuard to the entire controller
 @ApiTags('Notifications')
@@ -46,6 +49,7 @@ export class NotificationsController {
     @Query('category') category: string = 'All',
     @Query('page') page: number = 1,
   ) {
+    console.log("In controller")
     return this.notificationsService.findAll(user, query, category, page);
   }
 

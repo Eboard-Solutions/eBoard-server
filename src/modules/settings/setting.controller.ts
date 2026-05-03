@@ -28,9 +28,11 @@ import {
   RequestWithUser,
 } from '../auth/decorators/get-user.decorator';
 import { AtGuard } from '../auth/guards';
+import { CacheInterceptor } from '@nestjs/cache-manager';
 
 @ApiTags('Settings')
 @ApiBearerAuth('access-token')
+@UseInterceptors(CacheInterceptor)
 @Controller('settings')
 @UseGuards(AtGuard) // FIX: guard was missing — @GetUser() returned nothing without it
 export class SettingController {

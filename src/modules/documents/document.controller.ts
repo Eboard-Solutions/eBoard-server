@@ -32,9 +32,11 @@ import {
   RequestWithUser,
 } from '../auth/decorators/get-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
+import { CacheInterceptor } from '@nestjs/cache-manager';
 
 @ApiTags('Documents')
 @Controller('documents')
+@UseInterceptors(CacheInterceptor)
 export class DocumentController {
   constructor(private readonly documentService: DocumentService) {}
 
