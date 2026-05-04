@@ -16,6 +16,8 @@ import {
   CreateAgendaItemDto,
   UpdateAgendaItemDto,
   ReorderItemsDto,
+  AgendaResponseDto,
+  AgendaListResponseDto,
 } from './dto';
 import { EmailService } from '../email/email.service';
 import { ResponseObject } from '../../common/api-response.model';
@@ -23,6 +25,8 @@ import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { NotificationCategory } from '../../common/enums/notification-category.enum';
 import { NotificationPriority } from '../../common/enums/notification-priority.enum';
 import { NotificationsService } from '../notifications/notifications.service';
+import { plainToInstance } from 'class-transformer';
+
 // import { eMEETING_STATUS } from 'src/common/enums/meeting.enum';
 
 @Injectable()
@@ -36,7 +40,7 @@ export class AgendaService {
     private meetingRepo: Repository<Meeting>,
     private readonly emailService: EmailService,
     private readonly notificationsService: NotificationsService,
-  ) {}
+  ) { }
 
   // Create new agenda for a meeting
   async createAgenda(
@@ -84,7 +88,29 @@ export class AgendaService {
   }
 
   // Get agenda by ID
-  async findOne(organisationId: string, agendaId: string): Promise<Agenda> {
+  async findOne(organisationId: string, agendaId: string): Promise<AgendaResponseDto> {
+    const agenda = await this.agendaRepo.findOne({
+      where: { agendaId, organisationId },
+      relations: ['meeting', 'creator', 'items', 'items.presenter'],
+      order: {
+        items: { orderIndex: 'ASC' },
+      },
+    });
+
+    if (!agenda) {
+      throw new NotFoundException('Agenda not found');
+    }
+
+    return plainToInstance(AgendaResponseDto, agenda, {
+      excludeExtraneousValues: true,
+    });
+  }
+
+  // Get agenda entity by ID (for write operations)
+  private async findOneEntity(
+    organisationId: string,
+    agendaId: string,
+  ): Promise<Agenda> {
     const agenda = await this.agendaRepo.findOne({
       where: { agendaId, organisationId },
       relations: ['meeting', 'creator', 'items', 'items.presenter'],
@@ -104,7 +130,7 @@ export class AgendaService {
   async findByMeeting(
     organisationId: string,
     meetingId: string,
-  ): Promise<ResponseObject<Agenda>> {
+  ): Promise<ResponseObject<AgendaResponseDto>> {
     const agenda = await this.agendaRepo.findOne({
       where: { meetingId, organisationId },
       relations: ['meeting', 'creator', 'items', 'items.presenter'],
@@ -117,10 +143,14 @@ export class AgendaService {
       throw new NotFoundException('Agenda not found for this meeting');
     }
 
+    const agendaDto = plainToInstance(AgendaResponseDto, agenda, {
+      excludeExtraneousValues: true,
+    });
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Success',
-      data: agenda,
+      data: agendaDto,
     });
   }
 
@@ -173,10 +203,15 @@ export class AgendaService {
     const [agendas, total] = await queryBuilder.getManyAndCount();
     const totalPages = Math.ceil(total / limit);
 
+
+    const agendaDtos = plainToInstance(AgendaListResponseDto, agendas, {
+      excludeExtraneousValues: true,
+    })
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Agendas retrieved successfully',
-      data: agendas,
+      data: agendaDtos,
       pageInfo: {
         totalRecords: total,
         totalPages: totalPages,
@@ -193,7 +228,7 @@ export class AgendaService {
     userId: string,
     updateDto: UpdateAgendaDto,
   ): Promise<ResponseObject<Agenda>> {
-    const agenda = await this.findOne(organisationId, agendaId);
+    const agenda = await this.findOneEntity(organisationId, agendaId);
 
     // Cannot edit published agendas
     if (agenda.agendaStatus === eAGENDA_STATUS.PUBLISHED) {
@@ -216,7 +251,7 @@ export class AgendaService {
     agendaId: string,
     userId: string,
   ): Promise<ResponseObject<void>> {
-    const agenda = await this.findOne(organisationId, agendaId);
+    const agenda = await this.findOneEntity(organisationId, agendaId);
 
     // Only creator or admin can delete
     if (agenda.createdBy !== userId) {
@@ -247,7 +282,7 @@ export class AgendaService {
     user: RequestWithUser,
     agendaId: string,
   ): Promise<ResponseObject<Agenda>> {
-    const agenda = await this.findOne(user.organisationId, agendaId);
+    const agenda = await this.findOneEntity(user.organisationId, agendaId);
 
     if (agenda.agendaStatus !== eAGENDA_STATUS.DRAFT) {
       throw new BadRequestException('Only draft agendas can be published');
