@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ExecutionContext,
   ForbiddenException,
   HttpStatus,
   Injectable,
@@ -22,6 +23,7 @@ import { CustomRole } from '../custom-roles/entities/custom-role.entity';
 import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
 import { EmailService } from '../email/email.service';
 import { ResponseObject } from '../../common/api-response.model';
+import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
 
 @Injectable()
 export class UsersService {
@@ -33,6 +35,7 @@ export class UsersService {
     @InjectRepository(CustomRole)
     private customRoleRepository: Repository<CustomRole>,
     private readonly emailService: EmailService,
+    private cacheInvalidator: CacheInvalidators
   ) { }
 
   // private generateTempPassword(): string {
@@ -100,6 +103,8 @@ export class UsersService {
       },
     ).catch((error) => console.error('Error sending account activation email:', error));
 
+    //invalidating
+    await this.cacheInvalidator.invalidate("users");
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
       message: 'User created successfully',

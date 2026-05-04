@@ -24,7 +24,8 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { AuthService } from '../auth/auth.service';
 import { ChangeRoleDto } from './dto/change-role.dto';
 import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { Cached } from 'src/common/helper/cache/cache.decorator';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 import { CacheInterceptor } from '@nestjs/cache-manager';
 // import { ApiTags } from '@nestjs/swagger';
 // import { InjectRepository } from '@nestjs/typeorm';
@@ -92,6 +93,7 @@ export class UsersController {
   //get user by id
   @ApiBearerAuth('access-token')
   @Get(':userId')
+  @Cached(CacheKeys.user(':userId'))
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Get single user by ID' })
   async getUserById(@Param('userId', ParseUUIDPipe) userId: string) {
