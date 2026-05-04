@@ -9,7 +9,7 @@ import { CreateMinutesDto, UpdateMinutesDto } from './dto/index';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MeetingMinutes, MinuteItem } from './entities';
 import { User } from '../users/entities/user.entity';
-import { Repository } from 'typeorm/browser/repository/Repository.js';
+import { Repository } from 'typeorm';
 import { eMINUTES_STATUS } from 'src/common/enums/meeting.enum';
 import {
   ApproveMinutesDto,

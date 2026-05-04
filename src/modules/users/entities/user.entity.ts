@@ -7,6 +7,7 @@ import {
   OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { Exclude } from 'class-transformer';
 import { eROLE } from '../../../common/enums/role.enums';
 import { UserStatus } from '../../../common/enums/status.enum';
 import { Organisation } from 'src/modules/organisations/entities/organisation.entity';
@@ -32,8 +33,10 @@ export class User {
 
   /** Nullable until user activates account via invite */
 
+  @Exclude()
   @Column({ nullable: true })
   password: string;
+
 
   @Column({ default: false })
   mustChangePassword: boolean;
@@ -108,9 +111,11 @@ export class User {
   @OneToMany(() => Notification, (notifications) => notifications.user)
   notifications: Notification[];
 
+  @Exclude()
   @Column({ nullable: true })
   passwordResetToken?: string;
 
+  @Exclude()
   @Column({ type: 'timestamp', nullable: true })
   passwordResetTokenExpiry?: Date;
 
