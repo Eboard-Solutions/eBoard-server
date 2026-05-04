@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpCode,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -14,6 +16,9 @@ import { eROLE } from 'src/common/enums/role.enums';
 import { ApproveOrganisationDto } from './dto/approve-organisation.dto';
 import { UpdateOrganisationDto } from './dto/update-organisation.dto';
 import { EmailService } from '../email/email.service';
+import { plainToInstance } from 'class-transformer';
+import { OrganisationResponseDto, OrganisationListResponseDto } from './dto/organisation-response.dto';
+import { ResponseObject } from 'src/common/api-response.model';
 
 function generateOrgCode(): string {
   const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -35,7 +40,7 @@ export class OrganisationsService {
     private readonly userRepo: Repository<User>,
     private readonly emailService: EmailService,
     private dataSource: DataSource,
-  ) {}
+  ) { }
 
   // ── Register organisation ──────────────────────────────────────────────────
   async registerOrganisation(
@@ -237,11 +242,21 @@ export class OrganisationsService {
   }
 
   // ── Get pending organisations ──────────────────────────────────────────────
-  async getPendingOrganisations(): Promise<Organisation[]> {
-    return this.orgRepo.find({
+  async getPendingOrganisations(): Promise<ResponseObject<OrganisationListResponseDto[]>> {
+    const orgs = await this.orgRepo.find({
       where: { status: OrgStatus.PENDING },
       relations: ['users'],
       order: { createdAt: 'DESC' },
+    });
+
+    const orgDtos = plainToInstance(OrganisationListResponseDto, orgs, {
+      excludeExtraneousValues: true,
+    });
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Pending organisations retrieved successfully',
+      data: orgDtos,
     });
   }
 
@@ -251,7 +266,7 @@ export class OrganisationsService {
   // to INNER JOIN users and return null whenever the join produced no rows,
   // even though the org existed. The caller (controller) already enforces
   // ownership, so filtering here is both wrong and redundant.
-  async getOrganisation(organisationId: string): Promise<Organisation> {
+  async getOrganisation(organisationId: string): Promise<ResponseObject<OrganisationResponseDto>> {
     const org = await this.orgRepo.findOne({
       where: { organisationId },
       relations: ['users'],
@@ -259,12 +274,48 @@ export class OrganisationsService {
 
     if (!org) throw new NotFoundException('Organisation not found');
 
-    return org;
+    const orgDtos = plainToInstance(OrganisationResponseDto, org, {
+      excludeExtraneousValues: true,
+    });
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'organisation retrieved successfully',
+      data: orgDtos,
+    })
   }
 
   // ── Get all organisations ──────────────────────────────────────────────────
-  async findAll(): Promise<Organisation[]> {
-    return this.orgRepo.find({ relations: ['users'] });
+  async findAll(
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<ResponseObject<OrganisationListResponseDto[]>> {
+    const skip = (page - 1) * limit;
+
+    const [orgs, total] = await this.orgRepo.findAndCount({
+      relations: ['users'],
+      take: limit,
+      skip: skip,
+      order: { createdAt: 'DESC' },
+    });
+
+    const totalPages = Math.ceil(total / limit);
+
+    const orgDtos = plainToInstance(OrganisationListResponseDto, orgs, {
+      excludeExtraneousValues: true,
+    });
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Organisations retrieved successfully',
+      data: orgDtos,
+      pageInfo: {
+        totalRecords: total,
+        totalPages,
+        currentPage: page,
+        isLast: page >= totalPages,
+      },
+    });
   }
 
   // ── Update organisation ────────────────────────────────────────────────────
@@ -272,9 +323,10 @@ export class OrganisationsService {
   async updateOrganisation(
     organisationId: string,
     updateDto: UpdateOrganisationDto,
-  ): Promise<Organisation> {
+  ): Promise<OrganisationResponseDto> {
     const org = await this.orgRepo.findOne({
       where: { organisationId },
+      relations: ['users'],
     });
 
     if (!org) throw new NotFoundException('Organisation not found');
@@ -298,7 +350,9 @@ export class OrganisationsService {
       throw new NotFoundException('Organisation not found after update');
     }
 
-    return updatedOrg;
+    return plainToInstance(OrganisationResponseDto, updatedOrg, {
+      excludeExtraneousValues: true,
+    });
   }
 
   // ── Delete organisation ────────────────────────────────────────────────────
