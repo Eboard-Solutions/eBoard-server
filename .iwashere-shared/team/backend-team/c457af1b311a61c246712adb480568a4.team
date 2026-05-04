@@ -1,6 +1,6 @@
 {
   "id": "b0596b7bfe09c6df0db883a8315e6eba",
-  "message": "Finished adding Cache interceptors to the seleceted modules, next I will work on making sure the :id routes cache the right id and work on the invalidations",
+  "message": "Finished adding Cache interceptors to the selected modules, next I will work on making sure the :id routes cache the right id and work on the invalidations",
   "author": "Murchoid",
   "created_at": "2026-05-04T00:18:16.080452148+03:00",
   "tags": [
