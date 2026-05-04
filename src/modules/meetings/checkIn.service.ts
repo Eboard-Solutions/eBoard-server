@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Meeting, MeetingAttendees } from './entities/index';
-import { Repository } from 'typeorm/repository/Repository.js';
+import { Repository } from 'typeorm';
 import {
   eATTENDANCE_STATUS,
   eMEETING_STATUS,

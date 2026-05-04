@@ -8,4 +8,5 @@ export * from './update-meeting.dto';
 export * from './add-attendance.dto';
 export * from './create-meeting.dto';
 export * from './rsvp.dto';
+export * from './meeting-response.dto';
 export * from './recording.dto';

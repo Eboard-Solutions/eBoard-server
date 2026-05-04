@@ -10,6 +10,7 @@ import {
   UseGuards,
   ForbiddenException,
   UseInterceptors,
+  Query,
 } from '@nestjs/common';
 import { OrganisationsService } from './organisations.service';
 import { RegisterOrganisationDto } from './dto/register-organisation.dto';
@@ -27,7 +28,7 @@ import { CacheInterceptor } from '@nestjs/cache-manager';
 @Controller('organisations')
 @UseGuards(AtGuard, RolesGuard)
 export class OrganisationsController {
-  constructor(private readonly organisationsService: OrganisationsService) {}
+  constructor(private readonly organisationsService: OrganisationsService) { }
 
   // ── POST /organisations/register ─────────────────────────────────────────
   @Post('register')
@@ -73,8 +74,11 @@ export class OrganisationsController {
   @Get()
   @Roles(eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'List all organisations (SuperAdmin only)' })
-  findAll() {
-    return this.organisationsService.findAll();
+  findAll(
+    @Query('page') page?: number,
+    @Query('limit') limit?: number,
+  ) {
+    return this.organisationsService.findAll(page, limit);
   }
 
   // ── GET /organisations/:id ───────────────────────────────────────────────

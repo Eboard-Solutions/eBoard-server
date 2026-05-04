@@ -14,6 +14,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { MeetingAttendees } from './entities';
 import { eMEETING_STATUS } from 'src/common/enums/meeting.enum';
 import { ResponseObject } from '../../common/api-response.model';
+import { plainToInstance } from 'class-transformer';
+import { MeetingListResponseDto, MeetingResponseDto } from './dto';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -42,7 +44,7 @@ export class MeetingsService {
     @InjectRepository(Meeting) private meetingRepo: Repository<Meeting>,
     @InjectRepository(MeetingAttendees)
     private attendeeRepo: Repository<MeetingAttendees>,
-  ) {}
+  ) { }
 
   async createMeeting(
     organisationId: string,
@@ -56,10 +58,10 @@ export class MeetingsService {
     );
 
     const startTimeStr = extractTime(createDto.startTime);
-    const endTimeStr   = extractTime(createDto.endTime);
+    const endTimeStr = extractTime(createDto.endTime);
 
     const start = new Date(`${dateStr}T${startTimeStr}`);
-    const end   = new Date(`${dateStr}T${endTimeStr}`);
+    const end = new Date(`${dateStr}T${endTimeStr}`);
 
     if (isNaN(start.getTime()) || isNaN(end.getTime())) {
       throw new BadRequestException(
@@ -95,31 +97,31 @@ export class MeetingsService {
     const newMeeting = this.meetingRepo.create({
       ...createDto,
       organisationId,
-      creator:       { userId: creator },
+      creator: { userId: creator },
       scheduledDate: new Date(dateStr),
-      startTime:     startTimeStr,
-      endTime:       endTimeStr,
+      startTime: startTimeStr,
+      endTime: endTimeStr,
     });
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
-      message:    'Meeting created successfully',
-      data:       await this.meetingRepo.save(newMeeting),
+      message: 'Meeting created successfully',
+      data: await this.meetingRepo.save(newMeeting),
     });
   }
 
   async findAllMeetings(
     organisationId: string,
-    page  = 1,
+    page = 1,
     limit = 10,
     query?: string,
-  ): Promise<ResponseObject<Meeting[]>> {
+  ): Promise<ResponseObject<MeetingListResponseDto[]>> {
     const skip = (page - 1) * limit;
 
     const queryBuilder = this.meetingRepo.createQueryBuilder('meeting');
 
     queryBuilder
-      .leftJoinAndSelect('meeting.creator',   'creator')
+      .leftJoinAndSelect('meeting.creator', 'creator')
       .leftJoinAndSelect('meeting.attendees', 'attendees')
       .where('meeting.organisationId = :organisationId', { organisationId });
 
@@ -137,22 +139,26 @@ export class MeetingsService {
 
     queryBuilder
       .orderBy('meeting.scheduledDate', 'DESC')
-      .addOrderBy('meeting.startTime',  'DESC')
+      .addOrderBy('meeting.startTime', 'DESC')
       .take(limit)
       .skip(skip);
 
     const [data, total] = await queryBuilder.getManyAndCount();
-    const totalPages    = Math.ceil(total / limit);
+    const totalPages = Math.ceil(total / limit);
+
+    const meetingDtos = plainToInstance(MeetingListResponseDto, data, {
+      excludeExtraneousValues: true,
+    })
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message:    'Meetings retrieved successfully',
-      data,
+      message: 'Meetings retrieved successfully',
+      data: meetingDtos,
       pageInfo: {
         totalRecords: total,
         totalPages,
-        currentPage:  page,
-        isLast:       page >= totalPages,
+        currentPage: page,
+        isLast: page >= totalPages,
       },
     });
   }
@@ -160,15 +166,17 @@ export class MeetingsService {
   async findOneMeeting(
     organisationId: string,
     meetingId: string,
-  ): Promise<Meeting> {
+  ): Promise<MeetingResponseDto> {
     const meeting = await this.meetingRepo.findOne({
-      where:     { meetingId, organisationId },
+      where: { meetingId, organisationId },
       relations: ['creator', 'attendees', 'attendees.user'],
     });
 
     if (!meeting) throw new NotFoundException('Meeting not found');
 
-    return meeting;
+    return plainToInstance(MeetingResponseDto, meeting, {
+      excludeExtraneousValues: true,
+    });
   }
 
   async updateMeeting(
@@ -176,12 +184,17 @@ export class MeetingsService {
     meetingId: string,
     updateDto: UpdateMeetingDto,
     updatedBy: string,
-  ): Promise<ResponseObject<Meeting>> {
-    const meeting = await this.findOneMeeting(organisationId, meetingId);
+  ): Promise<ResponseObject<MeetingResponseDto>> {
+    const meeting = await this.meetingRepo.findOne({
+      where: { meetingId, organisationId },
+      relations: ['creator', 'attendees', 'attendees.user']
+    });
+
+    if (!meeting) throw new NotFoundException('Meeting not found');
 
     if (
       [eMEETING_STATUS.COMPLETED, eMEETING_STATUS.CANCELLED].includes(
-        meeting.meetingStatus,
+        meeting.meetingStatus as eMEETING_STATUS,
       )
     ) {
       throw new ForbiddenException(
@@ -217,10 +230,10 @@ export class MeetingsService {
       }
 
       const newStartTime = normalisedUpdate.startTime ?? meeting.startTime;
-      const newEndTime   = normalisedUpdate.endTime   ?? meeting.endTime;
+      const newEndTime = normalisedUpdate.endTime ?? meeting.endTime;
 
       const start = new Date(`${dateSource}T${newStartTime}`);
-      const end   = new Date(`${dateSource}T${newEndTime}`);
+      const end = new Date(`${dateSource}T${newEndTime}`);
 
       if (isNaN(start.getTime()) || isNaN(end.getTime())) {
         throw new BadRequestException('Invalid time format provided');
@@ -251,18 +264,28 @@ export class MeetingsService {
       meeting.scheduledDate = new Date(normalisedUpdate.date);
     }
 
+    const savedMeeting = await this.meetingRepo.save(meeting);
+    const meetingDto = plainToInstance(MeetingResponseDto, savedMeeting, {
+      excludeExtraneousValues: true,
+    });
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message:    'Updated successfully',
-      data:       await this.meetingRepo.save(meeting),
+      message: 'Updated successfully',
+      data: meetingDto,
     });
   }
 
   async cancelMeeting(
     organisationId: string,
     meetingId: string,
-  ): Promise<ResponseObject<Meeting>> {
-    const meeting = await this.findOneMeeting(organisationId, meetingId);
+  ): Promise<ResponseObject<MeetingResponseDto>> {
+    const meeting = await this.meetingRepo.findOne({
+      where: { meetingId, organisationId },
+      relations: ['creator', 'attendees', 'attendees.user']
+    });
+
+    if (!meeting) throw new NotFoundException('Meeting not found');
 
     if (meeting.meetingStatus === eMEETING_STATUS.COMPLETED)
       throw new ForbiddenException('Cannot cancel completed meetings');
@@ -271,35 +294,58 @@ export class MeetingsService {
       throw new BadRequestException('Meeting is already cancelled');
 
     meeting.meetingStatus = eMEETING_STATUS.CANCELLED;
+
+    const savedMeeting = await this.meetingRepo.save(meeting);
+    const meetingDto = plainToInstance(MeetingResponseDto, savedMeeting, {
+      excludeExtraneousValues: true,
+    });
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message:    'Meeting cancelled',
-      data:       await this.meetingRepo.save(meeting),
+      message: 'Meeting cancelled',
+      data: meetingDto,
     });
   }
 
   async startMeeting(
     organisationId: string,
     meetingId: string,
-  ): Promise<ResponseObject<Meeting>> {
-    const meeting = await this.findOneMeeting(organisationId, meetingId);
+  ): Promise<ResponseObject<MeetingResponseDto>> {
+    const meeting = await this.meetingRepo.findOne({
+      where: { organisationId, meetingId },
+      relations: ['creator', 'attendees', 'attendees.user'],
+    });
+
+    if (!meeting) throw new NotFoundException('Meeting not found');
 
     if (meeting.meetingStatus !== eMEETING_STATUS.SCHEDULED)
       throw new BadRequestException('Only scheduled meetings can be started');
 
     meeting.meetingStatus = eMEETING_STATUS.INPROGRESS;
+    meeting.actualStartTime = new Date();
+
+    const savedMeeting = await this.meetingRepo.save(meeting);
+    const meetingDto = plainToInstance(MeetingResponseDto, savedMeeting, {
+      excludeExtraneousValues: true,
+    });
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message:    'Meeting started',
-      data:       await this.meetingRepo.save(meeting),
+      message: 'Meeting started',
+      data: meetingDto,
     });
   }
 
   async completeMeeting(
     organisationId: string,
     meetingId: string,
-  ): Promise<ResponseObject<Meeting>> {
-    const meeting = await this.findOneMeeting(organisationId, meetingId);
+  ): Promise<ResponseObject<MeetingResponseDto>> {
+    const meeting = await this.meetingRepo.findOne({
+      where: { meetingId, organisationId },
+      relations: ['creator', 'attendees', 'attendees.user']
+    });
+
+    if (!meeting) throw new NotFoundException('meeting not found');
 
     if (meeting.meetingStatus !== eMEETING_STATUS.INPROGRESS)
       throw new BadRequestException(
@@ -307,10 +353,17 @@ export class MeetingsService {
       );
 
     meeting.meetingStatus = eMEETING_STATUS.COMPLETED;
+    meeting.actualEndTime = new Date();
+
+    const savedMeeting = await this.meetingRepo.save(meeting);
+    const meetingDto = plainToInstance(MeetingResponseDto, savedMeeting, {
+      excludeExtraneousValues: true,
+    })
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message:    'Meeting completed successfully',
-      data:       await this.meetingRepo.save(meeting),
+      message: 'Meeting completed successfully',
+      data: meetingDto,
     });
   }
 
@@ -328,7 +381,7 @@ export class MeetingsService {
     await this.meetingRepo.delete(meetingId);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message:    'Meeting deleted successfully',
+      message: 'Meeting deleted successfully',
     });
   }
 }

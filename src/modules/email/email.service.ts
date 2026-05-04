@@ -102,10 +102,17 @@ export class EmailService {
         `Email send: "${subject}" to ${to.map((r) => r.email).join(', ')}`,
       );
     } catch (error) {
+      const err = error as {
+        response?: { statusCode?: number; body?: { message?: string } };
+        status?: number | string;
+        message?: string;
+      };
+      const status = err?.response?.statusCode ?? err.status ?? 'unknown';
+      const message = err?.response?.body?.message ?? err.message ?? 'Unknown error';
       this.logger.error(
-        `Failed to send email: "${subject}" to ${to.map((r) => r.email).join(', ')}`,
+        `Failed to send email: "${subject}" to ${to.map((r) => r.email).join(', ')}\n` + `Error [${status}]: ${message}`,
       );
-      throw error;
+      throw new Error(`Failed to send email: ${message} (status: ${status})`);
     }
   }
 

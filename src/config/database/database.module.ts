@@ -10,7 +10,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
       imports: [ConfigModule],
       useFactory: (configService: ConfigService) => {
         const shouldSync =
-          configService.getOrThrow<string>('PG_SYNCHRONIZE') === 'false';
+          configService.getOrThrow<string>('PG_SYNCHRONIZE') === 'true';
 
         const isSsl =
           configService.getOrThrow<string>('PGSSLMODE') === 'require';
