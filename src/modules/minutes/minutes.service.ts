@@ -25,6 +25,7 @@ import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationCategory } from '../../common/enums/notification-category.enum';
 import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
+import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
 
 @Injectable()
 export class MinutesService {
@@ -39,6 +40,7 @@ export class MinutesService {
     private meetingRepo: Repository<Meeting>,
     private readonly notificationsService: NotificationsService,
     private readonly emailService: EmailService,
+    private cacheInvalidator: CacheInvalidators
   ) {}
 
   async createMinutes(
@@ -62,6 +64,11 @@ export class MinutesService {
       recordedBy: userId,
       status: eMINUTES_STATUS.DRAFT,
     });
+
+
+    await this.cacheInvalidator.invalidate("minutes")
+
+
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
       message: 'Minutes created successfully.',
@@ -214,6 +221,8 @@ export class MinutesService {
     minutes.lastEditedBy = userId;
     minutes.lastAutoSaveAt = new Date();
 
+    await this.cacheInvalidator.invalidate("minutes");
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Minutes updated successfully',
@@ -236,6 +245,10 @@ export class MinutesService {
       !minutes.collaborators?.includes(userId)
     )
       throw new ForbiddenException('You do not have permission to add items');
+
+
+    await this.cacheInvalidator.invalidate("minutes");
+    
 
     const item = this.minuteItemRepo.create({
       ...createItemDto,
@@ -293,6 +306,9 @@ export class MinutesService {
       lastEditedBy: userId,
     });
 
+    await this.cacheInvalidator.invalidate("minutes");
+
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Minutes updated successfully',
@@ -322,6 +338,8 @@ export class MinutesService {
 
     if (result.affected === 0)
       throw new NotFoundException('Minute item not found');
+
+    await this.cacheInvalidator.invalidate("minutes");
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -356,6 +374,8 @@ export class MinutesService {
     );
 
     await Promise.all(promises);
+
+    await this.cacheInvalidator.invalidate("minutes");
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -431,6 +451,8 @@ export class MinutesService {
           console.error('Failed to send minutes review request email', err),
         );
     }
+
+    await this.cacheInvalidator.invalidate("minutes");
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -524,6 +546,8 @@ export class MinutesService {
         .catch((err) => console.error('Publishing email failed', err));
     }
 
+    await this.cacheInvalidator.invalidate("minutes");
+
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
       message: 'success',
@@ -548,6 +572,9 @@ export class MinutesService {
       throw new ForbiddenException('Cannot delete published minutes');
 
     await this.minutesRepo.delete(minutesId);
+
+    await this.cacheInvalidator.invalidate("minutes");
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'success',

@@ -7,6 +7,7 @@ import { Organisation } from '../organisations/entities/organisation.entity';
 import { User } from '../users/entities/user.entity';
 import { MeetingMinutes, MinuteItem } from './entities';
 import { EmailService } from '../email/email.service';
+import { CacheInvalidatorsModule } from 'src/common/helper/cache/cacheInvalidator.helper';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { EmailService } from '../email/email.service';
       MinuteItem,
       MeetingMinutes,
     ]),
+    CacheInvalidatorsModule
   ],
   controllers: [MinutesController],
   providers: [MinutesService, EmailService],

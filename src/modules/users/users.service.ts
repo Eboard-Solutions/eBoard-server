@@ -105,6 +105,7 @@ export class UsersService {
 
     //invalidating
     await this.cacheInvalidator.invalidate("users");
+
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
       message: 'User created successfully',
@@ -153,6 +154,8 @@ export class UsersService {
 
       const savedSuperAdmin = await queryRunner.manager.save(superAdmin);
       await queryRunner.commitTransaction();
+
+      await this.cacheInvalidator.invalidate("users");
 
       return new ResponseObject({
         statusCode: HttpStatus.CREATED,
@@ -359,6 +362,8 @@ export class UsersService {
 
     console.log(`User ${userId} updated by admin`);
 
+    await this.cacheInvalidator.invalidate("users");
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: `Updated successfully`,
@@ -460,6 +465,8 @@ export class UsersService {
       `User ${user.email} role changed from ${user.role} to ${newRole}`,
     );
 
+    await this.cacheInvalidator.invalidate("users");
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: `User role changed to ${newRole} successfully`,
@@ -556,6 +563,9 @@ export class UsersService {
         relations: ['customRole'],
       });
 
+
+      await this.cacheInvalidator.invalidate("users");
+    
       return new ResponseObject({
         statusCode: HttpStatus.OK,
         message: `Custom role ${customRole.roleName} assigned successfully`,

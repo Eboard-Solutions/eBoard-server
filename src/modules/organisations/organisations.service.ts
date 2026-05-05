@@ -19,6 +19,7 @@ import { EmailService } from '../email/email.service';
 import { plainToInstance } from 'class-transformer';
 import { OrganisationResponseDto, OrganisationListResponseDto } from './dto/organisation-response.dto';
 import { ResponseObject } from 'src/common/api-response.model';
+import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
 
 function generateOrgCode(): string {
   const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -40,6 +41,7 @@ export class OrganisationsService {
     private readonly userRepo: Repository<User>,
     private readonly emailService: EmailService,
     private dataSource: DataSource,
+    private cacheInvalidator: CacheInvalidators
   ) { }
 
   // ── Register organisation ──────────────────────────────────────────────────
@@ -134,6 +136,9 @@ export class OrganisationsService {
         console.error('Failed to send org pending approval email:', err),
       );
 
+    await this.cacheInvalidator.invalidate("organisations");
+
+
     return {
       message: 'Organization registered successfully. Awaiting admin approval.',
       organisationId: savedOrg.organisationId,
@@ -208,6 +213,8 @@ export class OrganisationsService {
             console.error('Failed to send org approved email:', err),
           );
       }
+
+      await this.cacheInvalidator.invalidate("organisations");
 
       return { message: 'Organisation approved successfully', orgCode };
     } else {
@@ -350,6 +357,8 @@ export class OrganisationsService {
       throw new NotFoundException('Organisation not found after update');
     }
 
+    await this.cacheInvalidator.invalidate("organisations");
+
     return plainToInstance(OrganisationResponseDto, updatedOrg, {
       excludeExtraneousValues: true,
     });
@@ -374,6 +383,8 @@ export class OrganisationsService {
       console.log(
         `Organisation ${org.organisationName} and its users have been deleted.`,
       );
+      await this.cacheInvalidator.invalidate("organisations");
+
     } catch (error) {
       await queryRunner.rollbackTransaction();
       console.error('Error deleting organisation:', error);

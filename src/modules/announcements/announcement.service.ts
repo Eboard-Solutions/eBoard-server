@@ -14,6 +14,8 @@ import { ResponseObject } from '../../common/api-response.model';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationCategory } from 'src/common/enums/notification-category.enum';
 import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
+import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class AnnouncementService {
@@ -21,6 +23,7 @@ export class AnnouncementService {
     @InjectRepository(AnnouncementEntity)
     private readonly announcementRepository: Repository<AnnouncementEntity>,
     private readonly notificationsService: NotificationsService,
+    private cacheInvalidator: CacheInvalidators
   ) {}
 
   async findAll(
@@ -115,6 +118,8 @@ export class AnnouncementService {
       targetRoute: `/announcements/${saved.id}`,
     });
 
+    await this.cacheInvalidator.invalidate(CacheKeys.announcements)
+
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
       message: 'Announcement saved and broadcasted successfully',
@@ -169,6 +174,10 @@ export class AnnouncementService {
     }
 
     const saved = await this.announcementRepository.save(announcement);
+
+    await this.cacheInvalidator.invalidate(CacheKeys.announcements)
+    await this.cacheInvalidator.invalidate(CacheKeys.announcement(saved.id))
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Announcement updated successfully',
@@ -179,6 +188,9 @@ export class AnnouncementService {
   async remove(user: RequestWithUser, id: string) {
     const response = await this.findOne(user, id);
     const deleted = await this.announcementRepository.remove(response.data!);
+
+    await this.cacheInvalidator.invalidate(CacheKeys.announcement(id))
+    await this.cacheInvalidator.invalidate(CacheKeys.announcements)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -209,6 +221,8 @@ export class AnnouncementService {
     const deletedItems = await this.announcementRepository.remove(
       announcementsToRemove,
     );
+
+    await this.cacheInvalidator.invalidate(CacheKeys.announcements)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,

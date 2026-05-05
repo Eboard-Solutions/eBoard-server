@@ -26,6 +26,8 @@ import { NotificationCategory } from '../../common/enums/notification-category.e
 import { NotificationPriority } from '../../common/enums/notification-priority.enum';
 import { NotificationsService } from '../notifications/notifications.service';
 import { plainToInstance } from 'class-transformer';
+import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 // import { eMEETING_STATUS } from 'src/common/enums/meeting.enum';
 
@@ -40,6 +42,7 @@ export class AgendaService {
     private meetingRepo: Repository<Meeting>,
     private readonly emailService: EmailService,
     private readonly notificationsService: NotificationsService,
+    private cacheInvalidator: CacheInvalidators
   ) { }
 
   // Create new agenda for a meeting
@@ -79,6 +82,8 @@ export class AgendaService {
       createdBy: userId,
       agendaStatus: eAGENDA_STATUS.DRAFT,
     });
+
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
@@ -237,6 +242,10 @@ export class AgendaService {
       );
     }
 
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
+
     Object.assign(agenda, updateDto);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -270,6 +279,10 @@ export class AgendaService {
     }
 
     await this.agendaRepo.delete(agendaId);
+
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -333,6 +346,8 @@ export class AgendaService {
       }
     }
 
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
       message: 'Success',
@@ -358,6 +373,10 @@ export class AgendaService {
       ...createItemDto,
       agendaId,
     });
+
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
@@ -388,6 +407,11 @@ export class AgendaService {
       throw new NotFoundException('Agenda item not found');
     }
 
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
+
+
     Object.assign(item, updateItemDto);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -414,6 +438,11 @@ export class AgendaService {
     if (result.affected === 0) {
       throw new NotFoundException('Agenda item not found');
     }
+
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Success',
@@ -441,6 +470,10 @@ export class AgendaService {
       ),
     );
 
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
+    
     await Promise.all(promises);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -471,6 +504,11 @@ export class AgendaService {
     }
 
     item.startedAt = new Date();
+
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
+    
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
       message: 'Success',
@@ -497,6 +535,12 @@ export class AgendaService {
     }
 
     item.completedAt = new Date();
+
+
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
+    
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Success',

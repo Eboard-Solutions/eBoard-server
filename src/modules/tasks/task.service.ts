@@ -14,6 +14,7 @@ import { ResponseObject } from '../../common/api-response.model';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationCategory } from 'src/common/enums/notification-category.enum';
 import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
+import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
 
 @Injectable()
 export class TaskService {
@@ -21,6 +22,7 @@ export class TaskService {
     @InjectRepository(TaskEntity)
     private readonly taskRepository: Repository<TaskEntity>,
     private readonly notificationsService: NotificationsService,
+    private cacheInvalidator: CacheInvalidators
   ) {}
 
   async findAll(
@@ -118,6 +120,8 @@ export class TaskService {
       throw new NotFoundException(`Task with ID ${id} not found`);
     }
 
+        await this.cacheInvalidator.invalidate("tasks");
+    
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Task retrieved successfully',
@@ -170,6 +174,8 @@ export class TaskService {
       });
     }
 
+      await this.cacheInvalidator.invalidate("tasks");
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Task updated successfully',
@@ -205,6 +211,8 @@ export class TaskService {
     }
 
     const deletedItems = await this.taskRepository.remove(tasksToRemove);
+
+    await this.cacheInvalidator.invalidate("tasks");
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
