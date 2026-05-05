@@ -64,7 +64,7 @@ export class CustomCacheInterceptor implements NestInterceptor {
     const baseKey = Reflect.getMetadata('cache_key', handler) || 'default_key';
     const finalCacheKey = this.generateCacheKey(baseKey, request);
 
-    this.logger.debug(`🔍 Checking cache for key: ${finalCacheKey}`);
+    this.logger.debug(`Checking cache for key: ${finalCacheKey}`);
     const cached = await this.cacheManager.get(finalCacheKey);
 
     if (cached) {

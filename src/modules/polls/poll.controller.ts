@@ -30,15 +30,17 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { eROLE } from 'src/common/enums/role.enums';
 import { Public } from '../auth/decorators/public.decorator';
 import { CacheInterceptor } from '@nestjs/cache-manager';
+import { Cached } from 'src/common/helper/cache/cache.decorator';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @ApiTags('Polls')
-@UseInterceptors(CacheInterceptor)
 @Controller('polls')
 export class PollController {
   constructor(private readonly pollService: PollService) {}
 
   //who should have access to this endpoint? maybe only org admins and secretaries?.
   @Get('get-all')
+  @Cached(CacheKeys.polls)
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get all polls with pagination' })
@@ -66,6 +68,7 @@ export class PollController {
   }
 
   @Get(':id')
+  @Cached(CacheKeys.poll(':id'))
   @ApiBearerAuth('access-token')
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Get a single poll' })

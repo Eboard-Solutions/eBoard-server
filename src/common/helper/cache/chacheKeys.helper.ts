@@ -1,9 +1,18 @@
 export class CacheKeys {
 
+    static agendas = 'agendas:all'
+    static agendaByMeeting = (id: string) =>  `meetingAgenda:${id}`
+    static agenda = (id: string) => `agenda:${id}`;
+
+
+    static announcements = 'announcements:all'
+    static announcement = (id: string) =>  `announcement:${id}`
+
+
     static users = `users:all`
-    static orgUsers = `organisation-users:all`
+    static orgUsers = `orgusers:all`
     static user = (id: string) => `users:${id}`;
-    static userPermissions = (id: string) => `/users/${id}/permissions`;
+    static userPermissions = (id: string) => `users:${id}:permissions`;
 
     static documents = `documents:all`;
     static document = (id: string) => `documents:${id}`;
