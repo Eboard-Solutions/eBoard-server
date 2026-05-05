@@ -36,7 +36,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { UploadedFile, UseInterceptors } from '@nestjs/common';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { eROLE } from 'src/common/enums/role.enums';
+import { eROLE } from '../../common/enums/role.enums';
 import { RolesGuard } from '../auth/guards';
 
 @ApiTags('Meeting Sessions')

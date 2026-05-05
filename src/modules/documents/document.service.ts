@@ -10,8 +10,8 @@ import { UpdateDocumentDto } from './dto/update-document.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, In, Repository } from 'typeorm';
 import { DocumentEntity } from './entities/document.entity';
-import { StorageService } from 'src/storage/storage.service';
-import { StorageDirectory } from 'src/common/enums/storage-directory.enum';
+import { StorageService } from '../../storage/storage.service';
+import { StorageDirectory } from '../../common/enums/storage-directory.enum';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';
 

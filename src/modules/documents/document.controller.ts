@@ -24,7 +24,7 @@ import {
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { BulkDeleteDto } from '../bulk-delete.dto';
-import { ParseJsonPipe } from 'src/common/pipe/parse-json.pipe';
+import { ParseJsonPipe } from '../../common/pipe/parse-json.pipe';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {
@@ -33,6 +33,8 @@ import {
 } from '../auth/decorators/get-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { CacheInterceptor } from '@nestjs/cache-manager';
+import { eROLE } from '../../common/enums/role.enums';
+import { Roles } from '../auth/decorators/roles.decorator';
 
 @ApiTags('Documents')
 @Controller('documents')
@@ -40,21 +42,7 @@ import { CacheInterceptor } from '@nestjs/cache-manager';
 export class DocumentController {
   constructor(private readonly documentService: DocumentService) {}
 
-  @Get('get-all')
-  @ApiBearerAuth('access-token')
-  @ApiOperation({ summary: 'Get all documents with pagination' })
-  @ApiQuery({ name: 'query', required: false, type: String })
-  @ApiQuery({ name: 'level', required: false, type: String })
-  @ApiQuery({ name: 'page', required: false, type: Number })
-  findAll(
-    @GetUser() user: RequestWithUser,
-    @Query('query') query: string = '',
-    @Query('level') level: string = 'All',
-    @Query('page') page: number = 1,
-  ) {
-    return this.documentService.findAll(user, query, level, page);
-  }
-
+  @Roles(eROLE.ORG_ADMIN, eROLE.SECRETARY)
   @Post('create')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Upload/Create a new document' })
@@ -78,16 +66,36 @@ export class DocumentController {
     return this.documentService.create(user, createDocumentDto, file);
   }
 
+  
+  @Get('get-all')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Get all documents with pagination' })
+  @ApiQuery({ name: 'query', required: false, type: String })
+  @ApiQuery({ name: 'level', required: false, type: String })
+  @ApiQuery({ name: 'page', required: false, type: Number })
+  @Roles(eROLE.ORG_ADMIN, eROLE.SECRETARY)
+  async findAll(
+    @GetUser() user: RequestWithUser,
+    @Query('query') query: string = '',
+    @Query('level') level: string = 'All',
+    @Query('page') page: number = 1,
+  ) {
+    return this.documentService.findAll(user, query, level, page);
+  }
+
+
   @Get(':id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get a single document by ID' })
-  findOne(
+  @Roles(eROLE.ORG_ADMIN, eROLE.SECRETARY)
+  async findOne(
     @GetUser() user: RequestWithUser,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.documentService.findOne(user, id);
   }
 
+  @Roles(eROLE.ORG_ADMIN, eROLE.SECRETARY)
   @Patch('update/:id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update document metadata or file' })
@@ -111,7 +119,8 @@ export class DocumentController {
   @Delete('delete/:id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete a document' })
-  remove(
+  @Roles(eROLE.ORG_ADMIN, eROLE.SECRETARY)
+  async remove(
     @GetUser() user: RequestWithUser,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
@@ -122,7 +131,8 @@ export class DocumentController {
   @HttpCode(200)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete multiple documents' })
-  removeMany(
+  @Roles(eROLE.ORG_ADMIN, eROLE.SECRETARY)
+  async removeMany(
     @GetUser() user: RequestWithUser,
     @Body() bulkDeleteDto: BulkDeleteDto,
   ) {

@@ -8,7 +8,7 @@ import {
   IsEnum,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { DocumentAccessLevel } from 'src/common/enums/document-access-level.enum';
+import { DocumentAccessLevel } from '../../../common/enums/document-access-level.enum';
 
 export class CreateDocumentDto {
   @ApiProperty({ example: 'Annual Budget 2026' })

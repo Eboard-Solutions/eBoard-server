@@ -9,14 +9,14 @@ import { UpdatePollDto } from './dto/update-poll.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository, In } from 'typeorm';
 import { PollEntity } from './entities/poll.entity';
-import { PollStatus } from 'src/common/enums/poll-status.enum';
+import { PollStatus } from '../../common/enums/poll-status.enum';
 import { randomUUID } from 'crypto';
 import { VoteDto } from './dto/vote.dto';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';
 import { NotificationsService } from '../notifications/notifications.service';
-import { NotificationCategory } from 'src/common/enums/notification-category.enum';
-import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
+import { NotificationCategory } from '../../common/enums/notification-category.enum';
+import { NotificationPriority } from '../../common/enums/notification-priority.enum';
 
 @Injectable()
 export class PollService {

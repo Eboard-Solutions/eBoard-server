@@ -9,7 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, FindOptionsWhere, Repository } from 'typeorm';
 import { Agenda, AgendaItem } from './entities';
 import { Meeting } from '../meetings/entities/meeting.entity';
-import { eAGENDA_STATUS } from 'src/common/enums/meeting.enum';
+import { eAGENDA_STATUS } from '../../common/enums/meeting.enum';
 import {
   CreateAgendaDto,
   UpdateAgendaDto,
@@ -161,7 +161,7 @@ export class AgendaService {
     agendaStatus?: eAGENDA_STATUS,
     page: number = 1,
     limit: number = 10,
-  ) {
+  ): Promise<ResponseObject<AgendaListResponseDto[]>> {
     const skip = (page - 1) * limit;
 
     const queryBuilder = this.agendaRepo.createQueryBuilder('agenda');

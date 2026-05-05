@@ -20,7 +20,7 @@ import {
   ApiConsumes,
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ParseJsonPipe } from 'src/common/pipe/parse-json.pipe';
+import { ParseJsonPipe } from '../../common/pipe/parse-json.pipe';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {

@@ -19,11 +19,9 @@ import {
   RequestWithUser,
 } from '../auth/decorators/get-user.decorator';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
-// FIX: removed unused @Public() import — it was only used on the three routes
-// below which are now correctly protected by JWT authentication
 import { AddAttendeeDto, RsvpDto } from './dto';
 import { MeetingAttendeeService } from './meetingAttendee.service';
-import { eROLE } from 'src/common/enums/role.enums';
+import { eROLE } from '../../common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards';
 import { ResponseObject } from '../../common/api-response.model';

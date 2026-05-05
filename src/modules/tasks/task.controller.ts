@@ -27,6 +27,8 @@ import {
 } from '../auth/decorators/get-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { CacheInterceptor } from '@nestjs/cache-manager';
+import { eROLE } from '../../common/enums/role.enums';
+import { Roles } from '../auth/decorators/roles.decorator';
 
 @ApiTags('Tasks')
 @UseInterceptors(CacheInterceptor)
@@ -49,6 +51,7 @@ export class TaskController {
     return this.taskService.findAll(user, query, status, page);
   }
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Post('create')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Create a new task' })
@@ -58,6 +61,7 @@ export class TaskController {
   ) {
     return this.taskService.create(user, createTaskDto);
   }
+
 
   @Get(':id')
   @ApiBearerAuth('access-token')
@@ -80,6 +84,7 @@ export class TaskController {
     return this.taskService.update(user, id, updateTaskDto);
   }
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Delete('delete/:id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete a task' })
@@ -90,6 +95,7 @@ export class TaskController {
     return this.taskService.remove(user, id);
   }
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Post('bulk-delete')
   @HttpCode(200)
   @ApiBearerAuth('access-token')

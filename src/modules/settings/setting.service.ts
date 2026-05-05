@@ -9,8 +9,8 @@ import { UpdateOrganizationSettingDto } from './dto/update-organization-setting.
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { OrganizationSettingEntity } from './entities/organization-setting.entity';
-import { StorageService } from 'src/storage/storage.service';
-import { StorageDirectory } from 'src/common/enums/storage-directory.enum';
+import { StorageService } from '../../storage/storage.service';
+import { StorageDirectory } from '../../common/enums/storage-directory.enum';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';
 

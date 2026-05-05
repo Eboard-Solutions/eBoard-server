@@ -12,8 +12,8 @@ import { TaskEntity } from './entities/task.entity';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';
 import { NotificationsService } from '../notifications/notifications.service';
-import { NotificationCategory } from 'src/common/enums/notification-category.enum';
-import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
+import { NotificationCategory } from '../../common/enums/notification-category.enum';
+import { NotificationPriority } from '../../common/enums/notification-priority.enum';
 
 @Injectable()
 export class TaskService {

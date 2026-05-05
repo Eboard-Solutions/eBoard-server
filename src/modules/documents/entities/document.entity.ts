@@ -1,4 +1,4 @@
-import { DocumentAccessLevel } from 'src/common/enums/document-access-level.enum';
+import { DocumentAccessLevel } from '../../../common/enums/document-access-level.enum';
 import {
   BeforeInsert,
   Column,
