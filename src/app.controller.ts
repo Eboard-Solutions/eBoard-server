@@ -7,10 +7,20 @@ export class AppController {
   constructor(private readonly appService: AppService) {}
 
   @Public()
-  @Get()
-  getHello(): string {
-    return this.appService.getHello();
+  @Get('/')
+  healthCheck(){
+    return {
+      status: 'ok',
+      message: 'eBoard API is running',
+      timeStamp: new Date().toISOString(),
+    };
   }
+
+  // @Public()
+  // @Get()
+  // getHello(): string {
+  //   return this.appService.getHello();
+  // }
 
   @Public()
   @Get('ping')
