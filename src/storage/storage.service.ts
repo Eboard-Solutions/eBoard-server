@@ -2,12 +2,13 @@ import { Injectable } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
 import { v4 as uuid } from 'uuid';
-import { StorageDirectory } from 'src/common/enums/storage-directory.enum';
-import { AuthService } from 'src/modules/auth/auth.service';
+import * as multer from 'multer';
+import { StorageDirectory } from '../common/enums/storage-directory.enum';
+import { AuthService } from '../modules/auth/auth.service';
 
 @Injectable()
 export class StorageService {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService) { }
 
   async uploadFile(
     organizationId: string,

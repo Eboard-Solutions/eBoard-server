@@ -39,7 +39,9 @@ async function bootstrap() {
   });
 
   //api versioning
-  app.setGlobalPrefix('api/v1');
+  app.setGlobalPrefix('api/v1',{
+    exclude: ['/'],
+  });
 
   //validation pipe
   app.useGlobalPipes(
