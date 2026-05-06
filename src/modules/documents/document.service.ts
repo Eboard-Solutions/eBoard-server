@@ -14,6 +14,8 @@ import { StorageService } from 'src/storage/storage.service';
 import { StorageDirectory } from 'src/common/enums/storage-directory.enum';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';
+import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class DocumentService {
@@ -21,6 +23,7 @@ export class DocumentService {
     @InjectRepository(DocumentEntity)
     private readonly documentRepository: Repository<DocumentEntity>,
     private readonly storageService: StorageService,
+    private cacheInvalidator: CacheInvalidators
   ) {}
 
   async findAll(
@@ -122,6 +125,8 @@ export class DocumentService {
 
       const savedDocument = await this.documentRepository.save(document);
 
+      await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
+
       return new ResponseObject({
         statusCode: HttpStatus.CREATED,
         message: 'Document saved successfully',
@@ -212,6 +217,8 @@ export class DocumentService {
 
     const saved = await this.documentRepository.save(updatedDocument);
 
+    await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Document updated successfully',
@@ -241,6 +248,8 @@ export class DocumentService {
     if (fileUrl) {
       await this.storageService.deleteFile(fileUrl);
     }
+
+    await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
 
     return {
       statusCode: HttpStatus.OK,
@@ -279,6 +288,9 @@ export class DocumentService {
     if (fileUrls.length > 0) {
       await this.storageService.deleteFiles(fileUrls);
     }
+
+    await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
+
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,

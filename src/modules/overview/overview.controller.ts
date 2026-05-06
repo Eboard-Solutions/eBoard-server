@@ -9,7 +9,6 @@ import { Public } from '../auth/decorators/public.decorator';
 import { CacheInterceptor } from '@nestjs/cache-manager';
 
 @ApiTags('Overview')
-@UseInterceptors(CacheInterceptor)
 @Controller('overview')
 export class OverviewController {
   constructor(private readonly overviewService: OverviewService) {}

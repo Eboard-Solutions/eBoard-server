@@ -1,46 +1,51 @@
 export class CacheKeys {
 
-    static allUsers = `users:all`
-    static orgUsers = `organisation-users:all`
-    static user = (id: string) => `users:${id}`;
-    static userPermissions = (id: string) => `/users/${id}/permissions`;
+    static agendaBaseKey = 'agendas'
+    static agendas = `${this.agendaBaseKey}:all`
+    static agendaByMeeting = (id: string) =>  `${this.agendaBaseKey}:meetingAgenda:${id}`
+    static agenda = (id: string) => `${this.agendaBaseKey}:${id}`;
 
-    static documents = `documents/get-all`;
-    static document = (id: string) => `/documents/${id}`;
+    static announcementBaseKey = 'announcements'
+    static announcements = `${this.announcementBaseKey}:all`
+    static announcement = (id: string) =>  `${this.announcementBaseKey}:${id}`
 
+    static userBaseKey = 'users'
+    static users = `${this.userBaseKey}:all`
+    static orgUsers = `${this.userBaseKey}:org:all`
+    static user = (id: string) => `${this.userBaseKey}:${id}`;
+    static userPermissions = (id: string) => `${this.userBaseKey}:${id}:permissions`;
 
-    static allTracks = 'tracks:all';
-    static track = (id: string) => `tracks:${id}`;
+    static documentBaseKey = 'documents'
+    static documents = `${this.documentBaseKey}:all`;
+    static document = (id: string) => `${this.documentBaseKey}:${id}`;
 
-    static discussions = 'discussions:all';
-    static discussion = (id: string) => `discussions:${id}`;
+    static minuteBaseKey = 'minutes'
+    static minutes = `${this.minuteBaseKey}:all`;
+    static minute = (id: string) => `${this.minuteBaseKey}:${id}`;
+    static minuteByMeeting = (id: string) => `${this.minuteBaseKey}:meeting:${id}`;
 
-    static gigs = 'gigs:all';
-    static gig = (id: string) => `gigs:${id}`;
+    static discussionBaseKey = 'discussions'
+    static discussions = `${this.discussionBaseKey}:all`;
+    static discussion = (id: string) => `${this.discussionBaseKey}:${id}`;
 
-    static replies = 'replies:all';
-    static reply = (id: string) => `replies:${id}`;
+    static notificationBaseKey = 'notifications'
+    static notifications = `${this.notificationBaseKey}:all`;
+    static notification = (id: string) => `${this.notificationBaseKey}:${id}`;
 
-    static resources = 'resources:all';
-    static resource = (id: string) => `resources:${id}`;
+    static organisationBaseKey = 'organisations'
+    static organisations = `${this.organisationBaseKey}:all`;
+    static myOrganisation = `${this.organisationBaseKey}:my`;
+    static organisation = (id: string) => `${this.organisationBaseKey}:${id}`;
 
-    static streak = (id: string) => `streak:${id}`;
+    static pollBaseKey = 'polls'
+    static polls = `${this.pollBaseKey}:all`
+    static poll = (id: string) => `${this.pollBaseKey}:${id}`
 
-    static roleApplications = 'role-applications:all';
-    static roleApplication = (id: string) => `roleApplications:${id}`;
+    static orgSettingBaseKey = 'orgSettings'
+    static orgSettings = `${this.orgSettingBaseKey}:all`
+    static orgSetting = (id: string) => `${this.orgSettingBaseKey}:${id}`
 
-    static notifications = 'notifications:all';
-    static notification = (id: string) => `notifications:${id}`;
-
-    static gamificationsLeaderboard = 'gamificationsLeaderboard:all';
-    static gamificationsUserBadges = (id: string) =>
-        `gamificationsUserBadges:${id}`;
-
-    static marketPlaceProducts = 'marketPlaceProducts:all';
-    static marketPlaceProduct = (id: string) => `marketPlaceProduct:${id}`;
-    static marketPlaceOrders = 'marketPlaceOrders:all';
-    static marketPlaceOrder = (id: string) => `marketPlaceOrders:${id}`;
-
-    static questions = 'questions:all';
-    static question = (id: string) => `question:${id}`;
+    static taskBaseKey = 'tasks'
+    static tasks = `${this.taskBaseKey}:all`
+    static task = (id: string) => `${this.taskBaseKey}:${id}`
 }

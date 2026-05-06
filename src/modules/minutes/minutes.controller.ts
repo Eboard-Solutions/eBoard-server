@@ -33,10 +33,11 @@ import { eROLE } from 'src/common/enums/role.enums';
 import { Public } from '../auth/decorators/public.decorator';
 import { ResponseObject } from '../../common/api-response.model';
 import { CacheInterceptor } from '@nestjs/cache-manager';
+import { Cached } from 'src/common/helper/cache/cache.decorator';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @ApiBearerAuth('access-token')
 @UseGuards(RolesGuard)
-@UseInterceptors(CacheInterceptor)
 @Controller('minutes')
 export class MinutesController {
   constructor(private readonly minutesService: MinutesService) {}
@@ -56,6 +57,7 @@ export class MinutesController {
   }
 
   @Get()
+  @Cached(CacheKeys.minutes)
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   async findAll(
     @GetUser() user: RequestWithUser,
@@ -68,6 +70,7 @@ export class MinutesController {
   }
 
   @Get('meeting/:meetingId')
+  @Cached(CacheKeys.minuteByMeeting(':meetingId'))
   @Public() // Allow public access to minutes by meeting ID (for now, can be changed later based on requirements)
   @ApiOperation({ summary: 'Get minutes by meeting ID' })
   async findByMeeting(
@@ -78,6 +81,7 @@ export class MinutesController {
   }
 
   @Get(':minutesId')
+  @Cached(CacheKeys.minute(':minutesId'))
   @Public() // Allow public access to minutes by ID (for now, can be changed later based on requirements)
   @ApiOperation({ summary: 'Get minutes by ID' })
   async findOne(

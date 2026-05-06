@@ -5,9 +5,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DocumentEntity } from './entities/document.entity';
 import { AuthModule } from '../auth/auth.module';
 import { StorageService } from 'src/storage/storage.service';
+import { CacheInvalidatorsModule } from 'src/common/helper/cache/cacheInvalidator.helper';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([DocumentEntity]), AuthModule],
+  imports: [TypeOrmModule.forFeature([DocumentEntity]), AuthModule, CacheInvalidatorsModule],
   controllers: [DocumentController],
   providers: [DocumentService, StorageService],
 })

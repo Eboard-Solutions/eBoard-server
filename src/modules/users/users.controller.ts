@@ -26,13 +26,12 @@ import { ChangeRoleDto } from './dto/change-role.dto';
 import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
 import { Cached } from 'src/common/helper/cache/cache.decorator';
 import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
-import { CacheInterceptor } from '@nestjs/cache-manager';
+import { CacheInterceptor, CacheKey } from '@nestjs/cache-manager';
 // import { ApiTags } from '@nestjs/swagger';
 // import { InjectRepository } from '@nestjs/typeorm';
 // import { Repository } from 'typeorm';
 // import { User } from './entities/user.entity';
 
-@UseInterceptors(CacheInterceptor)
 @Controller('user')
 @UseGuards(AtGuard, RolesGuard)
 export class UsersController {
@@ -65,6 +64,7 @@ export class UsersController {
   @ApiBearerAuth('access-token')
   @Roles(eROLE.SUPER_ADMIN)
   @Get()
+  @Cached(CacheKeys.users)
   findAll() {
     return this.usersService.findAll();
   }
@@ -154,6 +154,7 @@ export class UsersController {
   // ── GET /user/:userId/permissions ──────────────────────────────────────────
   @ApiBearerAuth('access-token')
   @Get(':userId/permissions')
+  @Cached(CacheKeys.userPermissions(':userId'))
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Get effective permissions for a user' })
   async getUserPermissions(@Param('userId', ParseUUIDPipe) userId: string) {

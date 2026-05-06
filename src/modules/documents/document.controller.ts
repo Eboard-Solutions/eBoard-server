@@ -33,14 +33,16 @@ import {
 } from '../auth/decorators/get-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { CacheInterceptor } from '@nestjs/cache-manager';
+import { Cached } from 'src/common/helper/cache/cache.decorator';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @ApiTags('Documents')
 @Controller('documents')
-@UseInterceptors(CacheInterceptor)
 export class DocumentController {
   constructor(private readonly documentService: DocumentService) {}
 
   @Get('get-all')
+  @Cached(CacheKeys.documents)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get all documents with pagination' })
   @ApiQuery({ name: 'query', required: false, type: String })
@@ -79,6 +81,7 @@ export class DocumentController {
   }
 
   @Get(':id')
+  @Cached(CacheKeys.document(':id'))
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get a single document by ID' })
   findOne(

@@ -13,6 +13,8 @@ import { StorageService } from 'src/storage/storage.service';
 import { StorageDirectory } from 'src/common/enums/storage-directory.enum';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';
+import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class SettingService {
@@ -20,6 +22,7 @@ export class SettingService {
     @InjectRepository(OrganizationSettingEntity)
     private readonly organizationSettingRepository: Repository<OrganizationSettingEntity>,
     private readonly storageService: StorageService,
+    private cacheInvalidator: CacheInvalidators
   ) {}
 
   // ── Get default settings from JWT ─────────────────────────────────────────
@@ -139,6 +142,8 @@ export class SettingService {
 
     const saved = await this.organizationSettingRepository.save(setting);
 
+    await this.cacheInvalidator.invalidate(CacheKeys.orgSettingBaseKey, CacheKeys.orgSetting(user.organisationId));
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Settings updated successfully',
@@ -183,6 +188,8 @@ export class SettingService {
         outlookEnabled: false,
       },
     });
+
+    await this.cacheInvalidator.invalidate(CacheKeys.orgSettingBaseKey, CacheKeys.orgSetting(orgId));
 
     return this.organizationSettingRepository.save(setting);
   }

@@ -9,6 +9,7 @@ import {
   Query,
   ParseUUIDPipe,
   HttpStatus,
+  UseInterceptors,
 } from '@nestjs/common';
 import { AgendaService } from './agenda.service';
 import {
@@ -30,6 +31,9 @@ import {
 } from '@nestjs/swagger';
 import { eAGENDA_STATUS } from '../../common/enums/meeting.enum';
 import { ResponseObject } from '../../common/api-response.model';
+import { CacheInterceptor } from '@nestjs/cache-manager';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
+import { Cached } from 'src/common/helper/cache/cache.decorator';
 
 @ApiTags('Agenda')
 @ApiBearerAuth('access-token')
@@ -52,6 +56,7 @@ export class AgendaController {
   }
 
   @Get()
+  @Cached(CacheKeys.agendas)
   @ApiOperation({ summary: 'List all agendas' })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -67,6 +72,7 @@ export class AgendaController {
   }
 
   @Get('meeting/:meetingId')
+  @Cached(CacheKeys.agendaByMeeting(':meetingId'))
   @ApiOperation({ summary: 'Get agenda by meeting ID' })
   async findByMeeting(
     @GetUser('organisationId') organisationId: string,
@@ -76,6 +82,7 @@ export class AgendaController {
   }
 
   @Get(':agendaId')
+  @Cached(CacheKeys.agenda(':agendaId'))
   @ApiOperation({ summary: 'Get agenda by ID' })
   async findOne(
     @GetUser('organisationId') organisationId: string,

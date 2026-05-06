@@ -21,10 +21,11 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AtGuard, RolesGuard } from '../auth/guards';
 import { UpdateOrganisationDto } from './dto/update-organisation.dto';
 import { CacheInterceptor } from '@nestjs/cache-manager';
+import { Cached } from 'src/common/helper/cache/cache.decorator';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @ApiTags('Organisations')
 @ApiBearerAuth('access-token')
-@UseInterceptors(CacheInterceptor)
 @Controller('organisations')
 @UseGuards(AtGuard, RolesGuard)
 export class OrganisationsController {
@@ -47,6 +48,7 @@ export class OrganisationsController {
   // ── GET /organisations/my-organisation ───────────────────────────────────
   // Must be declared BEFORE /:id so it is not swallowed by the param route.
   @Get('my-organisation')
+  @Cached(CacheKeys.myOrganisation)
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: "Get the calling user's own organisation" })
   async getMyOrganisation(
@@ -72,6 +74,7 @@ export class OrganisationsController {
 
   // ── GET /organisations ───────────────────────────────────────────────────
   @Get()
+  @Cached(CacheKeys.organisations)
   @Roles(eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'List all organisations (SuperAdmin only)' })
   findAll(
@@ -83,6 +86,7 @@ export class OrganisationsController {
 
   // ── GET /organisations/:id ───────────────────────────────────────────────
   @Get(':id')
+  @Cached(CacheKeys.organisation(':id'))
   @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
   @ApiOperation({ summary: 'Get organisation by ID (SuperAdmin or owning OrgAdmin)' })
   async getOrganisation(

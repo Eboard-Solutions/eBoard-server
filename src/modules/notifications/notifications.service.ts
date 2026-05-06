@@ -13,6 +13,8 @@ import { Notification } from './entities/notification.entity';
 import { NotificationsGateway } from './notifications.gateway';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';
+import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class NotificationsService {
@@ -20,6 +22,7 @@ export class NotificationsService {
     @InjectRepository(Notification)
     private readonly notificationRepository: Repository<Notification>,
     private readonly notificationsGateway: NotificationsGateway,
+    private cacheInvalidator: CacheInvalidators
   ) {}
 
   async findAll(
@@ -106,6 +109,8 @@ export class NotificationsService {
       this.notificationsGateway.sendToOne(dto.recipientId, saved);
     }
 
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
       message: 'Notification saved successfully',
@@ -154,6 +159,9 @@ export class NotificationsService {
         ? user.organisationId
         : existing.organisationId,
     });
+
+
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey)
 
     if (!notification) {
       throw new BadRequestException('Failed to update notification');
@@ -208,10 +216,13 @@ export class NotificationsService {
         'No notifications found with the provided IDs',
       );
     }
-
+    
+    
     const deletedItems = await this.notificationRepository.remove(
       notificationsToRemove,
     );
+    
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -225,6 +236,8 @@ export class NotificationsService {
       organisationId: user.organisationId,
       recipientId: user.userId,
     });
+
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey)
 
     return new ResponseObject({
       statusCode: 200,

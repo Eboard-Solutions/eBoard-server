@@ -17,6 +17,8 @@ import { ResponseObject } from '../../common/api-response.model';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationCategory } from 'src/common/enums/notification-category.enum';
 import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
+import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class PollService {
@@ -24,6 +26,7 @@ export class PollService {
     @InjectRepository(PollEntity)
     private readonly pollRepository: Repository<PollEntity>,
     private readonly notificationsService: NotificationsService,
+    private cacheInvalidator: CacheInvalidators
   ) {}
 
   async findAll(
@@ -110,6 +113,8 @@ export class PollService {
       });
     }
 
+    await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
       message: 'Poll created successfully',
@@ -184,6 +189,8 @@ export class PollService {
       });
     }
 
+    await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Poll updated successfully',
@@ -194,6 +201,8 @@ export class PollService {
   async remove(user: RequestWithUser, id: string) {
     const response = await this.findOne(user, id);
     const deleted = await this.pollRepository.remove(response.data!);
+
+    await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -219,6 +228,8 @@ export class PollService {
     }
 
     const deletedItems = await this.pollRepository.remove(pollsToRemove);
+
+    await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -272,6 +283,8 @@ export class PollService {
     }
 
     const saved = await this.pollRepository.save(poll);
+
+    await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
