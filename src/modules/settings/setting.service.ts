@@ -142,7 +142,7 @@ export class SettingService {
 
     const saved = await this.organizationSettingRepository.save(setting);
 
-    await this.cacheInvalidator.invalidate("settings", CacheKeys.orgSetting(user.organisationId));
+    await this.cacheInvalidator.invalidate(CacheKeys.orgSettingBaseKey, CacheKeys.orgSetting(user.organisationId));
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -189,7 +189,7 @@ export class SettingService {
       },
     });
 
-    await this.cacheInvalidator.invalidate("settings", CacheKeys.orgSetting(orgId));
+    await this.cacheInvalidator.invalidate(CacheKeys.orgSettingBaseKey, CacheKeys.orgSetting(orgId));
 
     return this.organizationSettingRepository.save(setting);
   }

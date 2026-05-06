@@ -15,6 +15,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationCategory } from 'src/common/enums/notification-category.enum';
 import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
 import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class TaskService {
@@ -120,7 +121,7 @@ export class TaskService {
       throw new NotFoundException(`Task with ID ${id} not found`);
     }
 
-        await this.cacheInvalidator.invalidate("tasks");
+    await this.cacheInvalidator.invalidate(CacheKeys.taskBaseKey);
     
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -174,7 +175,7 @@ export class TaskService {
       });
     }
 
-      await this.cacheInvalidator.invalidate("tasks");
+    await this.cacheInvalidator.invalidate(CacheKeys.taskBaseKey);
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -212,7 +213,7 @@ export class TaskService {
 
     const deletedItems = await this.taskRepository.remove(tasksToRemove);
 
-    await this.cacheInvalidator.invalidate("tasks");
+    await this.cacheInvalidator.invalidate(CacheKeys.taskBaseKey);
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,

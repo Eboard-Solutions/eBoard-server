@@ -26,6 +26,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationCategory } from '../../common/enums/notification-category.enum';
 import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
 import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class MinutesService {
@@ -66,7 +67,7 @@ export class MinutesService {
     });
 
 
-    await this.cacheInvalidator.invalidate("minutes")
+    await this.cacheInvalidator.invalidate(CacheKeys.minuteBaseKey)
 
 
     return new ResponseObject({
@@ -221,7 +222,7 @@ export class MinutesService {
     minutes.lastEditedBy = userId;
     minutes.lastAutoSaveAt = new Date();
 
-    await this.cacheInvalidator.invalidate("minutes");
+    await this.cacheInvalidator.invalidate(CacheKeys.minuteBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -306,7 +307,7 @@ export class MinutesService {
       lastEditedBy: userId,
     });
 
-    await this.cacheInvalidator.invalidate("minutes");
+    await this.cacheInvalidator.invalidate(CacheKeys.minuteBaseKey)
 
 
     return new ResponseObject({
@@ -339,7 +340,7 @@ export class MinutesService {
     if (result.affected === 0)
       throw new NotFoundException('Minute item not found');
 
-    await this.cacheInvalidator.invalidate("minutes");
+    await this.cacheInvalidator.invalidate(CacheKeys.minuteBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -452,7 +453,7 @@ export class MinutesService {
         );
     }
 
-    await this.cacheInvalidator.invalidate("minutes");
+    await this.cacheInvalidator.invalidate(CacheKeys.minuteBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -546,7 +547,7 @@ export class MinutesService {
         .catch((err) => console.error('Publishing email failed', err));
     }
 
-    await this.cacheInvalidator.invalidate("minutes");
+    await this.cacheInvalidator.invalidate(CacheKeys.minuteBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
@@ -573,7 +574,7 @@ export class MinutesService {
 
     await this.minutesRepo.delete(minutesId);
 
-    await this.cacheInvalidator.invalidate("minutes");
+    await this.cacheInvalidator.invalidate(CacheKeys.minuteBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,

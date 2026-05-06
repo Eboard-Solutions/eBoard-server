@@ -20,6 +20,7 @@ import { plainToInstance } from 'class-transformer';
 import { OrganisationResponseDto, OrganisationListResponseDto } from './dto/organisation-response.dto';
 import { ResponseObject } from 'src/common/api-response.model';
 import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 function generateOrgCode(): string {
   const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -136,7 +137,7 @@ export class OrganisationsService {
         console.error('Failed to send org pending approval email:', err),
       );
 
-    await this.cacheInvalidator.invalidate("organisations");
+      await this.cacheInvalidator.invalidate(CacheKeys.organisationBaseKey)
 
 
     return {
@@ -214,7 +215,7 @@ export class OrganisationsService {
           );
       }
 
-      await this.cacheInvalidator.invalidate("organisations");
+      await this.cacheInvalidator.invalidate(CacheKeys.organisationBaseKey)
 
       return { message: 'Organisation approved successfully', orgCode };
     } else {
@@ -357,7 +358,7 @@ export class OrganisationsService {
       throw new NotFoundException('Organisation not found after update');
     }
 
-    await this.cacheInvalidator.invalidate("organisations");
+    await this.cacheInvalidator.invalidate(CacheKeys.organisationBaseKey)
 
     return plainToInstance(OrganisationResponseDto, updatedOrg, {
       excludeExtraneousValues: true,
@@ -383,7 +384,8 @@ export class OrganisationsService {
       console.log(
         `Organisation ${org.organisationName} and its users have been deleted.`,
       );
-      await this.cacheInvalidator.invalidate("organisations");
+
+    await this.cacheInvalidator.invalidate(CacheKeys.organisationBaseKey)
 
     } catch (error) {
       await queryRunner.rollbackTransaction();

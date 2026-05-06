@@ -125,7 +125,8 @@ export class DocumentService {
 
       const savedDocument = await this.documentRepository.save(document);
 
-      await this.cacheInvalidator.invalidate(CacheKeys.documents)
+      await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
+
       return new ResponseObject({
         statusCode: HttpStatus.CREATED,
         message: 'Document saved successfully',
@@ -216,8 +217,7 @@ export class DocumentService {
 
     const saved = await this.documentRepository.save(updatedDocument);
 
-    await this.cacheInvalidator.invalidate(CacheKeys.documents)
-    await this.cacheInvalidator.invalidate(CacheKeys.document(saved.id))
+    await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -249,8 +249,7 @@ export class DocumentService {
       await this.storageService.deleteFile(fileUrl);
     }
 
-    await this.cacheInvalidator.invalidate(CacheKeys.documents)
-    await this.cacheInvalidator.invalidate(CacheKeys.document(id))
+    await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
 
     return {
       statusCode: HttpStatus.OK,
@@ -290,10 +289,8 @@ export class DocumentService {
       await this.storageService.deleteFiles(fileUrls);
     }
 
-    await this.cacheInvalidator.invalidate(CacheKeys.documents)
-    for(const id in ids) {
-      await this.cacheInvalidator.invalidate(CacheKeys.document(id))
-    }
+    await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
+
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,

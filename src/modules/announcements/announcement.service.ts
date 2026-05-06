@@ -118,7 +118,7 @@ export class AnnouncementService {
       targetRoute: `/announcements/${saved.id}`,
     });
 
-    await this.cacheInvalidator.invalidate(CacheKeys.announcements)
+    await this.cacheInvalidator.invalidate(CacheKeys.announcementBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
@@ -175,8 +175,7 @@ export class AnnouncementService {
 
     const saved = await this.announcementRepository.save(announcement);
 
-    await this.cacheInvalidator.invalidate(CacheKeys.announcements)
-    await this.cacheInvalidator.invalidate(CacheKeys.announcement(saved.id))
+    await this.cacheInvalidator.invalidate(CacheKeys.announcementBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -222,7 +221,7 @@ export class AnnouncementService {
       announcementsToRemove,
     );
 
-    await this.cacheInvalidator.invalidate(CacheKeys.announcements)
+    await this.cacheInvalidator.invalidate(CacheKeys.announcementBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,

@@ -109,7 +109,7 @@ export class NotificationsService {
       this.notificationsGateway.sendToOne(dto.recipientId, saved);
     }
 
-    await this.cacheInvalidator.invalidate("notifications")
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
@@ -161,7 +161,7 @@ export class NotificationsService {
     });
 
 
-    await this.cacheInvalidator.invalidate("notifications")
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey)
 
     if (!notification) {
       throw new BadRequestException('Failed to update notification');
@@ -222,7 +222,7 @@ export class NotificationsService {
       notificationsToRemove,
     );
     
-    await this.cacheInvalidator.invalidate("notifications")
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -237,7 +237,7 @@ export class NotificationsService {
       recipientId: user.userId,
     });
 
-    await this.cacheInvalidator.invalidate("notifications")
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey)
 
     return new ResponseObject({
       statusCode: 200,

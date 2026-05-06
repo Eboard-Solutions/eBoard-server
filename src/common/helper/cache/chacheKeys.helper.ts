@@ -1,44 +1,51 @@
 export class CacheKeys {
 
-    static agendas = 'agendas:all'
-    static agendaByMeeting = (id: string) =>  `meetingAgenda:${id}`
-    static agenda = (id: string) => `agenda:${id}`;
+    static agendaBaseKey = 'agendas'
+    static agendas = `${this.agendaBaseKey}:all`
+    static agendaByMeeting = (id: string) =>  `${this.agendaBaseKey}:meetingAgenda:${id}`
+    static agenda = (id: string) => `${this.agendaBaseKey}:${id}`;
 
+    static announcementBaseKey = 'announcements'
+    static announcements = `${this.announcementBaseKey}:all`
+    static announcement = (id: string) =>  `${this.announcementBaseKey}:${id}`
 
-    static announcements = 'announcements:all'
-    static announcement = (id: string) =>  `announcement:${id}`
+    static userBaseKey = 'users'
+    static users = `${this.userBaseKey}:all`
+    static orgUsers = `${this.userBaseKey}:org:all`
+    static user = (id: string) => `${this.userBaseKey}:${id}`;
+    static userPermissions = (id: string) => `${this.userBaseKey}:${id}:permissions`;
 
+    static documentBaseKey = 'documents'
+    static documents = `${this.documentBaseKey}:all`;
+    static document = (id: string) => `${this.documentBaseKey}:${id}`;
 
-    static users = `users:all`
-    static orgUsers = `orgusers:all`
-    static user = (id: string) => `users:${id}`;
-    static userPermissions = (id: string) => `users:${id}:permissions`;
+    static minuteBaseKey = 'minutes'
+    static minutes = `${this.minuteBaseKey}:all`;
+    static minute = (id: string) => `${this.minuteBaseKey}:${id}`;
+    static minuteByMeeting = (id: string) => `${this.minuteBaseKey}:meeting:${id}`;
 
-    static documents = `documents:all`;
-    static document = (id: string) => `documents:${id}`;
+    static discussionBaseKey = 'discussions'
+    static discussions = `${this.discussionBaseKey}:all`;
+    static discussion = (id: string) => `${this.discussionBaseKey}:${id}`;
 
+    static notificationBaseKey = 'notifications'
+    static notifications = `${this.notificationBaseKey}:all`;
+    static notification = (id: string) => `${this.notificationBaseKey}:${id}`;
 
-    static minutes = 'minutes:all';
-    static minute = (id: string) => `minutes:${id}`;
-    static minuteByMeeting = (id: string) => `meeting/minute:${id}`;
+    static organisationBaseKey = 'organisations'
+    static organisations = `${this.organisationBaseKey}:all`;
+    static myOrganisation = `${this.organisationBaseKey}:my`;
+    static organisation = (id: string) => `${this.organisationBaseKey}:${id}`;
 
-    static discussions = 'discussions:all';
-    static discussion = (id: string) => `discussions:${id}`;
+    static pollBaseKey = 'polls'
+    static polls = `${this.pollBaseKey}:all`
+    static poll = (id: string) => `${this.pollBaseKey}:${id}`
 
-    static notifications = 'notifications:all';
-    static notification = (id: string) => `notification:${id}`;
+    static orgSettingBaseKey = 'orgSettings'
+    static orgSettings = `${this.orgSettingBaseKey}:all`
+    static orgSetting = (id: string) => `${this.orgSettingBaseKey}:${id}`
 
-
-    static organisations = 'organisations:all';
-    static myOrganisation = 'organisation:my';
-    static organisation = (id: string) => `organisation:${id}`;
-
-    static polls = 'polls:all'
-    static poll = (id: string) => `polls:${id}`
-
-    static orgSettings = 'orgSettings:all'
-    static orgSetting = (id: string) => `orgSetting:${id}`
-
-    static tasks = 'tasks:all'
-    static task = (id: string) => `task:${id}`
+    static taskBaseKey = 'tasks'
+    static tasks = `${this.taskBaseKey}:all`
+    static task = (id: string) => `${this.taskBaseKey}:${id}`
 }

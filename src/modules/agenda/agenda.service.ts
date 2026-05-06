@@ -83,7 +83,7 @@ export class AgendaService {
       agendaStatus: eAGENDA_STATUS.DRAFT,
     });
 
-    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
@@ -242,9 +242,7 @@ export class AgendaService {
       );
     }
 
-    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
-    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
-    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaBaseKey)
 
     Object.assign(agenda, updateDto);
     return new ResponseObject({
@@ -280,9 +278,7 @@ export class AgendaService {
 
     await this.agendaRepo.delete(agendaId);
 
-    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
-    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
-    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -346,7 +342,7 @@ export class AgendaService {
       }
     }
 
-    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,

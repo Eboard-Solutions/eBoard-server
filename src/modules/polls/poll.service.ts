@@ -18,6 +18,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationCategory } from 'src/common/enums/notification-category.enum';
 import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
 import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class PollService {
@@ -112,7 +113,7 @@ export class PollService {
       });
     }
 
-    await this.cacheInvalidator.invalidate("polls");
+    await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
@@ -188,7 +189,7 @@ export class PollService {
       });
     }
 
-    await this.cacheInvalidator.invalidate("polls");
+    await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -201,7 +202,7 @@ export class PollService {
     const response = await this.findOne(user, id);
     const deleted = await this.pollRepository.remove(response.data!);
 
-    await this.cacheInvalidator.invalidate("polls");
+    await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -228,7 +229,7 @@ export class PollService {
 
     const deletedItems = await this.pollRepository.remove(pollsToRemove);
 
-    await this.cacheInvalidator.invalidate("polls");
+    await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -283,7 +284,7 @@ export class PollService {
 
     const saved = await this.pollRepository.save(poll);
 
-    await this.cacheInvalidator.invalidate("polls");
+    await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,

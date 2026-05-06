@@ -24,6 +24,7 @@ import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
 import { EmailService } from '../email/email.service';
 import { ResponseObject } from '../../common/api-response.model';
 import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class UsersService {
@@ -104,7 +105,7 @@ export class UsersService {
     ).catch((error) => console.error('Error sending account activation email:', error));
 
     //invalidating
-    await this.cacheInvalidator.invalidate("users");
+    await this.cacheInvalidator.invalidate(CacheKeys.userBaseKey);
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
@@ -155,7 +156,7 @@ export class UsersService {
       const savedSuperAdmin = await queryRunner.manager.save(superAdmin);
       await queryRunner.commitTransaction();
 
-      await this.cacheInvalidator.invalidate("users");
+    await this.cacheInvalidator.invalidate(CacheKeys.userBaseKey);
 
       return new ResponseObject({
         statusCode: HttpStatus.CREATED,
@@ -362,7 +363,7 @@ export class UsersService {
 
     console.log(`User ${userId} updated by admin`);
 
-    await this.cacheInvalidator.invalidate("users");
+    await this.cacheInvalidator.invalidate(CacheKeys.userBaseKey);
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -416,6 +417,8 @@ export class UsersService {
     console.log(
       `User ${user.email} ${activate ? 'activated' : 'deactivated'} successfully`,
     );
+
+    await this.cacheInvalidator.invalidate(CacheKeys.userBaseKey);
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -564,7 +567,7 @@ export class UsersService {
       });
 
 
-      await this.cacheInvalidator.invalidate("users");
+      await this.cacheInvalidator.invalidate(CacheKeys.userBaseKey);
     
       return new ResponseObject({
         statusCode: HttpStatus.OK,
