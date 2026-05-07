@@ -17,21 +17,22 @@ import { GetUser } from '../auth/decorators/get-user.decorator';
 import { AtGuard, RolesGuard } from '../auth/guards';
 import { CreateSuperAdminDto } from './dto/create-superAdmin.dto';
 import { Public } from '../auth/decorators/public.decorator';
-import { eROLE } from 'src/common/enums/role.enums';
+import { eROLE } from '../../common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { AuthService } from '../auth/auth.service';
 import { ChangeRoleDto } from './dto/change-role.dto';
 import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
-import { Cached } from 'src/common/helper/cache/cache.decorator';
-import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
+import { Cached } from '../../common/helper/cache/cache.decorator';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 import { CacheInterceptor, CacheKey } from '@nestjs/cache-manager';
 // import { ApiTags } from '@nestjs/swagger';
 // import { InjectRepository } from '@nestjs/typeorm';
 // import { Repository } from 'typeorm';
 // import { User } from './entities/user.entity';
 
+@UseInterceptors(CacheInterceptor)
 @Controller('user')
 @UseGuards(AtGuard, RolesGuard)
 export class UsersController {

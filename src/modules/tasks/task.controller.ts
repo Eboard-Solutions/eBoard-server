@@ -29,10 +29,12 @@ import { Public } from '../auth/decorators/public.decorator';
 import { CacheInterceptor } from '@nestjs/cache-manager';
 import { eROLE } from '../../common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { Cached } from 'src/common/helper/cache/cache.decorator';
-import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
+import { Cached } from '../../common/helper/cache/cache.decorator';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 @ApiTags('Tasks')
+@ApiBearerAuth('access-token')
+@UseInterceptors(CacheInterceptor)
 @Controller('tasks')
 export class TaskController {
   constructor(private readonly taskService: TaskService) {}

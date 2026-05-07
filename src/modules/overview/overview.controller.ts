@@ -12,6 +12,8 @@ import { eROLE } from '../../common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
 
 @ApiTags('Overview')
+@ApiBearerAuth('access-token')
+@UseInterceptors(CacheInterceptor)
 @Controller('overview')
 export class OverviewController {
   constructor(private readonly overviewService: OverviewService) {}
