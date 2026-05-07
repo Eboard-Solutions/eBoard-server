@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { MeetingTranscript, MeetingRecording, Meeting } from './entities/index';
 import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
-import { StorageService } from 'src/storage/storage.service';
+import { StorageService } from '../../storage/storage.service';
 import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -12,6 +12,7 @@ import {
   eRECORDING_STATUS,
 } from '../../common/enums/meeting.enum';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
+import axios from 'axios';
 
 interface WhisperResponse {
   text: string;
@@ -93,7 +94,7 @@ export class TranscriptionService {
       );
     }
 
-    if (!recording.fileUrl) {
+    if (!recording.blobName) {
       throw new BadRequestException('Recording has no file associated');
     }
 
@@ -155,10 +156,10 @@ export class TranscriptionService {
       );
 
       // Download audio file from storage
-      if (!recording.fileUrl) {
+      if (!recording.blobName) {
         throw new BadRequestException('Recording has no file URL');
       }
-      const audioBuffer = await this.downloadAudioFile(recording.fileUrl);
+      const audioBuffer = await this.downloadAudioFile(recording.blobName);
 
       await this.updateTranscriptProgress(
         transcript.transcriptId,
@@ -287,21 +288,24 @@ export class TranscriptionService {
   /**
    * Download audio file from storage URL
    */
-  private async downloadAudioFile(fileUrl: string): Promise<Buffer> {
-    // If it's a local file path
-    if (fileUrl.startsWith('/') || fileUrl.includes('uploads/')) {
-      const localPath = fileUrl.startsWith('/')
-        ? fileUrl
-        : path.join(process.cwd(), fileUrl);
-      return fs.readFileSync(localPath);
+  private async downloadAudioFile(blobName: string): Promise<Buffer> {
+    if (!blobName) {
+      throw new Error('Cannot download file: blobName is missing');
     }
 
-    // If it's a remote URL
-    const response = await fetch(fileUrl);
-    if (!response.ok) {
-      throw new Error(`Failed to download audio: ${response.statusText}`);
+    try {
+      //get a temporary download url from Azure
+      const downloadUrl = await this.storageService.getDownloadUrl(blobName);
+
+      const response = await axios.get(downloadUrl, {
+        responseType: 'arraybuffer',
+      });
+
+      return Buffer.from(response.data);
+    } catch (error) {
+      this.logger.error(`Failed to download audio file for blob "${blobName}":`, error);
+      throw new Error('Could not download audio file for transcription.');
     }
-    return Buffer.from(await response.arrayBuffer());
   }
 
   /**
