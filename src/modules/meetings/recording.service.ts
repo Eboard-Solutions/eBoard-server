@@ -2,16 +2,19 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Logger
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { MeetingRecording, MeetingSession, Meeting } from './entities/index';
-import { StorageService } from 'src/storage/storage.service';
-import { StorageDirectory } from 'src/common/enums/storage-directory.enum';
-import { eRECORDING_STATUS } from 'src/common/enums/meeting.enum';
+import { StorageService } from '../../storage/storage.service';
+import { StorageDirectory } from '../../common/enums/storage-directory.enum';
+import { eRECORDING_STATUS } from '../../common/enums/meeting.enum';
 
 @Injectable()
 export class RecordingService {
+
+  private readonly logger = new Logger(RecordingService.name);
   constructor(
     @InjectRepository(MeetingRecording)
     private recordingRepo: Repository<MeetingRecording>,
@@ -20,7 +23,7 @@ export class RecordingService {
     @InjectRepository(Meeting)
     private meetingRepo: Repository<Meeting>,
     private storageService: StorageService,
-  ) {}
+  ) { }
 
   /**
    * Start recording - called when user clicks "Record" button
@@ -117,15 +120,14 @@ export class RecordingService {
     }
 
     try {
-      // Upload to storage using existing StorageService
+      //call the upload method with 2 args
       const result = await this.storageService.uploadFile(
-        organisationId,
-        file,
-        StorageDirectory.RECORDINGS,
+        file, organisationId,
       );
 
-      // Update recording with file details
-      recording.fileUrl = result.url;
+      //update recording with the new properties
+      recording.blobName = result.blobName;
+      recording.contentHash = result.contentHash;
       recording.fileSize = file.size;
       recording.format = file.mimetype;
       recording.status = eRECORDING_STATUS.COMPLETED;
@@ -194,12 +196,11 @@ export class RecordingService {
     }
 
     // Delete file from storage if it exists
-    if (recording.fileUrl) {
+    if (recording.blobName) {
       try {
-        await this.storageService.deleteFile(recording.fileUrl);
+        await this.storageService.deleteFile(recording.blobName);
       } catch (error) {
-        console.error('Failed to delete recording file:', error);
-        // Continue with deletion even if file deletion fails
+        this.logger.error('Failed to delete recording file:', error);
       }
     }
 
