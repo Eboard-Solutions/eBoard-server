@@ -14,14 +14,30 @@ import { StorageService } from '../../storage/storage.service';
 import { StorageDirectory } from '../../common/enums/storage-directory.enum';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';
+import { DocumentVersion } from './entities/document-version.entity';
 
 @Injectable()
 export class DocumentService {
   constructor(
     @InjectRepository(DocumentEntity)
     private readonly documentRepository: Repository<DocumentEntity>,
+    @InjectRepository(DocumentVersion)
+    private readonly versionRepo: Repository<DocumentVersion>,
     private readonly storageService: StorageService,
-  ) {}
+  ) { }
+
+  //helper function to DRY up statusCode
+  private async findDocumentForUser(id: string, organisationId: string, relations: string[] = []) {
+    const document = await this.documentRepository.findOne({
+      where: { id, organisationId },
+      relations
+    });
+
+    if (!document) {
+      throw new NotFoundException(`Document with ID ${id} not found`);
+    }
+    return document
+  }
 
   async findAll(
     user: RequestWithUser,
@@ -89,50 +105,61 @@ export class DocumentService {
     dto: CreateDocumentDto,
     file: Express.Multer.File,
   ) {
-    const result = await this.storageService.uploadFile(
-      user.organisationId,
-      file,
-      StorageDirectory.DOCUMENTS,
+    //upload document to Azure Storage
+    const { blobName, contentHash } = await this.storageService.uploadFile(
+      file, user.organisationId
     );
 
-    if (!result) {
-      throw new InternalServerErrorException('Upload failed');
-    }
+    //create the main document entity
+    const document = this.documentRepository.create({
+      ...dto,
+      organisationId: user.organisationId,
+      uploadedBy: user.userId,
+      activeBlobName: blobName,
+      fileName: file.originalname,
+      fileType: file.mimetype,
+      fileSize: file.size,
+      version: 1,
+    });
 
-    try {
-      const document = this.documentRepository.create({
-        ...dto,
-        // Always overwrite file fields from the actual uploaded file —
-        // values sent in the DTO are placeholders only.
-        fileUrl: result.url,
-        fileName: result.fileName ?? file.originalname,
-        fileSize: file.size,
-        fileType: file.mimetype,
-        organisationId: user.organisationId,
-        // uploadedBy comes from the JWT, not the DTO
-        uploadedBy: user.userId,
-        // uploadedByName: pulled from JWT payload role field as fallback;
-        // ideally the JWT payload should include the user's display name.
-        // For now we use email or a role label so the field is never blank.
-        uploadedByName: (user as any).firstName
-          ? `${(user as any).firstName} ${(user as any).lastName ?? ''}`.trim()
-          : ((user as any).email ?? user.role ?? 'Unknown'),
-        version: 1,
-      });
+    //create the first version entry in its history
+    const initialVersion = this.versionRepo.create({
+      blobName,
+      contentHash,
+      fileName: file.originalname,
+      fileType: file.mimetype,
+      fileSize: file.size,
+      version: 1,
+      updatedBy: user.userId,
+    });
 
-      const savedDocument = await this.documentRepository.save(document);
+    document.history = [initialVersion]; //link the history
 
-      return new ResponseObject({
-        statusCode: HttpStatus.CREATED,
-        message: 'Document saved successfully',
-        data: savedDocument,
-      });
-    } catch (error) {
-      await this.storageService.deleteFile(result.url);
-      throw new InternalServerErrorException(
-        'Failed to save document record, upload reverted',
-      );
-    }
+    const savedDocument = await this.documentRepository.save(document);
+    //TODO: AUDIT - Log document creation here
+
+
+    return new ResponseObject({
+      statusCode: HttpStatus.CREATED,
+      message: 'Document created successfully',
+      data: savedDocument,
+    })
+  }
+
+  //get a secure download url
+  async getDownLoadUrl(user: RequestWithUser, id: string): Promise<ResponseObject<{ url: string }>> {
+    const document = await this.findDocumentForUser(id, user.organisationId);
+    const url = await this.storageService.getDownloadUrl(document.activeBlobName);
+
+    //TODO: AUDIT- Log document access here
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Download URL generated successfully',
+      data: {
+        url
+      },
+    })
   }
 
   async findOne(user: RequestWithUser, id: string) {
@@ -164,126 +191,69 @@ export class DocumentService {
     id: string,
     updateDto: UpdateDocumentDto,
     file?: Express.Multer.File,
-  ) {
-    // Org admins can update any document in their organisation,
-    // not just their own — scope by organisationId only.
-    const existingDocument = await this.documentRepository
-      .createQueryBuilder('document')
-      .addSelect('document.organisationId')
-      .addSelect('document.uploadedBy')
-      .addSelect('document.version')
-      .where('document.id = :id', { id })
-      .andWhere('document.organisationId = :organisationId', {
-        organisationId: user.organisationId,
-      })
-      .getOne();
+  ){
+    const document = await this.findDocumentForUser(id, user.organisationId, ['history']);
 
-    if (!existingDocument) {
-      throw new NotFoundException(`Document with ID ${id} not found`);
-    }
-
+    //if a new file is provided, create a new version
     if (file) {
-      const storageResult = await this.storageService.uploadFile(
-        user.organisationId,
-        file,
-        StorageDirectory.DOCUMENTS,
-      );
+      const { blobName, contentHash } = await this.storageService.uploadFile(file, user.organisationId);
+      const newVersionNumber = document.version + 1;
 
-      if (existingDocument.fileUrl) {
-        await this.storageService.deleteFile(existingDocument.fileUrl);
-      }
+      //create and save the new record
+      const newVersion = this.versionRepo.create({
+        documentId: document.id,
+        blobName,
+        contentHash,
+        fileName: file.originalname,
+        fileType: file.mimetype,
+        fileSize: file.size,
+        version: newVersionNumber,
+        updatedBy: user.userId,
+      });
 
-      updateDto.fileUrl = storageResult.url;
-      updateDto.fileName = storageResult.fileName ?? file.originalname;
-      updateDto.fileSize = file.size;
-      updateDto.fileType = file.mimetype;
-      updateDto.version = (existingDocument.version || 1) + 1;
+      await this.versionRepo.save(newVersion);
+
+      //update the main document to point to the new active version
+
+      document.activeBlobName = blobName;
+      document.fileName = file.originalname,
+        document.fileType = file.mimetype,
+        document.fileSize = file.size,
+        document.version = newVersionNumber
     }
 
-    const updatedDocument = await this.documentRepository.preload({
-      id,
-      organisationId: user.organisationId,
-      ...updateDto,
-    });
+    //update metadata if provided
+    Object.assign(document, updateDto);
+    const savedDocument = await this.documentRepository.save(document);
 
-    if (!updatedDocument) {
-      throw new BadRequestException('Failed to update document');
-    }
-
-    const saved = await this.documentRepository.save(updatedDocument);
+    // TODO: AUDIT - Log document update (metadata and/or file) here
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Document updated successfully',
-      data: saved,
+      data: savedDocument,
     });
   }
 
   async remove(user: RequestWithUser, id: string) {
-    // Org admins can delete any document in their organisation
-    const document = await this.documentRepository
-      .createQueryBuilder('document')
-      .addSelect('document.organisationId')
-      .addSelect('document.uploadedBy')
-      .where('document.id = :id', { id })
-      .andWhere('document.organisationId = :organisationId', {
-        organisationId: user.organisationId,
-      })
-      .getOne();
+    
+    const document = await this.findDocumentForUser(id, user.organisationId, ['history']);
 
-    if (!document) {
-      throw new NotFoundException('Document not found or already deleted');
-    }
+    //Get all blob names from history to delete them from storage
+    const blobsToDelete = document.history.map(v => v.blobName);
 
-    const fileUrl = document.fileUrl;
-    const deleted = await this.documentRepository.remove(document);
+    //First, delete the database record. if this fails, we don't delete the files.
+    await this.documentRepository.remove(document);
 
-    if (fileUrl) {
-      await this.storageService.deleteFile(fileUrl);
-    }
+    //then, delete all associated files from Azure
+    await this.storageService.deleteMany(blobsToDelete);
 
-    return {
-      statusCode: HttpStatus.OK,
-      message: 'Document deleted successfully',
-      data: deleted,
-    };
-  }
+    //TODO: AUDIT - Log document deletion here
 
-  async removeMany(user: RequestWithUser, ids: string[]) {
-    if (!ids || ids.length === 0) {
-      throw new BadRequestException('No IDs provided for deletion');
-    }
-
-    // Scope to org — admins can bulk-delete any docs in their organisation
-    const documentsToRemove = await this.documentRepository
-      .createQueryBuilder('document')
-      .addSelect('document.organisationId')
-      .addSelect('document.uploadedBy')
-      .where('document.id IN (:...ids)', { ids })
-      .andWhere('document.organisationId = :organisationId', {
-        organisationId: user.organisationId,
-      })
-      .getMany();
-
-    if (documentsToRemove.length === 0) {
-      throw new NotFoundException('No documents found with the provided IDs');
-    }
-
-    const fileUrls = documentsToRemove
-      .map((doc) => doc.fileUrl)
-      .filter((url) => !!url);
-
-    const deletedItems =
-      await this.documentRepository.remove(documentsToRemove);
-
-    if (fileUrls.length > 0) {
-      await this.storageService.deleteFiles(fileUrls);
-    }
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: `${deletedItems.length} documents deleted successfully`,
-      data: deletedItems,
-    });
+      message: 'Document and all its versions deleted successfully',
+    })
   }
 }

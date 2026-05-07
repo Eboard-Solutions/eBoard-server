@@ -10,14 +10,16 @@ import {
   ParseUUIDPipe,
   UseInterceptors,
   UploadedFile,
-  HttpCode,
   BadRequestException,
+  HttpCode,
 } from '@nestjs/common';
 import { DocumentService } from './document.service';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
   ApiOperation,
   ApiQuery,
   ApiTags,
@@ -40,13 +42,23 @@ import { Roles } from '../auth/decorators/roles.decorator';
 @Controller('documents')
 @UseInterceptors(CacheInterceptor)
 export class DocumentController {
-  constructor(private readonly documentService: DocumentService) {}
+  constructor(private readonly documentService: DocumentService) { }
 
   @Roles(eROLE.ORG_ADMIN, eROLE.SECRETARY)
   @Post('create')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Upload/Create a new document' })
+  @ApiConsumes('multipart/form-data')
   @UseInterceptors(FileInterceptor('file'))
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary' },
+        document: { type: 'object', properties: { title: { type: 'string' } } }
+      }
+    }
+  })
   async create(
     @GetUser() user: RequestWithUser,
     @Body('document', ParseJsonPipe) documentRaw: any,
@@ -66,7 +78,18 @@ export class DocumentController {
     return this.documentService.create(user, createDocumentDto, file);
   }
 
-  
+  @Get(':id/download-url')
+  @ApiOperation({
+    summary: 'Get a secure, temporary URL to download a document'
+  })
+  async getDownloadUrl(
+    @GetUser() user: RequestWithUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.documentService.getDownLoadUrl(user, id);
+  }
+
+
   @Get('get-all')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get all documents with pagination' })
@@ -100,23 +123,21 @@ export class DocumentController {
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update document metadata or file' })
   @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/format-data')
   async update(
     @GetUser() user: RequestWithUser,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body('document', ParseJsonPipe) documentRaw: any,
+    @Body('document', ParseJsonPipe) upddateDto: UpdateDocumentDto,
     @UploadedFile() file?: Express.Multer.File,
   ) {
-    const updateDocumentDto = plainToInstance(UpdateDocumentDto, documentRaw);
-    const errors = await validate(updateDocumentDto);
-
-    if (errors.length > 0) {
-      throw new BadRequestException(errors);
+    if (!file && Object.keys(upddateDto).length === 0) {
+      throw new BadRequestException('No Update data provided. Send ,metadata or a new file');
     }
-
-    return this.documentService.update(user, id, updateDocumentDto, file);
+    return this.documentService.update(user, id, upddateDto, file);
   }
 
   @Delete('delete/:id')
+  @HttpCode(200)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete a document' })
   @Roles(eROLE.ORG_ADMIN, eROLE.SECRETARY)
@@ -127,15 +148,4 @@ export class DocumentController {
     return this.documentService.remove(user, id);
   }
 
-  @Post('bulk-delete')
-  @HttpCode(200)
-  @ApiBearerAuth('access-token')
-  @ApiOperation({ summary: 'Delete multiple documents' })
-  @Roles(eROLE.ORG_ADMIN, eROLE.SECRETARY)
-  async removeMany(
-    @GetUser() user: RequestWithUser,
-    @Body() bulkDeleteDto: BulkDeleteDto,
-  ) {
-    return this.documentService.removeMany(user, bulkDeleteDto.ids);
-  }
 }
