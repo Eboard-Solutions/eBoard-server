@@ -14,6 +14,8 @@ import { StorageService } from '../../storage/storage.service';
 import { StorageDirectory } from '../../common/enums/storage-directory.enum';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';
+import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 import { DocumentVersion } from './entities/document-version.entity';
 
 @Injectable()
@@ -24,6 +26,7 @@ export class DocumentService {
     @InjectRepository(DocumentVersion)
     private readonly versionRepo: Repository<DocumentVersion>,
     private readonly storageService: StorageService,
+    private cacheInvalidator: CacheInvalidators
   ) { }
 
   //helper function to DRY up statusCode
@@ -136,6 +139,8 @@ export class DocumentService {
     document.history = [initialVersion]; //link the history
 
     const savedDocument = await this.documentRepository.save(document);
+
+      await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
     //TODO: AUDIT - Log document creation here
 
 
@@ -227,6 +232,8 @@ export class DocumentService {
     const savedDocument = await this.documentRepository.save(document);
 
     // TODO: AUDIT - Log document update (metadata and/or file) here
+
+    await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,

@@ -1,0 +1,10 @@
+{
+  "id": "1637514ed832e0a59ee121c48b4431c9",
+  "message": "I decided to refactor the cacheKeys to add a base key that i can use for mass invalidation, its better ,because most invalidations are mass invalidations, next i should work on role hierechies, as of now unless a bug or we need to cache other modules, caching is complete",
+  "author": "Murchoid",
+  "created_at": "2026-05-06T14:23:23.431452165+03:00",
+  "tags": [
+    "feature",
+    "refactor"
+  ]
+}

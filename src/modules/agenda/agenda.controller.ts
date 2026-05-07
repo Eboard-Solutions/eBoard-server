@@ -9,6 +9,7 @@ import {
   Query,
   ParseUUIDPipe,
   HttpStatus,
+  UseInterceptors,
 } from '@nestjs/common';
 import { AgendaService } from './agenda.service';
 import {
@@ -32,6 +33,9 @@ import { eAGENDA_STATUS } from '../../common/enums/meeting.enum';
 import { ResponseObject } from '../../common/api-response.model';
 import { eROLE } from '../../common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { CacheInterceptor } from '@nestjs/cache-manager';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
+import { Cached } from 'src/common/helper/cache/cache.decorator';
 
 @ApiTags('Agenda')
 @ApiBearerAuth('access-token')
@@ -56,6 +60,7 @@ export class AgendaController {
 
   @Roles(eROLE.ORG_ADMIN, eROLE.SECRETARY, eROLE.BOARD_MEMBER)
   @Get()
+  @Cached(CacheKeys.agendas)
   @ApiOperation({ summary: 'List all agendas' })
   @ApiQuery({ name: 'page', required: false, type: Number })
   @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -71,6 +76,7 @@ export class AgendaController {
   }
 
   @Get('meeting/:meetingId')
+  @Cached(CacheKeys.agendaByMeeting(':meetingId'))
   @ApiOperation({ summary: 'Get agenda by meeting ID' })
   @Roles(eROLE.ORG_ADMIN, eROLE.SECRETARY, eROLE.BOARD_MEMBER)
   async findByMeeting(
@@ -81,6 +87,7 @@ export class AgendaController {
   }
 
   @Get(':agendaId')
+  @Cached(CacheKeys.agenda(':agendaId'))
   @ApiOperation({ summary: 'Get agenda by ID' })
   @Roles(eROLE.ORG_ADMIN, eROLE.SECRETARY, eROLE.BOARD_MEMBER)
   async findOne(

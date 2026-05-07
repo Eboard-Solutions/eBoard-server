@@ -29,14 +29,16 @@ import { Public } from '../auth/decorators/public.decorator';
 import { CacheInterceptor } from '@nestjs/cache-manager';
 import { eROLE } from '../../common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { Cached } from 'src/common/helper/cache/cache.decorator';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @ApiTags('Tasks')
-@UseInterceptors(CacheInterceptor)
 @Controller('tasks')
 export class TaskController {
   constructor(private readonly taskService: TaskService) {}
 
   @Get('get-all')
+  @Cached(CacheKeys.tasks)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get all task with pagination' })
   @ApiQuery({ name: 'query', required: false, type: String })
@@ -64,6 +66,7 @@ export class TaskController {
 
 
   @Get(':id')
+  @Cached(CacheKeys.task(':id'))
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get a single task' })
   findOne(

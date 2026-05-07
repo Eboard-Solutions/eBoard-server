@@ -29,10 +29,11 @@ import {
 } from '../auth/decorators/get-user.decorator';
 import { AtGuard } from '../auth/guards';
 import { CacheInterceptor } from '@nestjs/cache-manager';
+import { Cached } from 'src/common/helper/cache/cache.decorator';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @ApiTags('Settings')
 @ApiBearerAuth('access-token')
-@UseInterceptors(CacheInterceptor)
 @Controller('settings')
 @UseGuards(AtGuard) // FIX: guard was missing — @GetUser() returned nothing without it
 export class SettingController {
@@ -41,6 +42,7 @@ export class SettingController {
   // ── GET /settings/organizations/get-all ───────────────────────────────────
   // Declared before /:id so it is not swallowed by the param route
   @Get('organizations/get-all')
+  @Cached(CacheKeys.orgSettings)
   @ApiOperation({ summary: 'Get all organization settings' })
   findAll() {
     return this.settingService.findAllOrganizationSettings();
@@ -60,6 +62,7 @@ export class SettingController {
   // FIX: now calls findOrCreateOrganizationSettings so a newly registered org
   // that has no settings record yet gets defaults back instead of a 404.
   @Get('organizations/:id')
+  @Cached(CacheKeys.orgSetting(':id'))
   @ApiOperation({ summary: 'Get settings for a specific organization' })
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.settingService.findOrCreateOrganizationSettings(id);

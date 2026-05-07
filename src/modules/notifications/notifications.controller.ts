@@ -29,8 +29,9 @@ import {
 import { RolesGuard } from '../auth/guards';
 import { Public } from '../auth/decorators/public.decorator';
 import { CacheInterceptor } from '@nestjs/cache-manager';
+import { Cached } from 'src/common/helper/cache/cache.decorator';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
-@UseInterceptors(CacheInterceptor)
 @ApiBearerAuth('access-token')
 @UseGuards(RolesGuard) // Apply RolesGuard to the entire controller
 @ApiTags('Notifications')
@@ -39,6 +40,7 @@ export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
   @Get('get-all')
+  @Cached(CacheKeys.notifications)
   @ApiOperation({ summary: 'Get all notifications with pagination' })
   @ApiQuery({ name: 'query', required: false, type: String })
   @ApiQuery({ name: 'category', required: false, type: String })
@@ -63,6 +65,7 @@ export class NotificationsController {
   }
 
   @Get(':id')
+  @Cached(CacheKeys.notification(':id'))
   @ApiOperation({ summary: 'Get a single notification' })
   findOne(
     @GetUser() user: RequestWithUser,
