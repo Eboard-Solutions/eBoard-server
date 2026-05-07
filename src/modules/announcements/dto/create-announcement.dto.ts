@@ -12,7 +12,7 @@ import { Type } from 'class-transformer';
 import {
   Audience,
   AudienceType,
-} from 'src/common/enums/announcement-audience.enum';
+} from '../../../common/enums/announcement-audience.enum';
 
 export class CreateAnnouncementDto {
   @ApiProperty({ example: 'Annual Board Meeting' })

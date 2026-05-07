@@ -1,6 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { FinanceData } from './models/finance-data.model';
-import { BudgetStatus } from 'src/common/enums/budget-status.enum';
+import { BudgetStatus } from '../../common/enums/budget-status.enum';
 import { DashboardStats } from './models/dashboard-stats.model';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';

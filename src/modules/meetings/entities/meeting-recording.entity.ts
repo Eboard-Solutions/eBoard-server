@@ -10,9 +10,9 @@ import {
 } from 'typeorm';
 import { Meeting } from './meeting.entity';
 import { MeetingSession } from './meeting-session.entity';
-import { Organisation } from 'src/modules/organisations/entities/organisation.entity';
-import { User } from 'src/modules/users/entities/user.entity';
-import { eRECORDING_STATUS } from 'src/common/enums/meeting.enum';
+import { Organisation } from '../../organisations/entities/organisation.entity';
+import { User } from '../../users/entities/user.entity';
+import { eRECORDING_STATUS } from '../../../common/enums/meeting.enum';
 
 @Entity('meeting_recordings')
 @Index(['organisationId', 'meetingId'])
@@ -58,7 +58,10 @@ export class MeetingRecording {
 
   // Recording file details
   @Column({ nullable: true })
-  fileUrl?: string;
+  blobName: string;
+
+  @Column({ nullable: true })
+  contentHash: string;
 
   @Column({ type: 'bigint', nullable: true })
   fileSize?: number;

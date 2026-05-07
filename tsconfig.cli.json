@@ -1,0 +1,12 @@
+{
+  // Inherit all the good stuff from your main tsconfig
+  "extends": "./tsconfig.json",
+
+  // --- The FIX ---
+  // Override the 'include' from the main config.
+  // We only need to make sure the CLI can find the ormconfig file.
+  "include": [
+    "src/**/*.ts",
+    "ormconfig.ts"
+  ]
+}

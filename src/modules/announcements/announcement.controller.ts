@@ -83,6 +83,7 @@ export class AnnouncementController {
     return this.announcementService.update(user, id, updateAnnouncementDto);
   }
 
+  
   @Delete('delete/:id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete an announcement' })

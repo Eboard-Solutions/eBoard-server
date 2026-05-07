@@ -1,0 +1,7 @@
+{
+  "id": "fa624493c7530e6d37e438f60897a203",
+  "message": "Refactored entire storage service: given that our uploads (documents, audio files...etc ) were being stored on the server, it raised a security vulnurability that might lead to loss of data incase of a server failure, threat or attack. i have redesigned the upload logic, which now uses Azure blob cloud service for storing client files i.e documents, audio files or video files",
+  "author": "WegenerSteven",
+  "created_at": "2026-05-07T13:30:23.3058444+03:00",
+  "tags": null
+}

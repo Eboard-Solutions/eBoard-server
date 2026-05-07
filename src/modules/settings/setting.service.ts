@@ -4,13 +4,14 @@ import {
   HttpStatus,
   Injectable,
   NotFoundException,
+  Logger
 } from '@nestjs/common';
 import { UpdateOrganizationSettingDto } from './dto/update-organization-setting.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { OrganizationSettingEntity } from './entities/organization-setting.entity';
-import { StorageService } from 'src/storage/storage.service';
-import { StorageDirectory } from 'src/common/enums/storage-directory.enum';
+import { StorageService } from '../../storage/storage.service';
+// import { StorageDirectory } from '../../common/enums/storage-directory.enum';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';
 import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
@@ -18,12 +19,13 @@ import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class SettingService {
+  private readonly logger = new Logger(SettingService.name);
   constructor(
     @InjectRepository(OrganizationSettingEntity)
     private readonly organizationSettingRepository: Repository<OrganizationSettingEntity>,
     private readonly storageService: StorageService,
     private cacheInvalidator: CacheInvalidators
-  ) {}
+  ) { }
 
   // ── Get default settings from JWT ─────────────────────────────────────────
   async findOrganizationDefaultSettings(user: RequestWithUser) {
@@ -99,43 +101,27 @@ export class SettingService {
       );
     }
 
-    // Auto-create if missing so update never 404s on a fresh org
-    let existingSetting =
-      (await this.organizationSettingRepository.findOneBy({ id })) ??
-      (await this.createInitialOrganizationSettings(id));
+    let setting = (await this.organizationSettingRepository.findOneBy({ id })) ?? (await this.createInitialOrganizationSettings(id));
 
-    const oldLogoUrl = existingSetting.organizationSettings?.logoUrl;
+    //update metadata from DTO
     const { version, ...cleanDto } = updateSettingDto as any;
+    setting = this.organizationSettingRepository.merge(setting, cleanDto)
 
-    const setting = await this.organizationSettingRepository.preload({
-      id,
-      ...cleanDto,
-    });
-
-    if (!setting) {
-      throw new NotFoundException('Could not prepare settings for update');
-    }
-
-    // Preserve existing logo unless a new file is uploaded
-    setting.organizationSettings = {
-      ...(setting.organizationSettings || {}),
-      logoUrl: oldLogoUrl,
-    };
-
+    //if a new logo file is uploaded
     if (file) {
+      const oldLogoBlobName = setting.logoBlobName;
+
       const storageResult = await this.storageService.uploadFile(
-        user.organisationId,
-        file,
-        StorageDirectory.LOGO,
+        file, user.organisationId,
       );
 
-      setting.organizationSettings.logoUrl = storageResult.url;
+      setting.logoBlobName = storageResult.blobName;
 
-      if (oldLogoUrl) {
+      if (oldLogoBlobName) {
         try {
-          await this.storageService.deleteFile(oldLogoUrl);
+          await this.storageService.deleteFile(oldLogoBlobName);
         } catch (e) {
-          console.error('Old logo deletion failed', e);
+          this.logger.error('old logo deletion failed', e);
         }
       }
     }
@@ -148,7 +134,8 @@ export class SettingService {
       statusCode: HttpStatus.OK,
       message: 'Settings updated successfully',
       data: saved,
-    });
+    })
+
   }
 
   // ── Create initial default settings ──────────────────────────────────────

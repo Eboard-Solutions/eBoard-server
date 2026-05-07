@@ -1,13 +1,16 @@
-import { DocumentAccessLevel } from 'src/common/enums/document-access-level.enum';
+import { DocumentAccessLevel } from '../../../common/enums/document-access-level.enum';
 import {
   BeforeInsert,
   Column,
   CreateDateColumn,
   Entity,
+  OneToMany,
   PrimaryGeneratedColumn,
+  UpdateDateColumn,
 } from 'typeorm';
+import {DocumentVersion} from './document-version.entity'
 
-@Entity()
+@Entity('documents')
 export class DocumentEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -17,6 +20,11 @@ export class DocumentEntity {
 
   @Column()
   title: string;
+
+
+  //this will store the name of the current active blob in Azure
+  @Column()
+  activeBlobName: string;
 
   @Column()
   fileName: string;
@@ -51,6 +59,13 @@ export class DocumentEntity {
   @Column({ nullable: true })
   uploadedByName?: string;
 
+
+
+  //A direct link to the full version history
+  @OneToMany(() => DocumentVersion, (version) => version.document, { cascade: true })
+  history: DocumentVersion[];
+
+
   @Column({
     type: 'bigint',
     transformer: {
@@ -62,6 +77,9 @@ export class DocumentEntity {
 
   @CreateDateColumn({ select: false })
   createdAt: Date;
+
+  @UpdateDateColumn()
+  updateAt: Date;
 
   @BeforeInsert()
   setUploadedAt() {
