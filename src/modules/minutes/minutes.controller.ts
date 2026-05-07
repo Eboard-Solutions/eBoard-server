@@ -27,17 +27,18 @@ import {
 } from '../auth/decorators/get-user.decorator';
 import { UseGuards } from '@nestjs/common';
 import { RolesGuard } from '../auth/guards';
-import { eMINUTES_STATUS } from 'src/common/enums/meeting.enum';
+import { eMINUTES_STATUS } from '../../common/enums/meeting.enum';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { eROLE } from 'src/common/enums/role.enums';
+import { eROLE } from '../../common/enums/role.enums';
 import { Public } from '../auth/decorators/public.decorator';
 import { ResponseObject } from '../../common/api-response.model';
 import { CacheInterceptor } from '@nestjs/cache-manager';
-import { Cached } from 'src/common/helper/cache/cache.decorator';
-import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
+import { Cached } from '../../common/helper/cache/cache.decorator';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 @ApiBearerAuth('access-token')
 @UseGuards(RolesGuard)
+@UseInterceptors(CacheInterceptor)
 @Controller('minutes')
 export class MinutesController {
   constructor(private readonly minutesService: MinutesService) {}

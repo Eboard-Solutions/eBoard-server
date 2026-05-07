@@ -35,31 +35,16 @@ import {
 } from '../auth/decorators/get-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
 import { CacheInterceptor } from '@nestjs/cache-manager';
-import { Cached } from 'src/common/helper/cache/cache.decorator';
-import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
+import { Cached } from '../../common/helper/cache/cache.decorator';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 import { eROLE } from '../../common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
 
 @ApiTags('Documents')
+@UseInterceptors(CacheInterceptor)
 @Controller('documents')
 export class DocumentController {
   constructor(private readonly documentService: DocumentService) { }
-
-  @Get('get-all')
-  @Cached(CacheKeys.documents)
-  @ApiBearerAuth('access-token')
-  @ApiOperation({ summary: 'Get all documents with pagination' })
-  @ApiQuery({ name: 'query', required: false, type: String })
-  @ApiQuery({ name: 'level', required: false, type: String })
-  @ApiQuery({ name: 'page', required: false, type: Number })
-  findAll(
-    @GetUser() user: RequestWithUser,
-    @Query('query') query: string = '',
-    @Query('level') level: string = 'All',
-    @Query('page') page: number = 1,
-  ) {
-    return this.documentService.findAll(user, query, level, page);
-  }
 
   @Post('create')
   @ApiBearerAuth('access-token')

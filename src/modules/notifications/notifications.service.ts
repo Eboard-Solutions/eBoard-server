@@ -13,8 +13,8 @@ import { Notification } from './entities/notification.entity';
 import { NotificationsGateway } from './notifications.gateway';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';
-import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
-import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
+import { CacheInvalidators } from '../../common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class NotificationsService {

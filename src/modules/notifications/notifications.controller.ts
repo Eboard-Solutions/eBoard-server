@@ -29,12 +29,13 @@ import {
 import { RolesGuard } from '../auth/guards';
 import { Public } from '../auth/decorators/public.decorator';
 import { CacheInterceptor } from '@nestjs/cache-manager';
-import { Cached } from 'src/common/helper/cache/cache.decorator';
-import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
+import { Cached } from '../../common/helper/cache/cache.decorator';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 @ApiBearerAuth('access-token')
 @UseGuards(RolesGuard) // Apply RolesGuard to the entire controller
 @ApiTags('Notifications')
+@UseInterceptors(CacheInterceptor)
 @Controller('notifications')
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}

@@ -11,11 +11,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, In, Repository } from 'typeorm';
 import { DocumentEntity } from './entities/document.entity';
 import { StorageService } from '../../storage/storage.service';
-import { StorageDirectory } from '../../common/enums/storage-directory.enum';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';
-import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
-import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
+import { CacheInvalidators } from '../../common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 import { DocumentVersion } from './entities/document-version.entity';
 
 @Injectable()
@@ -140,7 +139,7 @@ export class DocumentService {
 
     const savedDocument = await this.documentRepository.save(document);
 
-      await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
+    await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
     //TODO: AUDIT - Log document creation here
 
 
@@ -196,7 +195,7 @@ export class DocumentService {
     id: string,
     updateDto: UpdateDocumentDto,
     file?: Express.Multer.File,
-  ){
+  ) {
     const document = await this.findDocumentForUser(id, user.organisationId, ['history']);
 
     //if a new file is provided, create a new version
@@ -243,7 +242,7 @@ export class DocumentService {
   }
 
   async remove(user: RequestWithUser, id: string) {
-    
+
     const document = await this.findDocumentForUser(id, user.organisationId, ['history']);
 
     //Get all blob names from history to delete them from storage
@@ -251,6 +250,7 @@ export class DocumentService {
 
     //First, delete the database record. if this fails, we don't delete the files.
     await this.documentRepository.remove(document);
+    await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
 
     //then, delete all associated files from Azure
     await this.storageService.deleteMany(blobsToDelete);
