@@ -14,6 +14,9 @@ export class OrganizationSettingEntity {
   @Column({ default: 'E-Board' })
   appName: string;
 
+  @Column({nullable: true})
+  logoBlobName?: string;
+
   @Column({
     type: 'jsonb',
     default: {
