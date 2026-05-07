@@ -16,26 +16,6 @@ export class CreateDocumentDto {
   @IsNotEmpty()
   title: string;
 
-  @ApiProperty({ example: 'budget_2026.pdf' })
-  @IsString()
-  @IsNotEmpty()
-  fileName: string;
-
-  @ApiProperty({ example: 'https://storage.provider.com/files/budget.pdf' })
-  @IsString()
-  @IsOptional()
-  fileUrl: string;
-
-  @ApiProperty({ example: 'application/pdf' })
-  @IsString()
-  @IsNotEmpty()
-  fileType: string;
-
-  @ApiProperty({ example: 1024576 })
-  @IsNumber()
-  @IsNotEmpty()
-  fileSize: number;
-
   @ApiPropertyOptional({ example: 'finance-folder-uuid' })
   @IsString()
   @IsOptional()
@@ -45,17 +25,7 @@ export class CreateDocumentDto {
   @IsArray()
   @IsString({ each: true })
   @IsOptional()
-  tags: string[] = [];
-
-  @ApiProperty({ example: 'user-uuid-123' })
-  @IsString()
-  @IsNotEmpty()
-  uploadedBy: string;
-
-  @ApiPropertyOptional({ example: 'John Doe' })
-  @IsString()
-  @IsOptional()
-  uploadedByName?: string;
+  tags?: string[];
 
   @ApiProperty({
     enum: DocumentAccessLevel,
