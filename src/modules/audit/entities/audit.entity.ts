@@ -11,7 +11,7 @@ export class Audit {
   @PrimaryGeneratedColumn('uuid')
   logId: string;
 
-  @Column()
+  @Column({ type: 'varchar' })
   @Index()
   eventType: string;
 
@@ -19,15 +19,17 @@ export class Audit {
   @Index()
   performedby: string | null;
 
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', nullable: true })
   performerEmail: string | null;
-  @Column({ nullable: true })
+
+  @Column({ type: 'varchar', nullable: true })
   performerRole: string | null;
+
   @Column({ type: 'uuid', nullable: true })
   @Index()
   affectedUser: string | null;
 
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', nullable: true })
   affectedEmail: string | null;
 
   @Column({ type: 'uuid', nullable: true })
@@ -40,11 +42,12 @@ export class Audit {
   @Column({ type: 'jsonb', nullable: true })
   extraData: Record<string, any>;
 
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', nullable: true })
   sourceIp: string;
 
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', nullable: true })
   clientInfo: string;
+
   @Column({ default: true })
   wasSuccessful: boolean;
 
