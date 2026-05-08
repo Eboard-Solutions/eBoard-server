@@ -11,16 +11,16 @@ import { Repository, DataSource } from 'typeorm';
 import { Organisation } from './entities/organisation.entity';
 import { User } from '../users/entities/user.entity';
 import { RegisterOrganisationDto } from './dto/register-organisation.dto';
-import { OrgStatus, UserStatus } from 'src/common/enums/status.enum';
-import { eROLE } from 'src/common/enums/role.enums';
+import { OrgStatus, UserStatus } from '../../common/enums/status.enum';
+import { eROLE } from '../../common/enums/role.enums';
 import { ApproveOrganisationDto } from './dto/approve-organisation.dto';
 import { UpdateOrganisationDto } from './dto/update-organisation.dto';
 import { EmailService } from '../email/email.service';
 import { plainToInstance } from 'class-transformer';
 import { OrganisationResponseDto, OrganisationListResponseDto } from './dto/organisation-response.dto';
-import { ResponseObject } from 'src/common/api-response.model';
-import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
-import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
+import { ResponseObject } from '../../common/api-response.model';
+import { CacheInvalidators } from '../../common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 function generateOrgCode(): string {
   const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
