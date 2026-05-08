@@ -30,9 +30,6 @@ export class DocumentEntity {
   fileName: string;
 
   @Column()
-  fileUrl: string;
-
-  @Column()
   fileType: string;
 
   @Column({

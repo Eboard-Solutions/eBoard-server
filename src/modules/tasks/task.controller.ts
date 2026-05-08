@@ -39,6 +39,7 @@ import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 export class TaskController {
   constructor(private readonly taskService: TaskService) {}
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
   @Get('get-all')
   @Cached(CacheKeys.tasks)
   @ApiBearerAuth('access-token')
@@ -67,6 +68,7 @@ export class TaskController {
   }
 
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
   @Get(':id')
   @Cached(CacheKeys.task(':id'))
   @ApiBearerAuth('access-token')
@@ -78,6 +80,7 @@ export class TaskController {
     return this.taskService.findOne(user, id);
   }
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Patch('update/:id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update a task' })

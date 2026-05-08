@@ -97,7 +97,7 @@ export class StorageService implements OnModuleInit {
       containerName: this.containerClient.containerName,
       blobName: blobName,
       startsOn: new Date(),
-      expires: new Date(new Date().valueOf() + 15 * 60 * 1000),
+      expiresOn: new Date(new Date().valueOf() + 15 * 60 * 1000),
       permissions: BlobSASPermissions.parse('r'), // 'r' for read-only access
     };
 
