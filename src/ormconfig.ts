@@ -12,7 +12,7 @@ export const dataSourceOptions: DataSourceOptions = {
     password: process.env.PG_PASSWORD,
     database: process.env.PG_DATABASE,
     ssl: process.env.PGSSLMODE === 'require' ? { rejectUnauthorized: false } : false,
-    synchronize: false,
+    synchronize: true,
 
     entities: [path.join(__dirname, '**/*.entity.{ts,js}')],
     migrations: [path.join(__dirname, 'config/database/migrations/*.{ts,js}')],
