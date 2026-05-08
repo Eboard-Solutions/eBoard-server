@@ -27,6 +27,7 @@ import { RolesGuard } from '../auth/guards';
 import { ResponseObject } from '../../common/api-response.model';
 
 @ApiBearerAuth('access-token')
+
 @Controller('meetings')
 export class MeetingsController {
   constructor(
@@ -52,7 +53,6 @@ export class MeetingsController {
     eROLE.SECRETARY,
     eROLE.ORG_ADMIN,
     eROLE.BOARD_MEMBER,
-    eROLE.SUPER_ADMIN,
   )
   @Get()
   async findAll(
@@ -74,7 +74,6 @@ export class MeetingsController {
     eROLE.SECRETARY,
     eROLE.ORG_ADMIN,
     eROLE.BOARD_MEMBER,
-    eROLE.SUPER_ADMIN,
   )
   @Get('my-meetings')
   async getMeetings(
@@ -93,7 +92,6 @@ export class MeetingsController {
     eROLE.SECRETARY,
     eROLE.ORG_ADMIN,
     eROLE.BOARD_MEMBER,
-    eROLE.SUPER_ADMIN,
   )
   @Get(':meetingId')
   async findOne(
@@ -114,7 +112,7 @@ export class MeetingsController {
   // verification entirely, so request.user is never set. RolesGuard then
   // tries to read user.role and finds undefined → 403 Forbidden.
   // These routes must be authenticated so @GetUser() works correctly.
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Post(':meetingId/cancel')
   async cancelMeeting(
     @Param('meetingId') meetingId: string,
@@ -123,7 +121,7 @@ export class MeetingsController {
     return await this.meetingsService.cancelMeeting(organisationId, meetingId);
   }
 
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Post(':meetingId/start')
   async startMeeting(
     @Param('meetingId') meetingId: string,
@@ -132,7 +130,7 @@ export class MeetingsController {
     return await this.meetingsService.startMeeting(organisationId, meetingId);
   }
 
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Post(':meetingId/complete')
   async completeMeeting(
     @Param('meetingId') meetingId: string,
@@ -145,7 +143,7 @@ export class MeetingsController {
   }
 
   // FIX: removed @Public() — update now requires a valid JWT
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Patch(':meetingId')
   async update(
     @Param('meetingId') meetingId: string,
@@ -162,7 +160,7 @@ export class MeetingsController {
   }
 
   // FIX: removed @Public() — delete now requires a valid JWT
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Delete(':meetingId')
   async remove(
     @GetUser('organisationId') organisationId: string,
@@ -191,7 +189,7 @@ export class MeetingsController {
 
   @Get(':meetingId/attendees')
   @UseGuards(RolesGuard)
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
   async getAttendees(
     @GetUser('organisationId') organisationId: string,
     @Param('meetingId', ParseUUIDPipe) meetingId: string,
@@ -215,7 +213,7 @@ export class MeetingsController {
     );
   }
 
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
   @Patch(':meetingId/rsvp')
   async UpdateRSVP(
     @GetUser('organisationId') organisationId: string,
@@ -231,7 +229,7 @@ export class MeetingsController {
     );
   }
 
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
   @Delete(':meetingId/attendees/:userId')
   @ApiOperation({ summary: 'Remove attendee from meeting' })
   async removeAttendee(
