@@ -59,8 +59,11 @@ export class UsersService {
     });
 
     if (userExists) {
+      // Friendly, action-oriented message for the admin. Don't leak the
+      // org UUID — the caller already knows their own org. The frontend
+      // surfaces this verbatim, so keep it concise and explain the next step.
       throw new ConflictException(
-        `User with email ${userDto.email} and organisation ID ${organisationId} already exists`,
+        `A member with this email is already in your organisation. Use Invite to resend their activation link.`,
       );
     }
     const activationToken = crypto.randomBytes(32).toString('hex');
@@ -93,16 +96,22 @@ export class UsersService {
       throw new BadRequestException('Error creating user: ' + message);
     }
 
-    //send onboarding email with temp password
-    this.emailService.sendAccountActivation(
-      { email: userDto.email, name: `${userDto.firstName} ${userDto.lastName}` },
-      {
-        firstName: userDto.firstName,
-        activationToken: activationToken,
-        orgName: org?.organisationName || 'your organisation',
-        // orgCode: org?.orgCode || '',
-      },
-    ).catch((error) => console.error('Error sending account activation email:', error));
+    // Send the onboarding email asynchronously — DO NOT await it. Awaiting
+    // means a slow or 401-ing email provider blocks the response and the
+    // frontend hangs (sometimes long enough to hit the axios timeout, so the
+    // success toast never even fires). The user IS already saved at this
+    // point; the email is best-effort. If it fails we log it server-side
+    // and the admin can use "Invite" to resend.
+    this.emailService
+      .sendAccountActivation(
+        { email: userDto.email, name: `${userDto.firstName} ${userDto.lastName}` },
+        {
+          firstName: userDto.firstName,
+          activationToken: activationToken,
+          orgName: org?.organisationName || 'your organisation',
+        },
+      )
+      .catch((err) => console.error('[createUser] activation email failed:', err));
 
     //invalidating
     await this.cacheInvalidator.invalidate(CacheKeys.userBaseKey);
