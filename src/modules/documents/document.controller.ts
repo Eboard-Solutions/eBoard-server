@@ -25,7 +25,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { BulkDeleteDto } from '../bulk-delete.dto';
 import { ParseJsonPipe } from '../../common/pipe/parse-json.pipe';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -33,15 +32,19 @@ import {
   GetUser,
   RequestWithUser,
 } from '../auth/decorators/get-user.decorator';
-import { Public } from '../auth/decorators/public.decorator';
-import { CacheInterceptor } from '@nestjs/cache-manager';
-import { Cached } from '../../common/helper/cache/cache.decorator';
-import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 import { eROLE } from '../../common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
 
+// REMOVED: controller-level @UseInterceptors(CacheInterceptor).
+// The built-in NestJS CacheInterceptor caches by URL only; for /documents/get-all
+// (a per-org endpoint with the same URL for everyone) that meant
+//   1. cross-org data leak — OrgAdmin B saw OrgAdmin A's doc list
+//   2. an empty response from one org poisoned the cache for everyone else
+//      until the TTL expired, which is the "documents in DB but none on the
+//      frontend" symptom we were debugging.
+// The page-level cache (TanStack Query, 60s stale + 90s refetch) is enough.
+
 @ApiTags('Documents')
-@UseInterceptors(CacheInterceptor)
 @Controller('documents')
 export class DocumentController {
   constructor(private readonly documentService: DocumentService) { }
@@ -97,7 +100,17 @@ export class DocumentController {
   @ApiQuery({ name: 'query', required: false, type: String })
   @ApiQuery({ name: 'level', required: false, type: String })
   @ApiQuery({ name: 'page', required: false, type: Number })
-  @Roles(eROLE.ORG_ADMIN, eROLE.SECRETARY)
+  // Every authenticated member of an org should be able to see that org's
+  // documents (subject to per-document accessLevel filtering further down).
+  // Restricting this to OrgAdmin + Secretary blocked SuperAdmin and
+  // BoardMember from ever loading the list, which is why the documents
+  // were "in the DB but invisible on the frontend" for those roles.
+  @Roles(
+    eROLE.SUPER_ADMIN,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SECRETARY,
+  )
   async findAll(
     @GetUser() user: RequestWithUser,
     @Query('query') query: string = '',
@@ -109,10 +122,18 @@ export class DocumentController {
 
 
   @Get(':id')
-  @Cached(CacheKeys.document(':id'))
+  // REMOVED: @Cached(CacheKeys.document(':id')) — the cache key was a per-id
+  // string, but the user's organisationId was never part of it. Combined with
+  // a Redis hit on every request that's both a perf cost and a leak surface.
+  // Single-document fetches don't need server caching; the frontend caches.
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get a single document by ID' })
-  @Roles(eROLE.ORG_ADMIN, eROLE.SECRETARY)
+  @Roles(
+    eROLE.SUPER_ADMIN,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SECRETARY,
+  )
   async findOne(
     @GetUser() user: RequestWithUser,
     @Param('id', ParseUUIDPipe) id: string,
