@@ -9,7 +9,6 @@ import {
   BadRequestException,
   UseGuards,
   ForbiddenException,
-  UseInterceptors,
   Query,
 } from '@nestjs/common';
 import { OrganisationsService } from './organisations.service';
@@ -20,13 +19,16 @@ import { GetUser } from '../auth/decorators/get-user.decorator';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AtGuard, RolesGuard } from '../auth/guards';
 import { UpdateOrganisationDto } from './dto/update-organisation.dto';
-import { CacheInterceptor } from '@nestjs/cache-manager';
 import { Cached } from '../../common/helper/cache/cache.decorator';
 import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 @ApiTags('Organisations')
 @ApiBearerAuth('access-token')
-@UseInterceptors(CacheInterceptor)
+// REMOVED: controller-level @UseInterceptors(CacheInterceptor).
+// The built-in CacheInterceptor caches by URL only — for a per-user route
+// like /my-organisation that produced cross-user data leaks (OrgAdmin B
+// would get OrgAdmin A's cached org). The method-level @Cached decorator
+// (CustomCacheInterceptor) is sufficient and uses explicit cache keys.
 @Controller('organisations')
 @UseGuards(AtGuard, RolesGuard)
 export class OrganisationsController {
@@ -48,8 +50,14 @@ export class OrganisationsController {
 
   // ── GET /organisations/my-organisation ───────────────────────────────────
   // Must be declared BEFORE /:id so it is not swallowed by the param route.
+  //
+  // REMOVED: @Cached(CacheKeys.myOrganisation).
+  // The cache key was a static string ("organisations:my") with no user/org
+  // discriminator, so every OrgAdmin shared the same cache entry — whoever
+  // hit it first poisoned the response for everyone else. The frontend
+  // already caches this with React Query (5min staleTime), so backend
+  // caching here is unnecessary AND unsafe.
   @Get('my-organisation')
-  @Cached(CacheKeys.myOrganisation)
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: "Get the calling user's own organisation" })
   async getMyOrganisation(
@@ -60,7 +68,6 @@ export class OrganisationsController {
       // "Create Organisation" screen instead of throwing an error.
       return { data: null, message: 'No organisation linked to this account yet.' };
     }
-    // FIX: service no longer needs userId — ownership is enforced here
     const org = await this.organisationsService.getOrganisation(organisationId);
     return { data: org };
   }

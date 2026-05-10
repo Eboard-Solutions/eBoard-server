@@ -7,7 +7,6 @@ import {
   Patch,
   Query,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { Get } from '@nestjs/common';
@@ -26,13 +25,20 @@ import { ChangeRoleDto } from './dto/change-role.dto';
 import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
 import { Cached } from '../../common/helper/cache/cache.decorator';
 import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
-import { CacheInterceptor, CacheKey } from '@nestjs/cache-manager';
-// import { ApiTags } from '@nestjs/swagger';
-// import { InjectRepository } from '@nestjs/typeorm';
-// import { Repository } from 'typeorm';
-// import { User } from './entities/user.entity';
 
-@UseInterceptors(CacheInterceptor)
+// REMOVED: controller-level @UseInterceptors(CacheInterceptor).
+// Two problems with that:
+//   1. Perf — every request to ANY /user/* route did a Redis round-trip
+//      (KeyvRedis store) before reaching the handler. On a cold DB or
+//      slow Redis link this stacked with the auth guards and pushed
+//      /user/organisation-users past the frontend's 12s timeout.
+//   2. Correctness — the built-in CacheInterceptor caches by URL only.
+//      For /user/organisation-users (a per-org route with the same URL
+//      for everyone), that meant OrgAdmin B could see OrgAdmin A's
+//      member list out of cache.
+// The method-level @Cached() decorators (e.g. on findAll) provide
+// explicit, scoped caching where it's actually wanted.
+
 @Controller('user')
 @UseGuards(AtGuard, RolesGuard)
 export class UsersController {
@@ -78,11 +84,23 @@ export class UsersController {
     summary: 'Get users in current organisation with pagination and search',
   })
   async getOrgUsers(
-    @GetUser('organisationId') organisationId: string,
+    @GetUser('organisationId') organisationId: string | null,
     @Query('query') query?: string,
     @Query('role') role?: string,
     @Query('page') page: number = 1,
   ) {
+    // Fast-path: if the caller has no organisation linked yet (e.g. JWT was
+    // issued before they registered an org), don't run the DB query — return
+    // an empty page instantly. Avoids a needless full-table scan against
+    // `organisationId IS NULL`.
+    if (!organisationId) {
+      return {
+        statusCode: 200,
+        message: 'Organisation users retrieved successfully',
+        data: [],
+        pageInfo: { totalRecords: 0, totalPages: 0, currentPage: 1, isLast: true },
+      };
+    }
     return this.usersService.findOrganisationUsers(
       organisationId,
       query,

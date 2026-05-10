@@ -26,7 +26,10 @@ export class OverviewController {
     return this.overviewService.getFinanceData(user);
   }
 
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
+  // Board members rely on the same analytics payload (attendance trend,
+  // upcoming meetings, active polls) on their dashboard, so they need read
+  // access too — gating to admins-only made the trend chart silently 403.
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
   @Get('analytics')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get dashboard statistics and trends' })

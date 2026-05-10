@@ -9,7 +9,6 @@ import {
   Query,
   ParseUUIDPipe,
   HttpCode,
-  UseInterceptors,
 } from '@nestjs/common';
 import { TaskService } from './task.service';
 import { CreateTaskDto } from './dto/create-task.dto';
@@ -25,23 +24,24 @@ import {
   GetUser,
   RequestWithUser,
 } from '../auth/decorators/get-user.decorator';
-import { Public } from '../auth/decorators/public.decorator';
-import { CacheInterceptor } from '@nestjs/cache-manager';
 import { eROLE } from '../../common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { Cached } from '../../common/helper/cache/cache.decorator';
-import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
+
+// NOTE: CacheInterceptor + @Cached intentionally removed.
+// They were caching by URL with no org/user discriminator, so the first
+// response (often empty or from another org) was being served to every
+// subsequent caller and the list never refreshed after create/update.
+// Symptom: "Tasks page never loads any tasks". Same fix we already applied
+// to documents/users/organisations controllers.
 
 @ApiTags('Tasks')
 @ApiBearerAuth('access-token')
-@UseInterceptors(CacheInterceptor)
 @Controller('tasks')
 export class TaskController {
   constructor(private readonly taskService: TaskService) {}
 
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
+  @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN, eROLE.SECRETARY, eROLE.BOARD_MEMBER)
   @Get('get-all')
-  @Cached(CacheKeys.tasks)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get all task with pagination' })
   @ApiQuery({ name: 'query', required: false, type: String })
@@ -68,9 +68,8 @@ export class TaskController {
   }
 
 
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
+  @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN, eROLE.SECRETARY, eROLE.BOARD_MEMBER)
   @Get(':id')
-  @Cached(CacheKeys.task(':id'))
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get a single task' })
   findOne(

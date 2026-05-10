@@ -156,24 +156,24 @@ export class AnnouncementService {
       findOptions.where.organisationId = user.organisationId;
     }
 
-    const existing = await this.announcementRepository.findOne(findOptions);
+    // Same `select: false` trap as TaskService.update — organisationId,
+    // publishedBy, version are hidden from default selects, so a plain
+    // findOne()+preload() loses them and save() writes nulls into NOT NULL
+    // columns (500). Fully hydrate via query builder, then merge + save.
+    const existing = await this.announcementRepository
+      .createQueryBuilder('a')
+      .addSelect(['a.organisationId', 'a.publishedBy', 'a.version'])
+      .where('a.id = :id', { id })
+      .andWhere(user.organisationId ? 'a.organisationId = :orgId' : '1=1', {
+        orgId: user.organisationId,
+      })
+      .getOne();
     if (!existing) {
       throw new NotFoundException(`Announcement with ID ${id} not found`);
     }
 
-    const announcement = await this.announcementRepository.preload({
-      id: id,
-      ...updateDto,
-      organisationId: user.organisationId
-        ? user.organisationId
-        : existing.organisationId,
-    });
-
-    if (!announcement) {
-      throw new BadRequestException('Failed to update announcement');
-    }
-
-    const saved = await this.announcementRepository.save(announcement);
+    Object.assign(existing, updateDto);
+    const saved = await this.announcementRepository.save(existing);
 
     await this.cacheInvalidator.invalidate(CacheKeys.announcementBaseKey)
 
