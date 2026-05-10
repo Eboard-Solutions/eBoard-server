@@ -151,24 +151,24 @@ export class PollService {
       findOptions.where.organisationId = user.organisationId;
     }
 
-    const existing = await this.pollRepository.findOne(findOptions);
+    // Same `select: false` trap as TaskService.update — organisationId,
+    // createdBy, version are hidden, so a plain findOne()+preload()+save()
+    // writes nulls into NOT NULL columns and the request 500s. Hydrate
+    // explicitly via query builder, then merge + save.
+    const existing = await this.pollRepository
+      .createQueryBuilder('p')
+      .addSelect(['p.organisationId', 'p.createdBy', 'p.version'])
+      .where('p.id = :id', { id })
+      .andWhere(user.organisationId ? 'p.organisationId = :orgId' : '1=1', {
+        orgId: user.organisationId,
+      })
+      .getOne();
     if (!existing) {
       throw new NotFoundException(`Poll with ID ${id} not found`);
     }
 
-    const poll = await this.pollRepository.preload({
-      id: id,
-      ...updatePollDto,
-      organisationId: user.organisationId
-        ? user.organisationId
-        : existing.organisationId,
-    });
-
-    if (!poll) {
-      throw new BadRequestException('Failed to update poll');
-    }
-
-    const saved = await this.pollRepository.save(poll);
+    Object.assign(existing, updatePollDto);
+    const saved = await this.pollRepository.save(existing);
 
     if (
       existing.status !== PollStatus.ACTIVE &&
