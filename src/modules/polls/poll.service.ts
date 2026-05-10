@@ -239,14 +239,28 @@ export class PollService {
   }
 
   async castVote(user: RequestWithUser, voteDto: VoteDto) {
-    const response = await this.findOne(user, voteDto.pollId);
-    const poll = response.data!;
+    // Hydrate every column we need to save back — `organisationId`, `createdBy`
+    // and `version` are `select:false`, so a plain findOne()+save() would
+    // re-write them as NULL and either FK-fail or silently corrupt the row.
+    // This is the same trap the update() method already documents.
+    const poll = await this.pollRepository
+      .createQueryBuilder('p')
+      .addSelect(['p.organisationId', 'p.createdBy', 'p.version'])
+      .where('p.id = :id', { id: voteDto.pollId })
+      .andWhere(user.organisationId ? 'p.organisationId = :orgId' : '1=1', {
+        orgId: user.organisationId,
+      })
+      .getOne();
+
+    if (!poll) {
+      throw new NotFoundException(`Poll with ID ${voteDto.pollId} not found`);
+    }
 
     if (poll.status !== PollStatus.ACTIVE) {
       throw new BadRequestException('Voting is only allowed on active polls');
     }
 
-    if (poll.expiresAt && new Date(poll.expiresAt).getTime() < Date.now()) {
+    if (poll.expiresAt && Number(poll.expiresAt) < Date.now()) {
       throw new BadRequestException('This poll has expired');
     }
 
@@ -269,6 +283,16 @@ export class PollService {
       targetOption.voterIds.push(user.userId);
       targetOption.votes = targetOption.voterIds.length;
     } else {
+      // Single-choice: clear the user's previous vote (if any) before applying
+      // the new one. Skip the no-op case where they're voting for the same
+      // option twice — saves a write and avoids accidentally double-counting.
+      if (targetOption.voterIds?.includes(user.userId)) {
+        return new ResponseObject({
+          statusCode: HttpStatus.OK,
+          message: 'You already voted for this option',
+          data: poll,
+        });
+      }
       poll.options.forEach((opt) => {
         if (!opt.voterIds) opt.voterIds = [];
         if (opt.voterIds.includes(user.userId)) {
@@ -284,7 +308,8 @@ export class PollService {
 
     const saved = await this.pollRepository.save(poll);
 
-    await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
+    // Fire-and-forget: don't make the user wait on cache cleanup.
+    void this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey);
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
