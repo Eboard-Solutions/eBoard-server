@@ -12,7 +12,7 @@ import { CreateReminderDto } from './dto/index';
 import {
   eREMINDER_TYPE,
   eREMINDER_STATUS,
-} from 'src/common/enums/meeting.enum';
+} from '../../common/enums/meeting.enum';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { EmailService } from '../email/email.service';
 

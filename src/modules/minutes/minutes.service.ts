@@ -10,7 +10,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { MeetingMinutes, MinuteItem } from './entities';
 import { User } from '../users/entities/user.entity';
 import { Repository } from 'typeorm';
-import { eMINUTES_STATUS } from 'src/common/enums/meeting.enum';
+import { eMINUTES_STATUS } from '../../common/enums/meeting.enum';
 import {
   ApproveMinutesDto,
   CreateMinuteItemDto,
@@ -24,9 +24,9 @@ import { Brackets } from 'typeorm';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationCategory } from '../../common/enums/notification-category.enum';
-import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
-import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
-import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
+import { NotificationPriority } from '../../common/enums/notification-priority.enum';
+import { CacheInvalidators } from '../../common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class MinutesService {

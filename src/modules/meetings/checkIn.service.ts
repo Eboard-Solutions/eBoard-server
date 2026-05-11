@@ -10,7 +10,7 @@ import {
   eATTENDANCE_STATUS,
   eMEETING_STATUS,
   eCHECK_IN_METHOD,
-} from 'src/common/enums/meeting.enum';
+} from '../../common/enums/meeting.enum';
 import { CheckInDto } from './dto/index';
 
 @Injectable()
