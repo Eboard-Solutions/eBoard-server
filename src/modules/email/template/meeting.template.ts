@@ -9,6 +9,7 @@ export const meetingInvitationTemplate = (data: {
   organizer: string;
   meetingLink?: string;
   rsvpLink: string;
+  checkInCode?: string;
 }) =>
   baseTemplate(
     `
@@ -21,6 +22,7 @@ export const meetingInvitationTemplate = (data: {
       <p>📅 <strong>Date:</strong> ${data.date}</p>
       <p>⏰ <strong>Time:</strong> ${data.time}</p>
       <p>📍 <strong>Location:</strong> ${data.location}</p>
+      ${data.checkInCode ? `<p>🔐 <strong>Check-in Code:</strong> ${data.checkInCode}</p>` : ''}
       <p>👤 <strong>Organizer:</strong> ${data.organizer}</p>
       ${data.meetingLink ? `<p>🔗 <strong><a href="${data.meetingLink}" style="color: #0284c7; text-decoration: none;">Join Meeting</a></strong></p>` : ''}
     </div>

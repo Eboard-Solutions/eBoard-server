@@ -12,10 +12,15 @@ import { Meeting } from './entities/meeting.entity';
 import { Brackets, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MeetingAttendees } from './entities';
-import { eMEETING_STATUS } from 'src/common/enums/meeting.enum';
+import { eMEETING_FORMAT, eMEETING_STATUS } from '../../common/enums/meeting.enum';
 import { ResponseObject } from '../../common/api-response.model';
 import { plainToInstance } from 'class-transformer';
 import { MeetingListResponseDto, MeetingResponseDto } from './dto';
+import { User } from '../users/entities/user.entity';
+import { ConfigService } from '@nestjs/config/dist/config.service';
+import { MeetingAttendeeService } from './meetingAttendee.service';
+import { CheckInService } from './checkIn.service';
+import { buildFrontendUrl } from '../../common/helper/url.helper';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -42,8 +47,10 @@ function extractDate(value: string): string {
 export class MeetingsService {
   constructor(
     @InjectRepository(Meeting) private meetingRepo: Repository<Meeting>,
-    @InjectRepository(MeetingAttendees)
-    private attendeeRepo: Repository<MeetingAttendees>,
+    @InjectRepository(MeetingAttendees) private attendeeRepo: Repository<MeetingAttendees>,
+    @InjectRepository(User) private userRepo: Repository<User>,
+    private readonly MeetingAttendeeService: MeetingAttendeeService,
+    private readonly CheckInService: CheckInService,
   ) { }
 
   async createMeeting(
@@ -103,10 +110,63 @@ export class MeetingsService {
       endTime: endTimeStr,
     });
 
+    let savedMeeting = await this.meetingRepo.save(newMeeting);
+
+    const isVirtual = [eMEETING_FORMAT.ONLINE, eMEETING_FORMAT.HYBRID,].includes(savedMeeting.meetingFormat);
+
+    let needsUpdate = false;
+
+    if (!savedMeeting.rsvpLink) {
+      savedMeeting.rsvpLink = buildFrontendUrl(
+        `/meetings/${savedMeeting.meetingId}/rsvp`,
+      );
+      needsUpdate = true;
+    }
+
+    if (isVirtual && !savedMeeting.onlineMeetingLink) {
+      savedMeeting.onlineMeetingLink = buildFrontendUrl(
+        `/meetings/${savedMeeting.meetingId}/join`,
+      );
+      needsUpdate = true;
+    }
+
+    if (isVirtual && !savedMeeting.checkInCode) {
+      const { checkInCode } = await this.CheckInService.generateCheckInCode(
+        organisationId,
+        savedMeeting.meetingId,
+      );
+
+      savedMeeting.checkInCode = checkInCode;
+    }
+
+    if (needsUpdate) {
+      savedMeeting = await this.meetingRepo.save(savedMeeting);
+    }
+
+    if (createDto.attendeeIds?.length) {
+      const creatorUser = await this.userRepo.findOne({
+        where: { userId: creator, organisationId },
+        select: ['userId', 'email', 'role'],
+      });
+
+      if (creatorUser) {
+        await this.MeetingAttendeeService.addAttendees({
+          userId: creatorUser.userId,
+          email: creatorUser.email,
+          organisationId,
+          role: creatorUser.role,
+        },
+          savedMeeting.meetingId,
+          { userIds: createDto.attendeeIds },
+        );
+      }
+    }
+
+
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
       message: 'Meeting created successfully',
-      data: await this.meetingRepo.save(newMeeting),
+      data: savedMeeting,
     });
   }
 
