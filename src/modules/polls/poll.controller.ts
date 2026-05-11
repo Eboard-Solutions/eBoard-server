@@ -9,7 +9,6 @@ import {
   Query,
   ParseUUIDPipe,
   HttpCode,
-  UseInterceptors,
 } from '@nestjs/common';
 import { PollService } from './poll.service';
 import { CreatePollDto } from './dto/create-poll.dto';
@@ -28,20 +27,23 @@ import {
 } from '../auth/decorators/get-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { eROLE } from '../../common/enums/role.enums';
-import { Public } from '../auth/decorators/public.decorator';
-import { CacheInterceptor } from '@nestjs/cache-manager';
-import { Cached } from 'src/common/helper/cache/cache.decorator';
-import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @ApiTags('Polls')
 @Controller('polls')
 export class PollController {
   constructor(private readonly pollService: PollService) {}
 
-  //who should have access to this endpoint? maybe only org admins and secretaries?.
+  // Every member of the org needs to read polls — this is the list the
+  // dashboard and the Voting page use. Restricting to admins meant board
+  // members got 403 and the page sat in its loading state forever.
+  //
+  // NOTE: @Cached is intentionally OFF here. The cache key is built from
+  // params + query only — it doesn't include `organisationId`, which means a
+  // cached payload from one tenant could be served to another. It also makes
+  // freshly-cast votes invisible until the TTL expires. The frontend already
+  // polls every 60s, so the perf cost is negligible.
   @Get('get-all')
-  @Cached(CacheKeys.polls)
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get all polls with pagination' })
   @ApiQuery({ name: 'query', required: false, type: String })
@@ -67,10 +69,10 @@ export class PollController {
     return this.pollService.create(user, createPollDto);
   }
 
+  // @Cached deliberately disabled — see comment on `findAll`.
   @Get(':id')
-  @Cached(CacheKeys.poll(':id'))
   @ApiBearerAuth('access-token')
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Get a single poll' })
   findOne(
     @GetUser() user: RequestWithUser,
@@ -114,9 +116,11 @@ export class PollController {
     return this.pollService.removeMany(user, bulkDeleteDto.ids);
   }
 
+  // Board members are the primary voters — without this role on the guard
+  // every cast-vote request 403'd, which is the bug the user was seeing.
   @Post('vote')
   @ApiBearerAuth('access-token')
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
   @ApiOperation({ summary: 'Cast a vote on a poll option' })
   vote(@GetUser() user: RequestWithUser, @Body() voteDto: VoteDto) {
     return this.pollService.castVote(user, voteDto);
