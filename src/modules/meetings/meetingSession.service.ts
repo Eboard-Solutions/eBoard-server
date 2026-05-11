@@ -18,7 +18,7 @@ import {
   eMEETING_SESSION_STATUS,
   eMEETING_STATUS,
   ePARTICIPANT_STATUS,
-} from 'src/common/enums/meeting.enum';
+} from '../../common/enums/meeting.enum';
 import { randomBytes } from 'crypto';
 @Injectable()
 export class MeetingSessionService {
@@ -53,7 +53,7 @@ export class MeetingSessionService {
     //only allow sessions for online or hybrid meetings
     if (meeting.meetingFormat === eMEETING_FORMAT.PHYSICAL)
       throw new BadRequestException(
-        'Cannot create vidoe session for physical-only meeting',
+        'Cannot create video session for physical-only meeting',
       );
 
     //check if session already exists
@@ -119,7 +119,7 @@ export class MeetingSessionService {
 
     if (session.sessionStatus !== eMEETING_SESSION_STATUS.WAITING)
       throw new BadRequestException(
-        'Session has alreadt been started or ended',
+        'Session has already been started or ended',
       );
 
     session.sessionStatus = eMEETING_SESSION_STATUS.ACTIVE;

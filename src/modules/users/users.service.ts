@@ -13,18 +13,18 @@ import { Brackets, DataSource, Repository } from 'typeorm';
 import { CreateUserDto } from './dto/create-user.dto';
 import * as crypto from 'crypto';
 import { hashData } from '../../common/helper/hashdata.helper';
-import { OrgStatus, UserStatus } from 'src/common/enums/status.enum';
+import { OrgStatus, UserStatus } from '../../common/enums/status.enum';
 import { CreateSuperAdminDto } from './dto/create-superAdmin.dto';
-import { eROLE } from 'src/common/enums/role.enums';
+import { eROLE } from '../../common/enums/role.enums';
 import { Organisation } from '../organisations/entities/organisation.entity';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { removeSensitiveData } from 'src/common/helper/user.helper';
+import { removeSensitiveData } from '../../common/helper/user.helper';
 import { CustomRole } from '../custom-roles/entities/custom-role.entity';
 import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
 import { EmailService } from '../email/email.service';
 import { ResponseObject } from '../../common/api-response.model';
-import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
-import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
+import { CacheInvalidators } from '../../common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class UsersService {
