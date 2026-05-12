@@ -1,11 +1,10 @@
-import { Injectable } from '@nestjs/common';
-import { CreateCalenderDto } from './dto/create-calender.dto';
-import { UpdateCalenderDto } from './dto/update-calender.dto';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Meeting } from '../meetings/entities';
 import { Repository } from 'typeorm';
 import { TaskEntity } from '../tasks/entities/task.entity';
 import { Agenda } from '../agenda/entities';
+import { ResponseObject } from '../../common/api-response.model';
 
 @Injectable()
 export class CalenderService {
@@ -28,7 +27,7 @@ export class CalenderService {
         end: new Date(`${m.scheduledDate.toISOString().split('T')[0]}T${m.endTime}`),
         type: 'meeting',
         location: m.location,
-        url: `/meetings/${m.meetingId}`
+        url: `/meetings`
       })),
       ...tasks.map(t => ({
         id: t.id,
@@ -36,7 +35,7 @@ export class CalenderService {
         start: t.dueDate,
         end: t.dueDate,
         type: 'task',
-        url: `/tasks/${t.id}`
+        url: `/tasks`
       })),
       ...agendas.map(a => ({
         id: a.agendaId,
@@ -48,7 +47,11 @@ export class CalenderService {
       }))
     ];
 
-    return calendarEvents;
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Calendar events retrieved successfully',
+      data: calendarEvents,
+    })
 
 
   }
