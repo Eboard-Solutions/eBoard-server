@@ -9,11 +9,11 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { Meeting } from 'src/modules/meetings/entities/meeting.entity';
-import { Organisation } from 'src/modules/organisations/entities/organisation.entity';
-import { User } from 'src/modules/users/entities/user.entity';
+import { Meeting } from '../../meetings/entities/meeting.entity';
+import { Organisation } from '../../organisations/entities/organisation.entity';
+import { User } from '../../users/entities/user.entity';
 import { AgendaItem } from './index';
-import { eAGENDA_STATUS } from 'src/common/enums/meeting.enum';
+import { eAGENDA_STATUS } from '../../../common/enums/meeting.enum';
 
 @Entity('agendas')
 @Index(['organisationId', 'meetingId'])

@@ -31,6 +31,7 @@ import { LogsModule } from './modules/logs/logs.module';
 import { AppService } from './app.service';
 import { HealthModule } from './modules/health/health.module';
 import { CacheModule } from '@nestjs/cache-manager'
+import { CalenderModule } from './modules/calender/calender.module';
 import  KeyvRedis  from '@keyv/redis'
 
 @Module({
@@ -89,6 +90,7 @@ import  KeyvRedis  from '@keyv/redis'
     EmailModule,
     LogsModule,
     HealthModule,
+    CalenderModule,
     // AuditModule,
   ],
   controllers: [AdminController, AppController],
