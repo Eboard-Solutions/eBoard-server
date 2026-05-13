@@ -17,8 +17,8 @@ import { ResponseObject } from '../../common/api-response.model';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationCategory } from '../../common/enums/notification-category.enum';
 import { NotificationPriority } from '../../common/enums/notification-priority.enum';
-import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
-import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
+import { CacheInvalidators } from '../../common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class PollService {
