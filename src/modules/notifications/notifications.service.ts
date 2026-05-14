@@ -181,9 +181,32 @@ export class NotificationsService {
       { isRead: true },
     );
 
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey)
+
     return new ResponseObject({
       statusCode: 200,
       message: 'Notifications marked as read',
+    });
+  }
+
+  async markAllRead(user: RequestWithUser) {
+    const where: Record<string, unknown> = {
+      recipientId: user.userId,
+      isRead: false,
+    };
+
+    if (user.organisationId) {
+      where.organisationId = user.organisationId;
+    }
+
+    const updateResult = await this.notificationRepository.update(where, { isRead: true });
+
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey);
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'All notifications marked as read',
+      data: { affected: updateResult.affected ?? 0 },
     });
   }
 

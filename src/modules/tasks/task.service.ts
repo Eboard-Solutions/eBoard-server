@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   HttpStatus,
   Injectable,
   NotFoundException,
@@ -16,6 +17,7 @@ import { NotificationCategory } from '../../common/enums/notification-category.e
 import { NotificationPriority } from '../../common/enums/notification-priority.enum';
 import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
 import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
+import { eROLE } from 'src/common/enums/role.enums';
 
 @Injectable()
 export class TaskService {
@@ -163,6 +165,13 @@ export class TaskService {
       throw new NotFoundException(`Task with ID ${id} not found`);
     }
 
+    // Board members can only change tasks assigned to them.
+    if (user.role === eROLE.BOARD_MEMBER && existing.assigneeId !== user.userId) {
+      throw new ForbiddenException('You can only update tasks assigned to you');
+    }
+
+    const previousStatus = existing.status;
+
     // Merge only the provided fields. Object.assign skips no keys, so we let
     // the DTO's class-validator @IsOptional handling drop empty values before
     // they reach us. Critically, organisationId / createdBy stay intact.
@@ -170,7 +179,7 @@ export class TaskService {
 
     const saved = await this.taskRepository.save(existing);
 
-    if (updateTaskDto.status && updateTaskDto.status !== existing.status) {
+    if (updateTaskDto.status && updateTaskDto.status !== previousStatus) {
       // Pick a real recipient (legacy tasks may have null createdBy — fall
       // back to the assignee, then to the actor) and fire the notification
       // off the request path. Awaiting it here was adding seconds to the

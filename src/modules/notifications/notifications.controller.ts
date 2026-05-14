@@ -95,6 +95,13 @@ export class NotificationsController {
     return this.notificationsService.bulkUpdateRead(user, bulkDeleteDto.ids);
   }
 
+  @Patch('mark-all-read')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Mark all notifications as read' })
+  markAllRead(@GetUser() user: RequestWithUser) {
+    return this.notificationsService.markAllRead(user);
+  }
+
   @Delete('delete/:id')
   @ApiOperation({ summary: 'Delete a notification' })
   remove(
