@@ -79,7 +79,7 @@ export class TaskController {
     return this.taskService.findOne(user, id);
   }
 
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
   @Patch('update/:id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update a task' })
