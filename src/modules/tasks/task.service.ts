@@ -165,12 +165,45 @@ export class TaskService {
       throw new NotFoundException(`Task with ID ${id} not found`);
     }
 
-    // Board members can only change tasks assigned to them.
-    if (user.role === eROLE.BOARD_MEMBER && existing.assigneeId !== user.userId) {
-      throw new ForbiddenException('You can only update tasks assigned to you');
+    // ── Service-level role authorization ────────────────────────────────
+    // Defence-in-depth on top of the controller's @Roles. Without an explicit
+    // allowlist here, any future caller (e.g. an internal service) could PATCH
+    // without going through the controller's guard.
+    const role = user.role as eROLE | undefined;
+    const ALLOWED_ROLES: eROLE[] = [
+      eROLE.SUPER_ADMIN,
+      eROLE.ORG_ADMIN,
+      eROLE.SECRETARY,
+      eROLE.BOARD_MEMBER,
+    ];
+    if (!role || !ALLOWED_ROLES.includes(role)) {
+      throw new ForbiddenException('Your role is not permitted to update tasks');
     }
 
-    const previousStatus = existing.status;
+    // Board members may update a task only if they own a stake in it —
+    // either as the assignee or the original creator. The previous version
+    // only allowed assignees, which 403'd legitimate edits to tasks members
+    // had created themselves.
+    const isBoardMember = role === eROLE.BOARD_MEMBER;
+    if (isBoardMember) {
+      const isAssignee = existing.assigneeId === user.userId;
+      const isCreator  = existing.createdBy  === user.userId;
+      if (!isAssignee && !isCreator) {
+        throw new ForbiddenException('You can only update tasks assigned to you or created by you');
+      }
+      // Board members cannot reassign or change who created a task — those
+      // are admin-only operations. Silently rejecting these instead of
+      // dropping them keeps the audit trail honest.
+      if (
+        updateTaskDto.assigneeId !== undefined &&
+        updateTaskDto.assigneeId !== existing.assigneeId
+      ) {
+        throw new ForbiddenException('Only an admin can reassign a task');
+      }
+    }
+
+    const previousStatus    = existing.status;
+    const previousAssignee  = existing.assigneeId;
 
     // Merge only the provided fields. Object.assign skips no keys, so we let
     // the DTO's class-validator @IsOptional handling drop empty values before
@@ -179,16 +212,21 @@ export class TaskService {
 
     const saved = await this.taskRepository.save(existing);
 
-    if (updateTaskDto.status && updateTaskDto.status !== previousStatus) {
-      // Pick a real recipient (legacy tasks may have null createdBy — fall
-      // back to the assignee, then to the actor) and fire the notification
-      // off the request path. Awaiting it here was adding seconds to the
-      // PATCH response, which manifested on the client as
-      // "timeout of 30000ms exceeded" even though the row had already been
-      // updated successfully. Notifications are non-critical, so log on
-      // failure and move on without blocking the user's save.
-      const recipientId = saved.createdBy || saved.assigneeId || user.userId;
-      if (recipientId) {
+    // ── Status-change notifications ─────────────────────────────────────
+    // Bug previously: only fired to `createdBy || assigneeId || actor`, which
+    // meant that when an admin changed an assignee's task, the assignee never
+    // saw a notification. Now we fan out to every stakeholder (creator AND
+    // assignee, deduped, excluding the actor themselves), with the actor's
+    // userId as senderId so the UI can render "Changed by X" properly.
+    const statusChanged = !!updateTaskDto.status && updateTaskDto.status !== previousStatus;
+    if (statusChanged) {
+      const stakeholders = new Set<string>();
+      if (saved.createdBy)  stakeholders.add(saved.createdBy);
+      if (saved.assigneeId) stakeholders.add(saved.assigneeId);
+      // Don't notify the actor about their own action.
+      stakeholders.delete(user.userId);
+
+      for (const recipientId of stakeholders) {
         void this.notificationsService
           .create(user, {
             title: 'Task Status Updated',
@@ -197,16 +235,46 @@ export class TaskService {
             priority: NotificationPriority.NORMAL,
             recipientId,
             senderId: user.userId,
-            senderName: 'System',
+            // Use a neutral sender label; the senderId lets the UI resolve
+            // the actor's real name when it renders.
+            senderName: 'Task update',
             type: 'TASK_UPDATE',
-            content: `Status changed to ${saved.status}`,
+            content: `Status changed from ${previousStatus} to ${saved.status}`,
             isRead: false,
+            // Path is interpreted by the client portal, which routes board
+            // members to /board/tasks and admins to /tasks based on role.
             targetRoute: `/tasks/${saved.id}`,
           })
           .catch((err) =>
             console.error('[tasks] status-change notification failed', err),
           );
       }
+    }
+
+    // Re-assignment notification — admins moving a task to a new owner.
+    // Without this, the new assignee had no idea a task had landed on them
+    // until they refreshed the Tasks page.
+    const assigneeChanged =
+      !!updateTaskDto.assigneeId &&
+      updateTaskDto.assigneeId !== previousAssignee;
+    if (assigneeChanged && saved.assigneeId && saved.assigneeId !== user.userId) {
+      void this.notificationsService
+        .create(user, {
+          title: 'Task Assigned to You',
+          message: `You've been assigned "${saved.title}"`,
+          category: NotificationCategory.SYSTEM,
+          priority: NotificationPriority.NORMAL,
+          recipientId: saved.assigneeId,
+          senderId: user.userId,
+          senderName: 'Task assignment',
+          type: 'TASK_ASSIGNED',
+          content: `Due ${saved.dueDate ? new Date(saved.dueDate).toISOString() : 'soon'}`,
+          isRead: false,
+          targetRoute: `/tasks/${saved.id}`,
+        })
+        .catch((err) =>
+          console.error('[tasks] assignee-change notification failed', err),
+        );
     }
 
     await this.cacheInvalidator.invalidate(CacheKeys.taskBaseKey);
