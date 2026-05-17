@@ -8,7 +8,7 @@ import { Repository, IsNull } from 'typeorm';
 import { CustomRole } from './entities/custom-role.entity';
 import { InjectRepository } from '@nestjs/typeorm/dist/common/typeorm.decorators';
 import { CreateCustomRoleDto } from './dto/create-custom-role.dto';
-import { RoleType } from 'src/common/enums/role.enums';
+import { RoleType } from '../../common/enums/role.enums';
 import { UpdateCustomRoleDto } from './dto/update-custom-role.dto';
 
 @Injectable()
