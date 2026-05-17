@@ -9,7 +9,6 @@ import { MeetingsModule } from './modules/meetings/meetings.module';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 import { AtGuard, RolesGuard } from './modules/auth/guards';
-// import { AuditModule } from './modules/audit/audit.module';
 import { CustomRolesModule } from './modules/custom-roles/custom-roles.module';
 import { AdminController } from './modules/admin/admin.controller';
 import { AdminModule } from './modules/admin/admin.module';
@@ -18,15 +17,17 @@ import { AppController } from './app.controller';
 import { DocumentModule } from './modules/documents/document.module';
 import { TaskModule } from './modules/tasks/task.module';
 import { AnnouncementModule } from './modules/announcements/announcement.module';
-import { OverviewModule } from './modules/overview/overiew.module';
 import { PollModule } from './modules/polls/poll.module';
 import { SettingModule } from './modules/settings/setting.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 
 import { KeepAliveModule } from './common/utils/keep-alive.module';
 import { DatabaseService } from './config/database/database.service';
 import { MinutesModule } from './modules/minutes/minutes.module';
 import { AgendaModule } from './modules/agenda/agenda.module';
 import { EmailModule } from './modules/email/email.module';
+import { OverviewModule } from './modules/overview/overiew.module';
+
 @Module({
   imports: [
     ThrottlerModule.forRoot([
@@ -59,6 +60,7 @@ import { EmailModule } from './modules/email/email.module';
     TaskModule,
     AnnouncementModule,
     PollModule,
+    DashboardModule,
     OverviewModule,
     SettingModule,
     DatabaseModule,
@@ -70,7 +72,6 @@ import { EmailModule } from './modules/email/email.module';
     MinutesModule,
     AgendaModule,
     EmailModule,
-    // AuditModule,
   ],
   controllers: [AdminController, AppController],
   providers: [

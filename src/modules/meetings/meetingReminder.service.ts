@@ -7,8 +7,8 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, LessThan } from 'typeorm';
-import { Meeting, MeetingReminder, MeetingAttendees } from './entities/index';
-import { CreateReminderDto } from './dto/index';
+import { Meeting, MeetingReminder, MeetingAttendees } from './entities';
+import { CreateReminderDto } from './dto';
 import {
   eREMINDER_TYPE,
   eREMINDER_STATUS,

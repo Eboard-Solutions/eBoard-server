@@ -7,7 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Meeting, MeetingAttendees } from './entities';
 import { FindOptionsWhere, Not, Repository } from 'typeorm';
 import { User } from '../users/entities/user.entity';
-import { AddAttendeeDto } from './dto/add-attendance.dto';
+import { AddAttendeeDto } from './dto';
 import {
   eATTENDANCE_STATUS,
   eMEETING_STATUS,
