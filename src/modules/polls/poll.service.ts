@@ -9,14 +9,16 @@ import { UpdatePollDto } from './dto/update-poll.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository, In } from 'typeorm';
 import { PollEntity } from './entities/poll.entity';
-import { PollStatus } from 'src/common/enums/poll-status.enum';
+import { PollStatus } from '../../common/enums/poll-status.enum';
 import { randomUUID } from 'crypto';
 import { VoteDto } from './dto/vote.dto';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';
 import { NotificationsService } from '../notifications/notifications.service';
-import { NotificationCategory } from 'src/common/enums/notification-category.enum';
-import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
+import { NotificationCategory } from '../../common/enums/notification-category.enum';
+import { NotificationPriority } from '../../common/enums/notification-priority.enum';
+import { CacheInvalidators } from '../../common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class PollService {
@@ -24,6 +26,7 @@ export class PollService {
     @InjectRepository(PollEntity)
     private readonly pollRepository: Repository<PollEntity>,
     private readonly notificationsService: NotificationsService,
+    private cacheInvalidator: CacheInvalidators
   ) {}
 
   async findAll(
@@ -110,6 +113,8 @@ export class PollService {
       });
     }
 
+    await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
       message: 'Poll created successfully',
@@ -136,30 +141,39 @@ export class PollService {
     });
   }
 
-  async update(user: RequestWithUser, id: string, updatePollDto: UpdatePollDto) {
+  async update(
+    user: RequestWithUser,
+    id: string,
+    updatePollDto: UpdatePollDto,
+  ) {
     const findOptions: any = { where: { id } };
     if (user.organisationId) {
       findOptions.where.organisationId = user.organisationId;
     }
 
-    const existing = await this.pollRepository.findOne(findOptions);
+    // Same `select: false` trap as TaskService.update — organisationId,
+    // createdBy, version are hidden, so a plain findOne()+preload()+save()
+    // writes nulls into NOT NULL columns and the request 500s. Hydrate
+    // explicitly via query builder, then merge + save.
+    const existing = await this.pollRepository
+      .createQueryBuilder('p')
+      .addSelect(['p.organisationId', 'p.createdBy', 'p.version'])
+      .where('p.id = :id', { id })
+      .andWhere(user.organisationId ? 'p.organisationId = :orgId' : '1=1', {
+        orgId: user.organisationId,
+      })
+      .getOne();
     if (!existing) {
       throw new NotFoundException(`Poll with ID ${id} not found`);
     }
 
-    const poll = await this.pollRepository.preload({
-      id: id,
-      ...updatePollDto,
-      organisationId: user.organisationId ? user.organisationId : existing.organisationId,
-    });
+    Object.assign(existing, updatePollDto);
+    const saved = await this.pollRepository.save(existing);
 
-    if (!poll) {
-      throw new BadRequestException('Failed to update poll');
-    }
-
-    const saved = await this.pollRepository.save(poll);
-
-    if (existing.status !== PollStatus.ACTIVE && saved.status === PollStatus.ACTIVE) {
+    if (
+      existing.status !== PollStatus.ACTIVE &&
+      saved.status === PollStatus.ACTIVE
+    ) {
       await this.notificationsService.create(user, {
         title: 'Poll Now Active',
         message: `The poll "${saved.question}" is now open for voting.`,
@@ -175,6 +189,8 @@ export class PollService {
       });
     }
 
+    await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Poll updated successfully',
@@ -185,6 +201,8 @@ export class PollService {
   async remove(user: RequestWithUser, id: string) {
     const response = await this.findOne(user, id);
     const deleted = await this.pollRepository.remove(response.data!);
+
+    await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -211,6 +229,8 @@ export class PollService {
 
     const deletedItems = await this.pollRepository.remove(pollsToRemove);
 
+    await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: `${deletedItems.length} polls deleted successfully`,
@@ -219,18 +239,34 @@ export class PollService {
   }
 
   async castVote(user: RequestWithUser, voteDto: VoteDto) {
-    const response = await this.findOne(user, voteDto.pollId);
-    const poll = response.data!;
+    // Hydrate every column we need to save back — `organisationId`, `createdBy`
+    // and `version` are `select:false`, so a plain findOne()+save() would
+    // re-write them as NULL and either FK-fail or silently corrupt the row.
+    // This is the same trap the update() method already documents.
+    const poll = await this.pollRepository
+      .createQueryBuilder('p')
+      .addSelect(['p.organisationId', 'p.createdBy', 'p.version'])
+      .where('p.id = :id', { id: voteDto.pollId })
+      .andWhere(user.organisationId ? 'p.organisationId = :orgId' : '1=1', {
+        orgId: user.organisationId,
+      })
+      .getOne();
+
+    if (!poll) {
+      throw new NotFoundException(`Poll with ID ${voteDto.pollId} not found`);
+    }
 
     if (poll.status !== PollStatus.ACTIVE) {
       throw new BadRequestException('Voting is only allowed on active polls');
     }
 
-    if (poll.expiresAt && new Date(poll.expiresAt).getTime() < Date.now()) {
+    if (poll.expiresAt && Number(poll.expiresAt) < Date.now()) {
       throw new BadRequestException('This poll has expired');
     }
 
-    const targetOption = poll.options.find((opt) => opt.id === voteDto.optionId);
+    const targetOption = poll.options.find(
+      (opt) => opt.id === voteDto.optionId,
+    );
     if (!targetOption) {
       throw new NotFoundException('Target option not found');
     }
@@ -247,6 +283,16 @@ export class PollService {
       targetOption.voterIds.push(user.userId);
       targetOption.votes = targetOption.voterIds.length;
     } else {
+      // Single-choice: clear the user's previous vote (if any) before applying
+      // the new one. Skip the no-op case where they're voting for the same
+      // option twice — saves a write and avoids accidentally double-counting.
+      if (targetOption.voterIds?.includes(user.userId)) {
+        return new ResponseObject({
+          statusCode: HttpStatus.OK,
+          message: 'You already voted for this option',
+          data: poll,
+        });
+      }
       poll.options.forEach((opt) => {
         if (!opt.voterIds) opt.voterIds = [];
         if (opt.voterIds.includes(user.userId)) {
@@ -261,6 +307,9 @@ export class PollService {
     }
 
     const saved = await this.pollRepository.save(poll);
+
+    // Fire-and-forget: don't make the user wait on cache cleanup.
+    void this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey);
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,

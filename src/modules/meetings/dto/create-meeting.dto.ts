@@ -5,7 +5,7 @@ import {
   eMEETING_FORMAT,
   eMEETING_PRIORITY,
   eMEETING_TYPE,
-} from 'src/common/enums/meeting.enum';
+} from '../../../common/enums/meeting.enum';
 export class CreateMeetingDto {
   @ApiProperty({ description: 'Title of the meeting' })
   @IsString()

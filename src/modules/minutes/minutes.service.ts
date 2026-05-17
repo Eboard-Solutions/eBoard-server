@@ -1,6 +1,7 @@
 import {
   BadRequestException,
-  ForbiddenException, HttpStatus,
+  ForbiddenException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,8 +9,8 @@ import { CreateMinutesDto, UpdateMinutesDto } from './dto/index';
 import { InjectRepository } from '@nestjs/typeorm';
 import { MeetingMinutes, MinuteItem } from './entities';
 import { User } from '../users/entities/user.entity';
-import { Repository } from 'typeorm/browser/repository/Repository.js';
-import { eMINUTES_STATUS } from 'src/common/enums/meeting.enum';
+import { Repository } from 'typeorm';
+import { eMINUTES_STATUS } from '../../common/enums/meeting.enum';
 import {
   ApproveMinutesDto,
   CreateMinuteItemDto,
@@ -23,7 +24,9 @@ import { Brackets } from 'typeorm';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationCategory } from '../../common/enums/notification-category.enum';
-import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
+import { NotificationPriority } from '../../common/enums/notification-priority.enum';
+import { CacheInvalidators } from '../../common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class MinutesService {
@@ -38,6 +41,7 @@ export class MinutesService {
     private meetingRepo: Repository<Meeting>,
     private readonly notificationsService: NotificationsService,
     private readonly emailService: EmailService,
+    private cacheInvalidator: CacheInvalidators
   ) {}
 
   async createMinutes(
@@ -61,10 +65,15 @@ export class MinutesService {
       recordedBy: userId,
       status: eMINUTES_STATUS.DRAFT,
     });
+
+
+    await this.cacheInvalidator.invalidate(CacheKeys.minuteBaseKey)
+
+
     return new ResponseObject({
-      statusCode:HttpStatus.CREATED,
+      statusCode: HttpStatus.CREATED,
       message: 'Minutes created successfully.',
-      data: await this.minutesRepo.save(newMins)
+      data: await this.minutesRepo.save(newMins),
     });
   }
 
@@ -121,7 +130,7 @@ export class MinutesService {
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Minutes found successfully.',
-      data:  minutes
+      data: minutes,
     });
   }
 
@@ -165,10 +174,7 @@ export class MinutesService {
       });
     }
 
-    queryBuilder
-      .orderBy('minutes.createdAt', 'DESC')
-      .take(limit)
-      .skip(skip);
+    queryBuilder.orderBy('minutes.createdAt', 'DESC').take(limit).skip(skip);
 
     const [data, total] = await queryBuilder.getManyAndCount();
     const totalPages = Math.ceil(total / limit);
@@ -216,10 +222,12 @@ export class MinutesService {
     minutes.lastEditedBy = userId;
     minutes.lastAutoSaveAt = new Date();
 
+    await this.cacheInvalidator.invalidate(CacheKeys.minuteBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Minutes updated successfully',
-      data: await this.minutesRepo.save(minutes)
+      data: await this.minutesRepo.save(minutes),
     });
   }
 
@@ -238,6 +246,10 @@ export class MinutesService {
       !minutes.collaborators?.includes(userId)
     )
       throw new ForbiddenException('You do not have permission to add items');
+
+
+    await this.cacheInvalidator.invalidate("minutes");
+    
 
     const item = this.minuteItemRepo.create({
       ...createItemDto,
@@ -295,6 +307,9 @@ export class MinutesService {
       lastEditedBy: userId,
     });
 
+    await this.cacheInvalidator.invalidate(CacheKeys.minuteBaseKey)
+
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Minutes updated successfully',
@@ -325,10 +340,12 @@ export class MinutesService {
     if (result.affected === 0)
       throw new NotFoundException('Minute item not found');
 
+    await this.cacheInvalidator.invalidate(CacheKeys.minuteBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success"
-    })
+      message: 'success',
+    });
   };
 
   //recorder minute items
@@ -359,10 +376,12 @@ export class MinutesService {
 
     await Promise.all(promises);
 
+    await this.cacheInvalidator.invalidate("minutes");
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success"
-    })
+      message: 'success',
+    });
   };
 
   //submit mins for review
@@ -434,10 +453,12 @@ export class MinutesService {
         );
     }
 
+    await this.cacheInvalidator.invalidate(CacheKeys.minuteBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success",
-      data: await this.minutesRepo.save(minutes)
+      message: 'success',
+      data: await this.minutesRepo.save(minutes),
     });
   };
 
@@ -468,8 +489,8 @@ export class MinutesService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success",
-      data: await this.minutesRepo.save(minutes)
+      message: 'success',
+      data: await this.minutesRepo.save(minutes),
     });
   }
 
@@ -526,10 +547,12 @@ export class MinutesService {
         .catch((err) => console.error('Publishing email failed', err));
     }
 
+    await this.cacheInvalidator.invalidate(CacheKeys.minuteBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
-      message: "success",
-      data: await this.minutesRepo.save(minutes)
+      message: 'success',
+      data: await this.minutesRepo.save(minutes),
     });
   }
 
@@ -550,9 +573,12 @@ export class MinutesService {
       throw new ForbiddenException('Cannot delete published minutes');
 
     await this.minutesRepo.delete(minutesId);
+
+    await this.cacheInvalidator.invalidate(CacheKeys.minuteBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success"
-    })
+      message: 'success',
+    });
   }
 }

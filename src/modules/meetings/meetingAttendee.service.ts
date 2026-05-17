@@ -1,5 +1,6 @@
 import {
-  BadRequestException, HttpStatus,
+  BadRequestException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -11,7 +12,7 @@ import { AddAttendeeDto } from './dto';
 import {
   eATTENDANCE_STATUS,
   eMEETING_STATUS,
-} from 'src/common/enums/meeting.enum';
+} from '../../common/enums/meeting.enum';
 import { RsvpDto } from './dto';
 import { EmailService } from '../email/email.service';
 import { ResponseObject } from '../../common/api-response.model';
@@ -29,7 +30,7 @@ export class MeetingAttendeeService {
     @InjectRepository(User) private userRepo: Repository<User>,
     private readonly emailService: EmailService,
     private readonly notificationsService: NotificationsService,
-  ) {}
+  ) { }
   //add attendees to meeting (Admin/secretary function)
   async addAttendees(
     user: RequestWithUser,
@@ -37,7 +38,7 @@ export class MeetingAttendeeService {
     addDto: AddAttendeeDto,
   ): Promise<ResponseObject<MeetingAttendees[]>> {
     const meeting = await this.meetingRepo.findOne({
-      where: { meetingId, organisationId:user.organisationId },
+      where: { meetingId, organisationId: user.organisationId },
       relations: ['creator'],
     });
 
@@ -55,7 +56,10 @@ export class MeetingAttendeeService {
 
     //verify all users exist and belong to the organization
     const users = await this.userRepo.find({
-      where: addDto.userIds.map((userId) => ({ userId, organisationId:user.organisationId })),
+      where: addDto.userIds.map((userId) => ({
+        userId,
+        organisationId: user.organisationId,
+      })),
     });
 
     if (users.length !== addDto.userIds.length)
@@ -68,7 +72,7 @@ export class MeetingAttendeeService {
     for (const userId of addDto.userIds) {
       //check if already added
       const existing = await this.attendeeRepo.findOne({
-        where: { meetingId, userId, organisationId:user.organisationId },
+        where: { meetingId, userId, organisationId: user.organisationId },
       });
 
       if (existing) {
@@ -86,47 +90,60 @@ export class MeetingAttendeeService {
       attendees.push(saved);
     }
 
+    const meetingDate = meeting.scheduledDate ? new Date(meeting.scheduledDate).toLocaleDateString() : '';
+    const meetingTime = typeof meeting.startTime === 'string' ? meeting.startTime : new Date(meeting.startTime).toLocaleDateString();
+
+    const attendeeUsers = users;
+
+    if (!attendeeUsers.length) {
+      console.error('[addAttendees] No attendees foound for invite');
+    }
+
     //TODO: Send invitation notifications
-    await this.notificationsService.create(user, {
-      title: 'New Meeting Invitation',
-      message: `You have been invited to: ${meeting.title}`,
-      category: NotificationCategory.SYSTEM,
-      priority: NotificationPriority.NORMAL,
-      recipientId: user.userId,
-      senderId: user.userId,
-      senderName: user.email,
-      type: 'MEETING_INVITATION',
-      content: meeting.title,
-      isRead: false,
-      targetRoute: `/meetings/${meetingId}`,
-    });
-    //1. email
-    const attendeeUsers = await this.userRepo.findByIds(addDto.userIds);
-    this.emailService
-      .sendMeetingInvitation(
-        attendeeUsers.map((u) => ({
-          email: u.email,
-          name: u.firstName,
-        })),
-        {
-          meetingTitle: meeting.title,
-          date: new Date(meeting.startTime).toLocaleDateString(),
-          time: new Date(meeting.startTime).toLocaleTimeString(),
-          location: meeting.location || 'virtual',
-          organizer: `${meeting.creator.firstName} ${meeting.creator.lastName}`,
-          meetingLink: meeting.onlineMeetingLink,
-          rsvpLink: meeting.rsvpLink || meeting.meetingId, //use meetingId as fallback for rsvpLink
-        },
-      )
-      .catch((err) => {
-        console.error('Failed to send meeting invitations', err);
+    for (const invited of attendeeUsers) {
+      await this.notificationsService.create(user, {
+        title: 'New Meeting Invitation',
+        message: `You have been invited to: ${meeting.title}`,
+        category: NotificationCategory.SYSTEM,
+        priority: NotificationPriority.NORMAL,
+        recipientId: invited.userId,
+        senderId: user.userId,
+        senderName: user.email,
+        type: 'MEETING_INVITATION',
+        content: meeting.title,
+        isRead: false,
+        targetRoute: `/meetings/${meetingId}`,
       });
+    }
+    /** email invitation */
+    try {
+      await this.emailService
+        .sendMeetingInvitation(
+          attendeeUsers.map((u) => ({
+            email: u.email,
+            name: u.firstName,
+          })),
+          {
+            meetingTitle: meeting.title,
+            date: meetingDate,
+            time: meetingTime,
+            location: meeting.location || 'virtual',
+            organizer: `${meeting.creator.firstName} ${meeting.creator.lastName}`,
+            meetingLink: meeting.onlineMeetingLink,
+            rsvpLink: meeting.rsvpLink || meeting.meetingId, //use meetingId as fallback for rsvpLink
+            checkInCode: meeting.checkInCode,
+          },
+        )
+    } catch (err) {
+      console.error('Failed to send meeting invitations', err);
+    };
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success",
-      data: attendees
+      message: 'success',
+      data: attendees,
     });
+
   }
 
   //Remove attendee from meeting
@@ -159,8 +176,8 @@ export class MeetingAttendeeService {
     await this.attendeeRepo.remove(attendee);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success",
-    })
+      message: 'success',
+    });
   }
 
   //update RSVP status
@@ -190,10 +207,10 @@ export class MeetingAttendeeService {
     attendee.attendanceStatus = rsvpDto.status;
 
     return new ResponseObject({
-      statusCode:HttpStatus.OK,
-      message: "success",
-      data: await this.attendeeRepo.save(attendee)
-    })
+      statusCode: HttpStatus.OK,
+      message: 'success',
+      data: await this.attendeeRepo.save(attendee),
+    });
   }
 
   //get all attendees for a meeting
@@ -215,21 +232,23 @@ export class MeetingAttendeeService {
   async getAttendeeStats(
     organisationId: string,
     meetingId: string,
-  ): Promise<ResponseObject<{
-    total: number;
-    accepted: number;
-    declined: number;
-    tentative: number;
-    attended: number;
-    absent: number;
-    invited: number;
-  }>> {
+  ): Promise<
+    ResponseObject<{
+      total: number;
+      accepted: number;
+      declined: number;
+      tentative: number;
+      attended: number;
+      absent: number;
+      invited: number;
+    }>
+  > {
     const attendee = await this.attendeeRepo.find({
       where: { meetingId, organisationId },
     });
 
     return new ResponseObject({
-      statusCode:HttpStatus.OK,
+      statusCode: HttpStatus.OK,
       message: `success`,
       data: {
         total: attendee.length,
@@ -251,8 +270,8 @@ export class MeetingAttendeeService {
         absent: attendee.filter(
           (a) => a.attendanceStatus === eATTENDANCE_STATUS.ABSENT,
         ).length,
-      }
-    })
+      },
+    });
   }
 
   //get user's upcoming meetings
@@ -277,7 +296,7 @@ export class MeetingAttendeeService {
         where,
         relations: ['meeting'],
         order: { meeting: { startTime: 'ASC' } },
-      })
+      }),
     });
   }
 }

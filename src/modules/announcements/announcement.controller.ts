@@ -9,6 +9,7 @@ import {
   Query,
   ParseUUIDPipe,
   HttpCode,
+  UseInterceptors,
 } from '@nestjs/common';
 import { AnnouncementService } from './announcement.service';
 import { CreateAnnouncementDto } from './dto/create-announcement.dto';
@@ -25,6 +26,9 @@ import {
   RequestWithUser,
 } from '../auth/decorators/get-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
+import { CacheInterceptor } from '@nestjs/cache-manager';
+import { Cached } from 'src/common/helper/cache/cache.decorator';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @ApiTags('Announcements')
 @Controller('announcements')
@@ -32,6 +36,7 @@ export class AnnouncementController {
   constructor(private readonly announcementService: AnnouncementService) {}
 
   @Get('get-all')
+  @Cached(CacheKeys.announcements)
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get all announcements with pagination' })
   @ApiQuery({ name: 'query', required: false, type: String })
@@ -57,6 +62,7 @@ export class AnnouncementController {
   }
 
   @Get(':id')
+  @Cached(CacheKeys.announcement(':id'))
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get a single announcement' })
   findOne(
@@ -77,6 +83,7 @@ export class AnnouncementController {
     return this.announcementService.update(user, id, updateAnnouncementDto);
   }
 
+  
   @Delete('delete/:id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete an announcement' })

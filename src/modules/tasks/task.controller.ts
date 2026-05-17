@@ -24,13 +24,23 @@ import {
   GetUser,
   RequestWithUser,
 } from '../auth/decorators/get-user.decorator';
-import { Public } from '../auth/decorators/public.decorator';
+import { eROLE } from '../../common/enums/role.enums';
+import { Roles } from '../auth/decorators/roles.decorator';
+
+// NOTE: CacheInterceptor + @Cached intentionally removed.
+// They were caching by URL with no org/user discriminator, so the first
+// response (often empty or from another org) was being served to every
+// subsequent caller and the list never refreshed after create/update.
+// Symptom: "Tasks page never loads any tasks". Same fix we already applied
+// to documents/users/organisations controllers.
 
 @ApiTags('Tasks')
+@ApiBearerAuth('access-token')
 @Controller('tasks')
 export class TaskController {
   constructor(private readonly taskService: TaskService) {}
 
+  @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN, eROLE.SECRETARY, eROLE.BOARD_MEMBER)
   @Get('get-all')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get all task with pagination' })
@@ -46,6 +56,7 @@ export class TaskController {
     return this.taskService.findAll(user, query, status, page);
   }
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Post('create')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Create a new task' })
@@ -56,6 +67,8 @@ export class TaskController {
     return this.taskService.create(user, createTaskDto);
   }
 
+
+  @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN, eROLE.SECRETARY, eROLE.BOARD_MEMBER)
   @Get(':id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get a single task' })
@@ -66,6 +79,7 @@ export class TaskController {
     return this.taskService.findOne(user, id);
   }
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
   @Patch('update/:id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update a task' })
@@ -77,6 +91,7 @@ export class TaskController {
     return this.taskService.update(user, id, updateTaskDto);
   }
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Delete('delete/:id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete a task' })
@@ -87,6 +102,7 @@ export class TaskController {
     return this.taskService.remove(user, id);
   }
 
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Post('bulk-delete')
   @HttpCode(200)
   @ApiBearerAuth('access-token')

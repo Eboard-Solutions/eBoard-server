@@ -4,8 +4,9 @@ import {
   Delete,
   Param,
   ParseUUIDPipe,
-  Patch, Query,
-  UseGuards, UseInterceptors,
+  Patch,
+  Query,
+  UseGuards,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { Get } from '@nestjs/common';
@@ -15,18 +16,28 @@ import { GetUser } from '../auth/decorators/get-user.decorator';
 import { AtGuard, RolesGuard } from '../auth/guards';
 import { CreateSuperAdminDto } from './dto/create-superAdmin.dto';
 import { Public } from '../auth/decorators/public.decorator';
-import { eROLE } from 'src/common/enums/role.enums';
+import { eROLE } from '../../common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { AuthService } from '../auth/auth.service';
 import { ChangeRoleDto } from './dto/change-role.dto';
 import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
-import { FileInterceptor } from '@nestjs/platform-express';
-// import { ApiTags } from '@nestjs/swagger';
-// import { InjectRepository } from '@nestjs/typeorm';
-// import { Repository } from 'typeorm';
-// import { User } from './entities/user.entity';
+import { Cached } from '../../common/helper/cache/cache.decorator';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
+
+// REMOVED: controller-level @UseInterceptors(CacheInterceptor).
+// Two problems with that:
+//   1. Perf — every request to ANY /user/* route did a Redis round-trip
+//      (KeyvRedis store) before reaching the handler. On a cold DB or
+//      slow Redis link this stacked with the auth guards and pushed
+//      /user/organisation-users past the frontend's 12s timeout.
+//   2. Correctness — the built-in CacheInterceptor caches by URL only.
+//      For /user/organisation-users (a per-org route with the same URL
+//      for everyone), that meant OrgAdmin B could see OrgAdmin A's
+//      member list out of cache.
+// The method-level @Cached() decorators (e.g. on findAll) provide
+// explicit, scoped caching where it's actually wanted.
 
 @Controller('user')
 @UseGuards(AtGuard, RolesGuard)
@@ -60,6 +71,7 @@ export class UsersController {
   @ApiBearerAuth('access-token')
   @Roles(eROLE.SUPER_ADMIN)
   @Get()
+  @Cached(CacheKeys.users)
   findAll() {
     return this.usersService.findAll();
   }
@@ -68,13 +80,27 @@ export class UsersController {
   @ApiBearerAuth('access-token')
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @Get('organisation-users')
-  @ApiOperation({ summary: 'Get users in current organisation with pagination and search' })
+  @ApiOperation({
+    summary: 'Get users in current organisation with pagination and search',
+  })
   async getOrgUsers(
-    @GetUser('organisationId') organisationId: string,
+    @GetUser('organisationId') organisationId: string | null,
     @Query('query') query?: string,
     @Query('role') role?: string,
     @Query('page') page: number = 1,
   ) {
+    // Fast-path: if the caller has no organisation linked yet (e.g. JWT was
+    // issued before they registered an org), don't run the DB query — return
+    // an empty page instantly. Avoids a needless full-table scan against
+    // `organisationId IS NULL`.
+    if (!organisationId) {
+      return {
+        statusCode: 200,
+        message: 'Organisation users retrieved successfully',
+        data: [],
+        pageInfo: { totalRecords: 0, totalPages: 0, currentPage: 1, isLast: true },
+      };
+    }
     return this.usersService.findOrganisationUsers(
       organisationId,
       query,
@@ -86,6 +112,7 @@ export class UsersController {
   //get user by id
   @ApiBearerAuth('access-token')
   @Get(':userId')
+  @Cached(CacheKeys.user(':userId'))
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Get single user by ID' })
   async getUserById(@Param('userId', ParseUUIDPipe) userId: string) {
@@ -146,6 +173,7 @@ export class UsersController {
   // ── GET /user/:userId/permissions ──────────────────────────────────────────
   @ApiBearerAuth('access-token')
   @Get(':userId/permissions')
+  @Cached(CacheKeys.userPermissions(':userId'))
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
   @ApiOperation({ summary: 'Get effective permissions for a user' })
   async getUserPermissions(@Param('userId', ParseUUIDPipe) userId: string) {

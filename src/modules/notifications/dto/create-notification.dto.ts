@@ -7,8 +7,8 @@ import {
   IsNumber,
   IsBoolean,
 } from 'class-validator';
-import { NotificationCategory } from 'src/common/enums/notification-category.enum';
-import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
+import { NotificationCategory } from '../../../common/enums/notification-category.enum';
+import { NotificationPriority } from '../../../common/enums/notification-priority.enum';
 
 export class CreateNotificationDto {
   @ApiProperty({ example: 'Meeting Reminder' })

@@ -28,6 +28,7 @@ export interface EmailRecipient {
   email: string;
   name: string;
 }
+import { buildFrontendUrl } from '../../common/helper/url.helper';
 
 @Injectable()
 export class EmailService {
@@ -35,7 +36,6 @@ export class EmailService {
   private readonly apiInstance: Brevo.TransactionalEmailsApi;
   private readonly senderEmail: string;
   private readonly senderCompany: string;
-  private readonly frontendUrl: string;
 
   constructor(private readonly configService: ConfigService) {
     this.apiInstance = new Brevo.TransactionalEmailsApi();
@@ -51,7 +51,6 @@ export class EmailService {
     this.senderCompany = this.configService.getOrThrow<string>(
       'BREVO_SENDER_COMPANY',
     );
-    this.frontendUrl = this.configService.getOrThrow<string>('FRONTEND_URL');
   }
 
   //helper function to check env are set
@@ -63,6 +62,17 @@ export class EmailService {
       );
     return value;
   }
+
+  //helper to build frontend urls with optional query params
+  // private buildFrontendUrl(path: string, query?: Record<string, string>): string {
+  //   const base = this.frontendUrl.replace(/\/+$/, '');
+  //   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  //   const url = new URL(`${base}${normalizedPath}`);
+  //   if (query) {
+  //     for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
+  //   }
+  //   return url.toString();
+  // }
 
   //main send method
   private async sendEmail(
@@ -91,10 +101,17 @@ export class EmailService {
         `Email send: "${subject}" to ${to.map((r) => r.email).join(', ')}`,
       );
     } catch (error) {
+      const err = error as {
+        response?: { statusCode?: number; body?: { message?: string } };
+        status?: number | string;
+        message?: string;
+      };
+      const status = err?.response?.statusCode ?? err.status ?? 'unknown';
+      const message = err?.response?.body?.message ?? err.message ?? 'Unknown error';
       this.logger.error(
-        `Failed to send email: "${subject}" to ${to.map((r) => r.email).join(', ')}`,
+        `Failed to send email: "${subject}" to ${to.map((r) => r.email).join(', ')}\n` + `Error [${status}]: ${message}`,
       );
-      throw error;
+      throw new Error(`Failed to send email: ${message} (status: ${status})`);
     }
   }
 
@@ -108,7 +125,9 @@ export class EmailService {
       orgName: string;
     },
   ): Promise<void> {
-    const activationLink = `${this.frontendUrl}/activate?token=${data.activationToken}`;
+    const activationLink = buildFrontendUrl('/auth/activate-account', {
+      token: data.activationToken,
+    });
 
     await this.sendEmail(
       [to],
@@ -128,7 +147,9 @@ export class EmailService {
       resetToken: string;
     },
   ): Promise<void> {
-    const resetLink = `${this.frontendUrl}/reset-password?token=${data.resetToken}`;
+    const resetLink = buildFrontendUrl('/auth/reset-password', {
+      token: data.resetToken,
+    });
 
     await this.sendEmail(
       [to],
@@ -149,7 +170,14 @@ export class EmailService {
       orgCode: string;
     },
   ): Promise<void> {
-    await this.sendEmail([to], 'Welcome to eBoard!', welcomeTemplate(data));
+    await this.sendEmail(
+      [to],
+      'Welcome to eBoard!',
+      welcomeTemplate({
+        ...data,
+        loginLink: buildFrontendUrl('/auth/signin'),
+      }),
+    );
   }
   //passwordchange
   async sendPasswordChanged(
@@ -185,6 +213,7 @@ export class EmailService {
           orgName: data.orgName,
           adminName: data.adminName,
           adminEmail: data.adminEmail,
+          reviewLink: buildFrontendUrl('/super-admin/organisations'),
         }),
       );
     }
@@ -202,7 +231,10 @@ export class EmailService {
     await this.sendEmail(
       [to],
       `Organisation Registration Update: ${data.orgName}`,
-      orgApprovedTemplate(data),
+      orgApprovedTemplate({
+        ...data,
+        loginLink: buildFrontendUrl('/auth/signin'),
+      }),
     );
   }
   //rejection mail
@@ -229,6 +261,7 @@ export class EmailService {
       email: string;
       tempPassword: string;
       orgName: string;
+      orgCode: string;
     },
   ): Promise<void> {
     await this.sendEmail(
@@ -236,7 +269,7 @@ export class EmailService {
       'Welcome to eBoard - Your Account is ready',
       userOnboardingTemplate({
         ...data,
-        loginLink: `${this.frontendUrl}/login`,
+        loginLink: buildFrontendUrl('/auth/signin'),
       }),
     );
   }
@@ -253,6 +286,7 @@ export class EmailService {
       organizer: string;
       meetingLink?: string;
       rsvpLink: string;
+      checkInCode?: string;
     },
   ): Promise<void> {
     for (const recipient of to) {
@@ -267,7 +301,8 @@ export class EmailService {
           location: data.location,
           organizer: data.organizer,
           meetingLink: data.meetingLink,
-          rsvpLink: `${this.frontendUrl}/meeting/${data.rsvpLink}/rsvp`,
+          rsvpLink: buildFrontendUrl(`/meetings/${data.rsvpLink}/rsvp`),
+          checkInCode: data.checkInCode,
         }),
       );
     }
@@ -335,7 +370,9 @@ export class EmailService {
           reviewerName: recipient.name || recipient.email,
           meetingTitle: data.meetingTitle,
           recorderName: data.recorderName,
-          reviewLink: `${this.frontendUrl}/minutes/${data.minutesId}/review`,
+          reviewLink: buildFrontendUrl(
+            `/minutes/${data.minutesId}/review`,
+          ),
         }),
       );
     }
@@ -357,7 +394,7 @@ export class EmailService {
           recipientName: recipient.name || recipient.email,
           meetingTitle: data.meetingTitle,
           date: data.date,
-          viewLink: `${this.frontendUrl}/minutes/${data.minutesId}`,
+          viewLink: buildFrontendUrl(`/minutes/${data.minutesId}`),
         }),
       );
     }
@@ -382,7 +419,7 @@ export class EmailService {
           meetingTitle: data.meetingTitle,
           date: data.date,
           agendaItems: data.agendaItems,
-          viewLink: `${this.frontendUrl}/agendas/${data.agendaId}`,
+          viewLink: buildFrontendUrl(`/agendas/${data.agendaId}`),
         }),
       );
     }

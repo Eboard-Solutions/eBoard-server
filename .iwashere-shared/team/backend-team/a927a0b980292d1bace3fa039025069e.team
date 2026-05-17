@@ -1,0 +1,10 @@
+{
+  "id": "f418110a5b40761d9c9ee57b73d13336",
+  "message": "I have finished writing the invalidators in all the service files, but I realize that my invalidator helper functions can mass invalidate if i use the baseKey, I will update the cacheKeys class to include the baseKey so that I will be callling the invalidate function with the basekey to mass invalidate",
+  "author": "Murchoid",
+  "created_at": "2026-05-05T15:18:40.989876268+03:00",
+  "tags": [
+    "feature",
+    "refactor"
+  ]
+}

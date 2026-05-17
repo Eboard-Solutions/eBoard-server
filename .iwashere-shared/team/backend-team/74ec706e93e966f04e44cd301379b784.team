@@ -1,0 +1,9 @@
+{
+  "id": "1fe3e785d1e731dffcc0565740001eb0",
+  "message": "After a lot of deliberation between whether to use nestjs default keys for caching and how it would servce during invalidation, I decided to go with a custom decorator and implementing our own interceptor, this way we have full control of caching, this is very many layers deep, but its essential if we are going to be in full controll of the cached keys. Next I will now embed the decorator in every module and finally work on the invalidation, figuring out the caching was the main thing, invalidating is relatively easy with the design being sound",
+  "author": "Murchoid",
+  "created_at": "2026-05-04T15:33:43.246614084+03:00",
+  "tags": [
+    "refactor"
+  ]
+}

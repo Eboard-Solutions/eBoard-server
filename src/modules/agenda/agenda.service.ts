@@ -2,19 +2,22 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
-  ForbiddenException, HttpStatus,
+  ForbiddenException,
+  HttpStatus,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, FindOptionsWhere, Repository } from 'typeorm';
 import { Agenda, AgendaItem } from './entities';
 import { Meeting } from '../meetings/entities/meeting.entity';
-import { eAGENDA_STATUS } from 'src/common/enums/meeting.enum';
+import { eAGENDA_STATUS } from '../../common/enums/meeting.enum';
 import {
   CreateAgendaDto,
   UpdateAgendaDto,
   CreateAgendaItemDto,
   UpdateAgendaItemDto,
   ReorderItemsDto,
+  AgendaResponseDto,
+  AgendaListResponseDto,
 } from './dto';
 import { EmailService } from '../email/email.service';
 import { ResponseObject } from '../../common/api-response.model';
@@ -22,6 +25,10 @@ import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { NotificationCategory } from '../../common/enums/notification-category.enum';
 import { NotificationPriority } from '../../common/enums/notification-priority.enum';
 import { NotificationsService } from '../notifications/notifications.service';
+import { plainToInstance } from 'class-transformer';
+import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
+
 // import { eMEETING_STATUS } from 'src/common/enums/meeting.enum';
 
 @Injectable()
@@ -35,7 +42,8 @@ export class AgendaService {
     private meetingRepo: Repository<Meeting>,
     private readonly emailService: EmailService,
     private readonly notificationsService: NotificationsService,
-  ) {}
+    private cacheInvalidator: CacheInvalidators
+  ) { }
 
   // Create new agenda for a meeting
   async createAgenda(
@@ -75,15 +83,39 @@ export class AgendaService {
       agendaStatus: eAGENDA_STATUS.DRAFT,
     });
 
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
-      message: "Success",
-      data: await this.agendaRepo.save(agenda)
-    }) ;
+      message: 'Success',
+      data: await this.agendaRepo.save(agenda),
+    });
   }
 
   // Get agenda by ID
-  async findOne(organisationId: string, agendaId: string): Promise<Agenda> {
+  async findOne(organisationId: string, agendaId: string): Promise<AgendaResponseDto> {
+    const agenda = await this.agendaRepo.findOne({
+      where: { agendaId, organisationId },
+      relations: ['meeting', 'creator', 'items', 'items.presenter'],
+      order: {
+        items: { orderIndex: 'ASC' },
+      },
+    });
+
+    if (!agenda) {
+      throw new NotFoundException('Agenda not found');
+    }
+
+    return plainToInstance(AgendaResponseDto, agenda, {
+      excludeExtraneousValues: true,
+    });
+  }
+
+  // Get agenda entity by ID (for write operations)
+  private async findOneEntity(
+    organisationId: string,
+    agendaId: string,
+  ): Promise<Agenda> {
     const agenda = await this.agendaRepo.findOne({
       where: { agendaId, organisationId },
       relations: ['meeting', 'creator', 'items', 'items.presenter'],
@@ -103,7 +135,7 @@ export class AgendaService {
   async findByMeeting(
     organisationId: string,
     meetingId: string,
-  ): Promise<ResponseObject<Agenda>> {
+  ): Promise<ResponseObject<AgendaResponseDto>> {
     const agenda = await this.agendaRepo.findOne({
       where: { meetingId, organisationId },
       relations: ['meeting', 'creator', 'items', 'items.presenter'],
@@ -116,10 +148,14 @@ export class AgendaService {
       throw new NotFoundException('Agenda not found for this meeting');
     }
 
+    const agendaDto = plainToInstance(AgendaResponseDto, agenda, {
+      excludeExtraneousValues: true,
+    });
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success",
-      data: agenda
+      message: 'Success',
+      data: agendaDto,
     });
   }
 
@@ -129,9 +165,8 @@ export class AgendaService {
     query: string = '',
     agendaStatus?: eAGENDA_STATUS,
     page: number = 1,
-    limit: number = 10
-  ) {
-
+    limit: number = 10,
+  ): Promise<ResponseObject<AgendaListResponseDto[]>> {
     const skip = (page - 1) * limit;
 
     const queryBuilder = this.agendaRepo.createQueryBuilder('agenda');
@@ -168,18 +203,20 @@ export class AgendaService {
     }
 
     // Ordering and Pagination
-    queryBuilder
-      .orderBy('agenda.createdAt', 'DESC')
-      .take(limit)
-      .skip(skip);
+    queryBuilder.orderBy('agenda.createdAt', 'DESC').take(limit).skip(skip);
 
     const [agendas, total] = await queryBuilder.getManyAndCount();
     const totalPages = Math.ceil(total / limit);
 
+
+    const agendaDtos = plainToInstance(AgendaListResponseDto, agendas, {
+      excludeExtraneousValues: true,
+    })
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Agendas retrieved successfully',
-      data: agendas,
+      data: agendaDtos,
       pageInfo: {
         totalRecords: total,
         totalPages: totalPages,
@@ -196,7 +233,7 @@ export class AgendaService {
     userId: string,
     updateDto: UpdateAgendaDto,
   ): Promise<ResponseObject<Agenda>> {
-    const agenda = await this.findOne(organisationId, agendaId);
+    const agenda = await this.findOneEntity(organisationId, agendaId);
 
     // Cannot edit published agendas
     if (agenda.agendaStatus === eAGENDA_STATUS.PUBLISHED) {
@@ -205,11 +242,13 @@ export class AgendaService {
       );
     }
 
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaBaseKey)
+
     Object.assign(agenda, updateDto);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success",
-      data: await this.agendaRepo.save(agenda)
+      message: 'Success',
+      data: await this.agendaRepo.save(agenda),
     });
   }
 
@@ -219,7 +258,7 @@ export class AgendaService {
     agendaId: string,
     userId: string,
   ): Promise<ResponseObject<void>> {
-    const agenda = await this.findOne(organisationId, agendaId);
+    const agenda = await this.findOneEntity(organisationId, agendaId);
 
     // Only creator or admin can delete
     if (agenda.createdBy !== userId) {
@@ -239,18 +278,20 @@ export class AgendaService {
 
     await this.agendaRepo.delete(agendaId);
 
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success"
-    })
+      message: 'Success',
+    });
   }
 
   // Publish agenda (make it available to attendees)
   async publishAgenda(
     user: RequestWithUser,
-    agendaId: string
+    agendaId: string,
   ): Promise<ResponseObject<Agenda>> {
-    const agenda = await this.findOne(user.organisationId, agendaId);
+    const agenda = await this.findOneEntity(user.organisationId, agendaId);
 
     if (agenda.agendaStatus !== eAGENDA_STATUS.DRAFT) {
       throw new BadRequestException('Only draft agendas can be published');
@@ -301,10 +342,12 @@ export class AgendaService {
       }
     }
 
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
-      message: "Success",
-      data: await this.agendaRepo.save(agenda)
+      message: 'Success',
+      data: await this.agendaRepo.save(agenda),
     });
   }
 
@@ -327,10 +370,14 @@ export class AgendaService {
       agendaId,
     });
 
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
+
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
-      message: "Success",
-      data: await this.agendaItemRepo.save(item)
+      message: 'Success',
+      data: await this.agendaItemRepo.save(item),
     });
   }
 
@@ -356,11 +403,16 @@ export class AgendaService {
       throw new NotFoundException('Agenda item not found');
     }
 
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
+
+
     Object.assign(item, updateItemDto);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success",
-      data: await this.agendaItemRepo.save(item)
+      message: 'Success',
+      data: await this.agendaItemRepo.save(item),
     });
   }
 
@@ -382,10 +434,15 @@ export class AgendaService {
     if (result.affected === 0) {
       throw new NotFoundException('Agenda item not found');
     }
+
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success"
-    })
+      message: 'Success',
+    });
   }
 
   // Reorder agenda items
@@ -409,11 +466,15 @@ export class AgendaService {
       ),
     );
 
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
+    
     await Promise.all(promises);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success"
-    })
+      message: 'Success',
+    });
   }
 
   // Start agenda item (during meeting)
@@ -439,10 +500,15 @@ export class AgendaService {
     }
 
     item.startedAt = new Date();
+
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
+    
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
-      message: "Success",
-      data: await this.agendaItemRepo.save(item)
+      message: 'Success',
+      data: await this.agendaItemRepo.save(item),
     });
   }
 
@@ -465,10 +531,16 @@ export class AgendaService {
     }
 
     item.completedAt = new Date();
+
+
+    await this.cacheInvalidator.invalidate(CacheKeys.agendas)
+    await this.cacheInvalidator.invalidate(CacheKeys.agendaByMeeting(agendaId))
+    await this.cacheInvalidator.invalidate(CacheKeys.agenda(agendaId))
+    
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success",
-      data: await this.agendaItemRepo.save(item)
+      message: 'Success',
+      data: await this.agendaItemRepo.save(item),
     });
   }
 
@@ -476,13 +548,15 @@ export class AgendaService {
   async getAgendaStats(
     organisationId: string,
     agendaId: string,
-  ): Promise<ResponseObject<{
-    totalItems: number;
-    totalDuration: number;
-    completedItems: number;
-    inProgressItems: number;
-    pendingItems: number;
-  }>> {
+  ): Promise<
+    ResponseObject<{
+      totalItems: number;
+      totalDuration: number;
+      completedItems: number;
+      inProgressItems: number;
+      pendingItems: number;
+    }>
+  > {
     const agenda = await this.findOne(organisationId, agendaId);
 
     const totalItems = agenda.items.length;
@@ -500,14 +574,14 @@ export class AgendaService {
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "Success",
+      message: 'Success',
       data: {
         totalItems,
         totalDuration,
         completedItems,
         inProgressItems,
         pendingItems,
-      }
+      },
     });
   }
 }

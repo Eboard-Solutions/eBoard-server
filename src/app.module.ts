@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { DatabaseModule } from './config/database/database.module';
 import { OrganisationsModule } from './modules/organisations/organisations.module';
@@ -21,12 +21,18 @@ import { PollModule } from './modules/polls/poll.module';
 import { SettingModule } from './modules/settings/setting.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 
-import { KeepAliveModule } from './common/utils/keep-alive.module';
+// import { KeepAliveModule } from './common/utils/keep-alive.module';
 import { DatabaseService } from './config/database/database.service';
 import { MinutesModule } from './modules/minutes/minutes.module';
 import { AgendaModule } from './modules/agenda/agenda.module';
 import { EmailModule } from './modules/email/email.module';
 import { OverviewModule } from './modules/overview/overiew.module';
+import { LogsModule } from './modules/logs/logs.module';
+import { AppService } from './app.service';
+import { HealthModule } from './modules/health/health.module';
+import { CacheModule } from '@nestjs/cache-manager'
+import { CalenderModule } from './modules/calender/calender.module';
+import  KeyvRedis  from '@keyv/redis'
 
 @Module({
   imports: [
@@ -53,6 +59,18 @@ import { OverviewModule } from './modules/overview/overiew.module';
       },
     ]),
     ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
+    DatabaseModule,
+    CacheModule.registerAsync({
+      isGlobal: true,
+      imports: [ConfigModule],
+      useFactory: async(configService: ConfigService) => ({
+        ttl: 60 * 1000,
+        stores: [
+          new KeyvRedis(configService.getOrThrow("REDIS_URL")),
+        ],
+      }),
+      inject: [ConfigService]
+    }),
     AuthModule,
     UsersModule,
     NotificationsModule,
@@ -63,15 +81,18 @@ import { OverviewModule } from './modules/overview/overiew.module';
     DashboardModule,
     OverviewModule,
     SettingModule,
-    DatabaseModule,
     OrganisationsModule,
     MeetingsModule,
     CustomRolesModule,
     AdminModule,
-    KeepAliveModule,
+    // KeepAliveModule,
     MinutesModule,
     AgendaModule,
     EmailModule,
+    LogsModule,
+    HealthModule,
+    CalenderModule,
+    // AuditModule,
   ],
   controllers: [AdminController, AppController],
   providers: [
@@ -84,6 +105,7 @@ import { OverviewModule } from './modules/overview/overiew.module';
       useClass: RolesGuard,
     },
     DatabaseService,
+    AppService,
   ],
 })
 export class AppModule {}

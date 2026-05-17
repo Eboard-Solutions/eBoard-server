@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   HttpStatus,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -12,6 +13,8 @@ import { Notification } from './entities/notification.entity';
 import { NotificationsGateway } from './notifications.gateway';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';
+import { CacheInvalidators } from '../../common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class NotificationsService {
@@ -19,6 +22,7 @@ export class NotificationsService {
     @InjectRepository(Notification)
     private readonly notificationRepository: Repository<Notification>,
     private readonly notificationsGateway: NotificationsGateway,
+    private cacheInvalidator: CacheInvalidators
   ) {}
 
   async findAll(
@@ -27,6 +31,8 @@ export class NotificationsService {
     category: string = 'All',
     page: number = 1,
   ) {
+    console.log("In service")
+
     const limit = 10;
     const skip = (page - 1) * limit;
 
@@ -103,6 +109,8 @@ export class NotificationsService {
       this.notificationsGateway.sendToOne(dto.recipientId, saved);
     }
 
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
       message: 'Notification saved successfully',
@@ -147,8 +155,13 @@ export class NotificationsService {
     const notification = await this.notificationRepository.preload({
       id: id,
       ...updateNotificationDto,
-      organisationId: user.organisationId ? user.organisationId : existing.organisationId,
+      organisationId: user.organisationId
+        ? user.organisationId
+        : existing.organisationId,
     });
+
+
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey)
 
     if (!notification) {
       throw new BadRequestException('Failed to update notification');
@@ -168,9 +181,32 @@ export class NotificationsService {
       { isRead: true },
     );
 
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey)
+
     return new ResponseObject({
       statusCode: 200,
       message: 'Notifications marked as read',
+    });
+  }
+
+  async markAllRead(user: RequestWithUser) {
+    const where: Record<string, unknown> = {
+      recipientId: user.userId,
+      isRead: false,
+    };
+
+    if (user.organisationId) {
+      where.organisationId = user.organisationId;
+    }
+
+    const updateResult = await this.notificationRepository.update(where, { isRead: true });
+
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey);
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'All notifications marked as read',
+      data: { affected: updateResult.affected ?? 0 },
     });
   }
 
@@ -203,10 +239,13 @@ export class NotificationsService {
         'No notifications found with the provided IDs',
       );
     }
-
+    
+    
     const deletedItems = await this.notificationRepository.remove(
       notificationsToRemove,
     );
+    
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -220,6 +259,8 @@ export class NotificationsService {
       organisationId: user.organisationId,
       recipientId: user.userId,
     });
+
+    await this.cacheInvalidator.invalidate(CacheKeys.notificationBaseKey)
 
     return new ResponseObject({
       statusCode: 200,

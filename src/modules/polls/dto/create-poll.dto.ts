@@ -14,7 +14,7 @@ import {
   ArrayMinSize,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { PollStatus } from 'src/common/enums/poll-status.enum';
+import { PollStatus } from '../../../common/enums/poll-status.enum';
 import { PollOption } from '../models/poll-option.model';
 
 export class CreatePollDto {

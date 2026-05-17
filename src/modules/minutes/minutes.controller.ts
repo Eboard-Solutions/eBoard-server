@@ -7,7 +7,9 @@ import {
   Param,
   Delete,
   Query,
-  ParseUUIDPipe, HttpStatus,
+  ParseUUIDPipe,
+  HttpStatus,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { MinutesService } from './minutes.service';
@@ -19,17 +21,24 @@ import {
   // SubmitForReviewDto,
   ApproveMinutesDto,
 } from './dto/index';
-import { GetUser, RequestWithUser } from '../auth/decorators/get-user.decorator';
+import {
+  GetUser,
+  RequestWithUser,
+} from '../auth/decorators/get-user.decorator';
 import { UseGuards } from '@nestjs/common';
 import { RolesGuard } from '../auth/guards';
-import { eMINUTES_STATUS } from 'src/common/enums/meeting.enum';
+import { eMINUTES_STATUS } from '../../common/enums/meeting.enum';
 import { Roles } from '../auth/decorators/roles.decorator';
-import { eROLE } from 'src/common/enums/role.enums';
+import { eROLE } from '../../common/enums/role.enums';
 import { Public } from '../auth/decorators/public.decorator';
 import { ResponseObject } from '../../common/api-response.model';
+import { CacheInterceptor } from '@nestjs/cache-manager';
+import { Cached } from '../../common/helper/cache/cache.decorator';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 @ApiBearerAuth('access-token')
 @UseGuards(RolesGuard)
+@UseInterceptors(CacheInterceptor)
 @Controller('minutes')
 export class MinutesController {
   constructor(private readonly minutesService: MinutesService) {}
@@ -49,6 +58,7 @@ export class MinutesController {
   }
 
   @Get()
+  @Cached(CacheKeys.minutes)
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   async findAll(
     @GetUser() user: RequestWithUser,
@@ -57,16 +67,11 @@ export class MinutesController {
     @Query('query') query?: string,
     @Query('status') status?: eMINUTES_STATUS,
   ) {
-    return await this.minutesService.findAll(
-      user,
-      limit,
-      query,
-      status,
-      page,
-    );
+    return await this.minutesService.findAll(user, limit, query, status, page);
   }
 
   @Get('meeting/:meetingId')
+  @Cached(CacheKeys.minuteByMeeting(':meetingId'))
   @Public() // Allow public access to minutes by meeting ID (for now, can be changed later based on requirements)
   @ApiOperation({ summary: 'Get minutes by meeting ID' })
   async findByMeeting(
@@ -77,6 +82,7 @@ export class MinutesController {
   }
 
   @Get(':minutesId')
+  @Cached(CacheKeys.minute(':minutesId'))
   @Public() // Allow public access to minutes by ID (for now, can be changed later based on requirements)
   @ApiOperation({ summary: 'Get minutes by ID' })
   async findOne(
@@ -84,9 +90,9 @@ export class MinutesController {
     @Param('minutesId', ParseUUIDPipe) minutesId: string,
   ) {
     return new ResponseObject({
-      statusCode:HttpStatus.OK,
-      message: "success",
-      data: await this.minutesService.findOne(organisationId, minutesId)
+      statusCode: HttpStatus.OK,
+      message: 'success',
+      data: await this.minutesService.findOne(organisationId, minutesId),
     });
   }
 

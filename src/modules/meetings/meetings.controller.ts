@@ -8,22 +8,26 @@ import {
   Delete,
   Query,
   ParseUUIDPipe,
-  UseGuards, HttpStatus,
+  UseGuards,
+  HttpStatus,
 } from '@nestjs/common';
 import { MeetingsService } from './meetings.service';
 import { CreateMeetingDto } from './dto/create-meeting.dto';
 import { UpdateMeetingDto } from './dto/update-meeting.dto';
-import { GetUser, RequestWithUser } from '../auth/decorators/get-user.decorator';
+import {
+  GetUser,
+  RequestWithUser,
+} from '../auth/decorators/get-user.decorator';
 import { ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
-import { Public } from '../auth/decorators/public.decorator';
 import { AddAttendeeDto, RsvpDto } from './dto';
 import { MeetingAttendeeService } from './meetingAttendee.service';
-import { eROLE } from 'src/common/enums/role.enums';
+import { eROLE } from '../../common/enums/role.enums';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards';
 import { ResponseObject } from '../../common/api-response.model';
 
 @ApiBearerAuth('access-token')
+
 @Controller('meetings')
 export class MeetingsController {
   constructor(
@@ -49,7 +53,6 @@ export class MeetingsController {
     eROLE.SECRETARY,
     eROLE.ORG_ADMIN,
     eROLE.BOARD_MEMBER,
-    eROLE.SUPER_ADMIN,
   )
   @Get()
   async findAll(
@@ -62,7 +65,7 @@ export class MeetingsController {
       organisationId,
       page,
       limit,
-      query
+      query,
     );
   }
 
@@ -71,7 +74,6 @@ export class MeetingsController {
     eROLE.SECRETARY,
     eROLE.ORG_ADMIN,
     eROLE.BOARD_MEMBER,
-    eROLE.SUPER_ADMIN,
   )
   @Get('my-meetings')
   async getMeetings(
@@ -90,7 +92,6 @@ export class MeetingsController {
     eROLE.SECRETARY,
     eROLE.ORG_ADMIN,
     eROLE.BOARD_MEMBER,
-    eROLE.SUPER_ADMIN,
   )
   @Get(':meetingId')
   async findOne(
@@ -99,14 +100,19 @@ export class MeetingsController {
   ) {
     return new ResponseObject({
       statusCode: HttpStatus.OK,
-      message: "success",
-      data: await this.meetingsService.findOneMeeting(organisationId, meetingId)
+      message: 'success',
+      data: await this.meetingsService.findOneMeeting(
+        organisationId,
+        meetingId,
+      ),
     });
   }
 
-  //cancel meeting
-  @Public() //for testing purposes, should be protected in production
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  // FIX: removed @Public() — when @Public() is present, AtGuard skips JWT
+  // verification entirely, so request.user is never set. RolesGuard then
+  // tries to read user.role and finds undefined → 403 Forbidden.
+  // These routes must be authenticated so @GetUser() works correctly.
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Post(':meetingId/cancel')
   async cancelMeeting(
     @Param('meetingId') meetingId: string,
@@ -115,8 +121,7 @@ export class MeetingsController {
     return await this.meetingsService.cancelMeeting(organisationId, meetingId);
   }
 
-  //start meeting
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Post(':meetingId/start')
   async startMeeting(
     @Param('meetingId') meetingId: string,
@@ -125,8 +130,7 @@ export class MeetingsController {
     return await this.meetingsService.startMeeting(organisationId, meetingId);
   }
 
-  //complete meeting
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Post(':meetingId/complete')
   async completeMeeting(
     @Param('meetingId') meetingId: string,
@@ -138,8 +142,8 @@ export class MeetingsController {
     );
   }
 
-  @Public() //for testing purposes, should be protected in production
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  // FIX: removed @Public() — update now requires a valid JWT
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Patch(':meetingId')
   async update(
     @Param('meetingId') meetingId: string,
@@ -155,8 +159,8 @@ export class MeetingsController {
     );
   }
 
-  @Public() //for testing purposes, should be protected in production
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  // FIX: removed @Public() — delete now requires a valid JWT
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Delete(':meetingId')
   async remove(
     @GetUser('organisationId') organisationId: string,
@@ -165,7 +169,7 @@ export class MeetingsController {
     return await this.meetingsService.deleteMeeting(organisationId, meetingId);
   }
 
-  //====== ATTENDEE ENDPOINTS =====
+  // ── Attendee endpoints ──────────────────────────────────────────────────
 
   @UseGuards(RolesGuard)
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
@@ -185,7 +189,7 @@ export class MeetingsController {
 
   @Get(':meetingId/attendees')
   @UseGuards(RolesGuard)
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
   async getAttendees(
     @GetUser('organisationId') organisationId: string,
     @Param('meetingId', ParseUUIDPipe) meetingId: string,
@@ -209,7 +213,7 @@ export class MeetingsController {
     );
   }
 
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
   @Patch(':meetingId/rsvp')
   async UpdateRSVP(
     @GetUser('organisationId') organisationId: string,
@@ -225,7 +229,7 @@ export class MeetingsController {
     );
   }
 
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
+  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
   @Delete(':meetingId/attendees/:userId')
   @ApiOperation({ summary: 'Remove attendee from meeting' })
   async removeAttendee(

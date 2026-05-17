@@ -5,9 +5,9 @@ import {
   // eMEETING_SESSION_STATUS,
   eMEETING_STATUS,
   eMEETING_TYPE,
-} from 'src/common/enums/meeting.enum';
-import { Organisation } from 'src/modules/organisations/entities/organisation.entity';
-import { User } from 'src/modules/users/entities/user.entity';
+} from '../../../common/enums/meeting.enum';
+import { Organisation } from '../../organisations/entities/organisation.entity';
+import { User } from '../../users/entities/user.entity';
 import {
   Column,
   Entity,

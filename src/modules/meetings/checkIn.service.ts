@@ -5,12 +5,12 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Meeting, MeetingAttendees } from './entities/index';
-import { Repository } from 'typeorm/repository/Repository.js';
+import { Repository } from 'typeorm';
 import {
   eATTENDANCE_STATUS,
   eMEETING_STATUS,
   eCHECK_IN_METHOD,
-} from 'src/common/enums/meeting.enum';
+} from '../../common/enums/meeting.enum';
 import { CheckInDto } from './dto/index';
 
 @Injectable()

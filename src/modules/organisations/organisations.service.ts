@@ -1,31 +1,35 @@
 import {
   BadRequestException,
   ForbiddenException,
+  HttpCode,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-// import { UpdateOrganisationDto } from './dto/update-organisation.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
 import { Organisation } from './entities/organisation.entity';
 import { User } from '../users/entities/user.entity';
 import { RegisterOrganisationDto } from './dto/register-organisation.dto';
-import { OrgStatus, UserStatus } from 'src/common/enums/status.enum';
-import { eROLE } from 'src/common/enums/role.enums';
+import { OrgStatus, UserStatus } from '../../common/enums/status.enum';
+import { eROLE } from '../../common/enums/role.enums';
 import { ApproveOrganisationDto } from './dto/approve-organisation.dto';
 import { UpdateOrganisationDto } from './dto/update-organisation.dto';
 import { EmailService } from '../email/email.service';
+import { plainToInstance } from 'class-transformer';
+import { OrganisationResponseDto, OrganisationListResponseDto } from './dto/organisation-response.dto';
+import { ResponseObject } from '../../common/api-response.model';
+import { CacheInvalidators } from '../../common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 function generateOrgCode(): string {
   const characters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
   const codeLength = 8;
   let orgCode = '';
-
   for (let i = 0; i < codeLength; i++) {
     const randomIndex = Math.floor(Math.random() * characters.length);
     orgCode += characters[randomIndex];
   }
-
   return orgCode;
 }
 
@@ -38,18 +42,18 @@ export class OrganisationsService {
     private readonly userRepo: Repository<User>,
     private readonly emailService: EmailService,
     private dataSource: DataSource,
-  ) {}
+    private cacheInvalidator: CacheInvalidators
+  ) { }
 
-  //register organisation
+  // ── Register organisation ──────────────────────────────────────────────────
   async registerOrganisation(
     userId: string,
     dto: RegisterOrganisationDto,
   ): Promise<{ message: string; organisationId: string }> {
-    //validate userId parameter
     if (!userId) {
       throw new BadRequestException('User ID is required');
     }
-    //verify user is an orgAdmin with no organisation yet
+
     const user = await this.userRepo.findOne({
       where: { userId },
       select: [
@@ -59,6 +63,7 @@ export class OrganisationsService {
         'organisationId',
         'status',
         'firstName',
+        'lastName',
       ],
     });
 
@@ -67,27 +72,25 @@ export class OrganisationsService {
     }
 
     if (user.role !== eROLE.ORG_ADMIN) {
-      throw new NotFoundException(
+      throw new BadRequestException(
         'Only organisation admins can register an organisation',
       );
     }
 
     if (user.organisationId) {
-      throw new NotFoundException(
+      throw new BadRequestException(
         'You are already associated with an organisation',
       );
     }
 
-    //check if org name or email already exists
     const existsOrg = await this.orgRepo.findOne({
       where: { organisationName: dto.organisationName },
     });
 
     if (existsOrg) {
-      throw new NotFoundException('Organisation name already exists');
+      throw new BadRequestException('Organisation name already exists');
     }
 
-    //create pending organisation
     const newOrganisation = this.orgRepo.create({
       organisationName: dto.organisationName,
       description: dto.description,
@@ -96,13 +99,13 @@ export class OrganisationsService {
       phoneNumber: dto.phoneNumber,
       websiteUrl: dto.websiteUrl,
       logoUrl: dto.logoUrl,
-      orgCode: null, //to be generated upon approval
+      orgCode: null,
       status: OrgStatus.PENDING,
     });
 
     const savedOrg = await this.orgRepo.save(newOrganisation);
 
-    //link user to organisation
+    // Link user to the new organisation
     await this.userRepo.update(
       { userId },
       {
@@ -115,15 +118,15 @@ export class OrganisationsService {
       `Organisation registered: ${dto.organisationName} by ${user.email} (status: PENDING)`,
     );
 
-    //TODO: send notification to superadmins for approval
-    const superAdmin = await this.userRepo.find({
+    // Notify super admins
+    const superAdmins = await this.userRepo.find({
       where: { role: eROLE.SUPER_ADMIN, status: UserStatus.ACTIVE },
       select: ['email', 'firstName'],
     });
 
     this.emailService
       .sendOrgPendingApproval(
-        superAdmin.map((sa) => ({ email: sa.email, name: sa.firstName })),
+        superAdmins.map((sa) => ({ email: sa.email, name: sa.firstName })),
         {
           orgName: dto.organisationName,
           adminName: `${user.firstName} ${user.lastName}`,
@@ -134,9 +137,8 @@ export class OrganisationsService {
         console.error('Failed to send org pending approval email:', err),
       );
 
-    console.log(
-      `Notification: New organisation registration pending approval: ${dto.organisationName}`,
-    );
+      await this.cacheInvalidator.invalidate(CacheKeys.organisationBaseKey)
+
 
     return {
       message: 'Organization registered successfully. Awaiting admin approval.',
@@ -144,24 +146,20 @@ export class OrganisationsService {
     };
   }
 
-  //approve organisation
+  // ── Approve / Reject organisation ─────────────────────────────────────────
   async approveOrganisation(
     superAdminId: string,
     organisationId: string,
     dto: ApproveOrganisationDto,
   ): Promise<{ message: string; orgCode?: string }> {
-    //verify superadmin
     const superAdmin = await this.userRepo.findOne({
       where: { userId: superAdminId, role: eROLE.SUPER_ADMIN },
     });
 
     if (!superAdmin) {
-      throw new ForbiddenException(
-        'Only super admins can approve organisations',
-      );
+      throw new ForbiddenException('Only super admins can approve organisations');
     }
 
-    //fetch organisation
     const organisation = await this.orgRepo.findOne({
       where: { organisationId },
       relations: ['users'],
@@ -177,7 +175,6 @@ export class OrganisationsService {
       );
     }
 
-    //validate rejection reason
     if (dto.status === OrgStatus.REJECTED && !dto.rejectionReason) {
       throw new BadRequestException('Rejection reason is required');
     }
@@ -185,10 +182,8 @@ export class OrganisationsService {
     let orgCode: string | null = null;
 
     if (dto.status === OrgStatus.APPROVED) {
-      //generate unique org code
       orgCode = generateOrgCode();
 
-      //update organisation
       await this.orgRepo.update(organisationId, {
         status: OrgStatus.APPROVED,
         orgCode,
@@ -196,28 +191,16 @@ export class OrganisationsService {
         approvedAt: new Date(),
       });
 
-      //activate all org admins
       await this.userRepo.update(
-        {
-          organisationId,
-          role: eROLE.ORG_ADMIN,
-        },
-        {
-          status: UserStatus.ACTIVE,
-        },
+        { organisationId, role: eROLE.ORG_ADMIN },
+        { status: UserStatus.ACTIVE },
       );
 
-      console.log(
-        `Organisation approved: ${organisation.organisationName} (OrgCode: ${orgCode}) by ${superAdmin.email}`,
-      );
-
-      //send approval email to org admin
       const orgAdmins = organisation.users.filter(
         (u) => u.role === eROLE.ORG_ADMIN,
       );
 
       for (const admin of orgAdmins) {
-        //TODO: send Approval email
         this.emailService
           .sendOrgApproved(
             { email: admin.email, name: admin.firstName },
@@ -230,15 +213,12 @@ export class OrganisationsService {
           .catch((err) =>
             console.error('Failed to send org approved email:', err),
           );
-
-        console.log(
-          `Email sent to ${admin.email}: Your organisation "${organisation.organisationName}" has been approved. Your organisation code is ${orgCode}.`,
-        );
       }
+
+      await this.cacheInvalidator.invalidate(CacheKeys.organisationBaseKey)
 
       return { message: 'Organisation approved successfully', orgCode };
     } else {
-      //reject organisation
       await this.orgRepo.update(organisationId, {
         status: OrgStatus.REJECTED,
         rejectionReason: dto.rejectionReason,
@@ -246,11 +226,6 @@ export class OrganisationsService {
         approvedAt: new Date(),
       });
 
-      console.log(
-        `Organisation rejected: ${organisation.organisationName} by ${superAdmin.email}. Reason: ${dto.rejectionReason}`,
-      );
-
-      //send rejection email to org admin
       const orgAdmins = organisation.users.filter(
         (u) => u.role === eROLE.ORG_ADMIN,
       );
@@ -268,88 +243,129 @@ export class OrganisationsService {
           .catch((err) =>
             console.error('Failed to send org rejected email:', err),
           );
-
-        //TODO: rm console in prod
-        console.log(
-          `Email sent to ${admin.email}: Your organisation "${organisation.organisationName}" has been rejected. Reason: ${dto.rejectionReason}.`,
-        );
       }
 
       return { message: 'Organisation rejected successfully' };
     }
   }
 
-  //get pending organisations
-  async getPendingOrganisations(): Promise<Organisation[]> {
-    return this.orgRepo.find({
+  // ── Get pending organisations ──────────────────────────────────────────────
+  async getPendingOrganisations(): Promise<ResponseObject<OrganisationListResponseDto[]>> {
+    const orgs = await this.orgRepo.find({
       where: { status: OrgStatus.PENDING },
       relations: ['users'],
-      select: [
-        'organisationId',
-        'organisationName',
-        'description',
-        'address',
-        'OrgEmail',
-        'phoneNumber',
-        'websiteUrl',
-        'createdAt',
-      ],
       order: { createdAt: 'DESC' },
+    });
+
+    const orgDtos = plainToInstance(OrganisationListResponseDto, orgs, {
+      excludeExtraneousValues: true,
+    });
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Pending organisations retrieved successfully',
+      data: orgDtos,
     });
   }
 
-  //get organisation by id
-  async getOrganisation(
-    organisationId: string,
-    userId: string,
-  ): Promise<Organisation> {
+  // ── Get organisation by ID ─────────────────────────────────────────────────
+  // FIX: Query by organisationId only — do NOT filter by users relation.
+  // The old query `where: { organisationId, users: { userId } }` caused TypeORM
+  // to INNER JOIN users and return null whenever the join produced no rows,
+  // even though the org existed. The caller (controller) already enforces
+  // ownership, so filtering here is both wrong and redundant.
+  async getOrganisation(organisationId: string): Promise<ResponseObject<OrganisationResponseDto>> {
     const org = await this.orgRepo.findOne({
-      where: { organisationId, users: { userId } },
+      where: { organisationId },
       relations: ['users'],
     });
 
     if (!org) throw new NotFoundException('Organisation not found');
 
-    return org;
+    const orgDtos = plainToInstance(OrganisationResponseDto, org, {
+      excludeExtraneousValues: true,
+    });
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'organisation retrieved successfully',
+      data: orgDtos,
+    })
   }
 
-  //get all organisations
-  async findAll(): Promise<Organisation[]> {
-    return this.orgRepo.find();
+  // ── Get all organisations ──────────────────────────────────────────────────
+  async findAll(
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<ResponseObject<OrganisationListResponseDto[]>> {
+    const skip = (page - 1) * limit;
+
+    const [orgs, total] = await this.orgRepo.findAndCount({
+      relations: ['users'],
+      take: limit,
+      skip: skip,
+      order: { createdAt: 'DESC' },
+    });
+
+    const totalPages = Math.ceil(total / limit);
+
+    const orgDtos = plainToInstance(OrganisationListResponseDto, orgs, {
+      excludeExtraneousValues: true,
+    });
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Organisations retrieved successfully',
+      data: orgDtos,
+      pageInfo: {
+        totalRecords: total,
+        totalPages,
+        currentPage: page,
+        isLast: page >= totalPages,
+      },
+    });
   }
 
-  //update organisation
+  // ── Update organisation ────────────────────────────────────────────────────
+  // FIX: Same bug as getOrganisation — removed `users: { userId }` from where.
   async updateOrganisation(
     organisationId: string,
-    userId: string,
     updateDto: UpdateOrganisationDto,
-  ): Promise<Organisation> {
+  ): Promise<OrganisationResponseDto> {
     const org = await this.orgRepo.findOne({
-      where: { organisationId, users: { userId } },
+      where: { organisationId },
+      relations: ['users'],
     });
 
     if (!org) throw new NotFoundException('Organisation not found');
 
-    //check if there are any fields to update
     const fieldsToUpdate = Object.keys(updateDto).filter(
       (key) => updateDto[key] !== undefined,
     );
 
-    if (fieldsToUpdate.length === 0)
+    if (fieldsToUpdate.length === 0) {
       throw new BadRequestException('No fields provided for update');
+    }
 
     await this.orgRepo.update(organisationId, updateDto);
 
     const updatedOrg = await this.orgRepo.findOne({
       where: { organisationId },
+      relations: ['users'],
     });
 
-    if (!updatedOrg)
+    if (!updatedOrg) {
       throw new NotFoundException('Organisation not found after update');
+    }
 
-    return updatedOrg;
+    await this.cacheInvalidator.invalidate(CacheKeys.organisationBaseKey)
+
+    return plainToInstance(OrganisationResponseDto, updatedOrg, {
+      excludeExtraneousValues: true,
+    });
   }
-  //delete database with queryrunner
+
+  // ── Delete organisation ────────────────────────────────────────────────────
   async deleteOrganisation(organisationId: string): Promise<void> {
     const org = await this.orgRepo.findOneBy({ organisationId });
 
@@ -357,31 +373,26 @@ export class OrganisationsService {
       throw new NotFoundException('Organisation not found');
     }
 
-    const queryrunner = this.dataSource.createQueryRunner();
-    await queryrunner.connect();
-    await queryrunner.startTransaction();
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
     try {
-      //delete users associated with organisation
-      await queryrunner.manager.delete(User, {
-        organisationId: organisationId,
-      });
-
-      //delete organisation
-      await queryrunner.manager.delete(Organisation, {
-        organisationId: organisationId,
-      });
-
-      await queryrunner.commitTransaction();
+      await queryRunner.manager.delete(User, { organisationId });
+      await queryRunner.manager.delete(Organisation, { organisationId });
+      await queryRunner.commitTransaction();
       console.log(
         `Organisation ${org.organisationName} and its users have been deleted.`,
       );
+
+    await this.cacheInvalidator.invalidate(CacheKeys.organisationBaseKey)
+
     } catch (error) {
-      await queryrunner.rollbackTransaction();
+      await queryRunner.rollbackTransaction();
       console.error('Error deleting organisation:', error);
       throw new BadRequestException('Failed to delete organisation');
     } finally {
-      await queryrunner.release();
+      await queryRunner.release();
     }
   }
 }

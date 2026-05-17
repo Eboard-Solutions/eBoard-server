@@ -5,16 +5,16 @@ import {
   JoinColumn,
   ManyToOne,
   OneToMany,
-  OneToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { Exclude } from 'class-transformer';
 import { eROLE } from '../../../common/enums/role.enums';
 import { UserStatus } from '../../../common/enums/status.enum';
-import { Organisation } from 'src/modules/organisations/entities/organisation.entity';
-import { CustomRole } from 'src/modules/custom-roles/entities/custom-role.entity';
-import { Meeting } from 'src/modules/meetings/entities/meeting.entity';
-import { MeetingAttendees } from 'src/modules/meetings/entities/meeting-attendees.entity';
-import { Notification } from 'src/modules/notifications/entities/notification.entity';
+import { Organisation } from '../../organisations/entities/organisation.entity';
+import { CustomRole } from '../../custom-roles/entities/custom-role.entity';
+import { Meeting } from '../../meetings/entities/meeting.entity';
+import { MeetingAttendees } from '../../meetings/entities/meeting-attendees.entity';
+import { Notification } from '../../notifications/entities/notification.entity';
 
 @Entity('users')
 @Index(['email', 'organisationId'], { unique: true })
@@ -28,13 +28,15 @@ export class User {
   @Column()
   lastName: string;
 
-  @Column({ unique: true })
+  @Column()
   email: string;
 
   /** Nullable until user activates account via invite */
 
+  @Exclude()
   @Column({ nullable: true })
   password: string;
+
 
   @Column({ default: false })
   mustChangePassword: boolean;
@@ -100,14 +102,6 @@ export class User {
   })
   organisation: Organisation;
 
-  @OneToOne(() => Organisation, { nullable: true })
-  @JoinColumn({
-    name: 'organisationId',
-    referencedColumnName: 'organisationId',
-    foreignKeyConstraintName: 'fk_users_organisation_orgcode',
-  })
-  orgCode: Organisation | null;
-
   @OneToMany(() => Meeting, (meeting) => meeting.creator)
   meetings: Meeting[];
 
@@ -117,9 +111,11 @@ export class User {
   @OneToMany(() => Notification, (notifications) => notifications.user)
   notifications: Notification[];
 
+  @Exclude()
   @Column({ nullable: true })
   passwordResetToken?: string;
 
+  @Exclude()
   @Column({ type: 'timestamp', nullable: true })
   passwordResetTokenExpiry?: Date;
 

@@ -1,68 +1,139 @@
-import { Injectable } from '@nestjs/common';
-import * as fs from 'fs';
-import * as path from 'path';
-import { v4 as uuid } from 'uuid';
-import { StorageDirectory } from 'src/common/enums/storage-directory.enum';
-import { AuthService } from 'src/modules/auth/auth.service';
+import { BlobSASPermissions, BlobServiceClient, ContainerClient, generateBlobSASQueryParameters, StorageSharedKeyCredential } from '@azure/storage-blob';
+import { HttpStatus, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { ResponseObject } from '../common/api-response.model';
+import * as crypto from 'crypto';
+import type { Multer } from 'multer';
+// import { blob } from 'stream/consumers';
+
 
 @Injectable()
-export class StorageService {
-  constructor(private readonly authService: AuthService) {}
+export class StorageService implements OnModuleInit {
+
+  private readonly logger = new Logger(StorageService.name);
+  private containerClient: ContainerClient;
+  private isInitialized = false;
+
+  constructor(
+    private readonly configService: ConfigService
+  ) { }
+
+  async onModuleInit() {
+    //Defer initialization to ensure env variables are loaded
+
+    const connectionString = this.configService.getOrThrow('AZURE_STORAGE_CONNECTION_STRING')
+    const containerName = this.configService.getOrThrow('AZURE_STORAGE_CONTAINER_NAME');
+
+    if (!connectionString || !containerName) {
+      this.logger.error('Azure Storage enviroment variables are not set. StorageService wil not be available.');
+      return;
+    }
+
+    try {
+      const blobServiceClient = BlobServiceClient.fromConnectionString(connectionString);
+      this.containerClient = blobServiceClient.getContainerClient(containerName);
+
+      await this.containerClient.createIfNotExists();
+      this.isInitialized = true;
+      this.logger.log(`StorageService initialized successfully. container: "${containerName}"`);
+    } catch (error) {
+      this.logger.error('Failed to initialize Azure StorageService:', error);
+    }
+  }
+
+  private ensureInitialized() {
+    if (!this.isInitialized) {
+      throw new Error('StorageService is not initialized. Please check Azure configuration.');
+    }
+  }
+
+  /**
+   * Uploads a file to Azure Blob Storage, namespaced by organization.
+   * @returns The unique blob name and a SHA-256 hash of the content for integrity.
+   */
 
   async uploadFile(
-    organizationId: string,
     file: Express.Multer.File,
-    directory: StorageDirectory,
-  ): Promise<{ url: string; fileName: string; folder: string }> {
-    const folder = path.join('uploads', directory, organizationId);
+    organizationId: string,
+  ): Promise<{ blobName: string; contentHash: string }> {
+    this.ensureInitialized();
 
-    if (!fs.existsSync(folder)) {
-      fs.mkdirSync(folder, { recursive: true });
-    }
+    const blobName = `${organizationId}/documents/${Date.now()}-${file.originalname}`;
+    const blockBlobClient = this.containerClient.getBlockBlobClient(blobName);
+    const contentHash = crypto.createHash('sha256').update(file.buffer).digest('hex');
 
-    const fileExtension = path.extname(file.originalname);
-    const uniqueFileName = `${uuid()}${fileExtension}`;
-    const filePath = path.join(folder, uniqueFileName);
-
-    await fs.promises.writeFile(filePath, file.buffer);
-
-    const publicUrl = `/uploads/${directory}/${organizationId}/${uniqueFileName}`;
+    await blockBlobClient.upload(file.buffer, file.buffer.length, {
+      blobHTTPHeaders: { blobContentType: file.mimetype },
+      tags: { organizationId }, //Tag blobs for easier management and potential cost tracking
+    });
 
     return {
-      url: publicUrl,
-      fileName: file.originalname,
-      folder: folder,
-    };
-  }
-
-  async deleteFile(fileUrl: string): Promise<void> {
-    try {
-      const relativePath = fileUrl.startsWith('/')
-        ? fileUrl.substring(1)
-        : fileUrl;
-      const fullPath = path.join(process.cwd(), 'uploads', relativePath);
-
-      if (fs.existsSync(fullPath)) {
-        await fs.promises.unlink(fullPath);
-      }
-    } catch (error) {
-      console.error(`Failed to delete file at ${fileUrl}:`, error);
+      blobName,
+      contentHash
     }
   }
 
-  async deleteFiles(fileUrls: string[]): Promise<void> {
-    if (!fileUrls || fileUrls.length === 0) return;
+  /**
+  * Generates a short-lived, secure URL to download a file directly from Azure.
+  * This is the "get" operation; we don't serve the file through our server.
+  * @returns A secure SAS URL string.
+  */
 
-    const deletePromises = fileUrls.map((url) => this.deleteFile(url));
-    const results = await Promise.allSettled(deletePromises);
+  async getDownloadUrl(blobName: string): Promise<string> {
+    this.ensureInitialized();
+    const blockBlobClient = this.containerClient.getBlockBlobClient(blobName);
 
-    results.forEach((result, index) => {
-      if (result.status === 'rejected') {
-        console.error(
-          `Failed to delete file ${fileUrls[index]}:`,
-          result.reason,
-        );
-      }
-    });
+    if (!(await blockBlobClient.exists())) {
+      //make sure we don't generate a URL for non-existent file
+      throw new NotFoundException('The requested file does not exist in storage.');
+    }
+
+    const credential = this.containerClient.credential as StorageSharedKeyCredential;
+    if (!credential?.accountName) {
+      throw new Error('Cannot generate SAS token. Invalid credentials configured.');
+    }
+
+    const sasOptions = {
+      containerName: this.containerClient.containerName,
+      blobName: blobName,
+      startsOn: new Date(),
+      expiresOn: new Date(new Date().valueOf() + 15 * 60 * 1000),
+      permissions: BlobSASPermissions.parse('r'), // 'r' for read-only access
+    };
+
+    const sasToken = generateBlobSASQueryParameters(sasOptions, credential).toString();
+
+    return `${blockBlobClient.url}?${sasToken}`;
   }
+
+  /**
+   * Deletes a blob from storage.
+   */
+
+  async deleteFile(blobName: string): Promise<void> {
+    this.ensureInitialized();
+    try {
+      const blockBlobClient = this.containerClient.getBlockBlobClient(blobName);
+      await blockBlobClient.deleteIfExists();
+    } catch (error) {
+      this.logger.error(`Failed to delete blob "${blobName}":`, error)
+    }
+  }
+
+  /**
+   * Deletes multiple blobs. More efficient than calling delete individually.
+   */
+
+  /**
+  * Deletes multiple blobs. More efficient than calling delete individually.
+  */
+
+  async deleteMany(blobNames: string[]): Promise<void> {
+    this.ensureInitialized();
+    if (!blobNames || blobNames.length === 0) return;
+
+    const deletePromises = blobNames.map(name => this.deleteFile(name));
+    await Promise.allSettled(deletePromises);
+  }
+
 }

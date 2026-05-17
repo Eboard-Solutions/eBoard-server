@@ -32,7 +32,11 @@ export class CreateTaskDto {
   @IsEnum(TaskStatus)
   status?: TaskStatus = TaskStatus.TODO;
 
-  @ApiProperty({ enum: TaskPriority, default: TaskPriority.MEDIUM, required: false })
+  @ApiProperty({
+    enum: TaskPriority,
+    default: TaskPriority.MEDIUM,
+    required: false,
+  })
   @IsOptional()
   @IsEnum(TaskPriority)
   priority?: TaskPriority = TaskPriority.MEDIUM;

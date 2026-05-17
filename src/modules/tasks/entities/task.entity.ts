@@ -1,5 +1,5 @@
-import { TaskStatus } from 'src/common/enums/task-status.enum';
-import { TaskPriority } from 'src/common/enums/task-priority.enum';
+import { TaskStatus } from '../../../common/enums/task-status.enum';
+import { TaskPriority } from '../../../common/enums/task-priority.enum';
 import { BeforeInsert, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity()

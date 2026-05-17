@@ -12,8 +12,10 @@ import { AnnouncementEntity } from './entities/announcement.entity';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from '../../common/api-response.model';
 import { NotificationsService } from '../notifications/notifications.service';
-import { NotificationCategory } from 'src/common/enums/notification-category.enum';
-import { NotificationPriority } from 'src/common/enums/notification-priority.enum';
+import { NotificationCategory } from '../../common/enums/notification-category.enum';
+import { NotificationPriority } from '../../common/enums/notification-priority.enum';
+import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class AnnouncementService {
@@ -21,6 +23,7 @@ export class AnnouncementService {
     @InjectRepository(AnnouncementEntity)
     private readonly announcementRepository: Repository<AnnouncementEntity>,
     private readonly notificationsService: NotificationsService,
+    private cacheInvalidator: CacheInvalidators
   ) {}
 
   async findAll(
@@ -45,7 +48,9 @@ export class AnnouncementService {
       const searchFilter = new Brackets((qb) => {
         qb.where('announcement.title ILIKE :query', {
           query: `%${query}%`,
-        }).orWhere('announcement.content ILIKE :query', { query: `%${query}%` });
+        }).orWhere('announcement.content ILIKE :query', {
+          query: `%${query}%`,
+        });
       });
       user.organisationId
         ? queryBuilder.andWhere(searchFilter)
@@ -113,6 +118,8 @@ export class AnnouncementService {
       targetRoute: `/announcements/${saved.id}`,
     });
 
+    await this.cacheInvalidator.invalidate(CacheKeys.announcementBaseKey)
+
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
       message: 'Announcement saved and broadcasted successfully',
@@ -149,22 +156,27 @@ export class AnnouncementService {
       findOptions.where.organisationId = user.organisationId;
     }
 
-    const existing = await this.announcementRepository.findOne(findOptions);
+    // Same `select: false` trap as TaskService.update — organisationId,
+    // publishedBy, version are hidden from default selects, so a plain
+    // findOne()+preload() loses them and save() writes nulls into NOT NULL
+    // columns (500). Fully hydrate via query builder, then merge + save.
+    const existing = await this.announcementRepository
+      .createQueryBuilder('a')
+      .addSelect(['a.organisationId', 'a.publishedBy', 'a.version'])
+      .where('a.id = :id', { id })
+      .andWhere(user.organisationId ? 'a.organisationId = :orgId' : '1=1', {
+        orgId: user.organisationId,
+      })
+      .getOne();
     if (!existing) {
       throw new NotFoundException(`Announcement with ID ${id} not found`);
     }
 
-    const announcement = await this.announcementRepository.preload({
-      id: id,
-      ...updateDto,
-      organisationId: user.organisationId ? user.organisationId : existing.organisationId,
-    });
+    Object.assign(existing, updateDto);
+    const saved = await this.announcementRepository.save(existing);
 
-    if (!announcement) {
-      throw new BadRequestException('Failed to update announcement');
-    }
+    await this.cacheInvalidator.invalidate(CacheKeys.announcementBaseKey)
 
-    const saved = await this.announcementRepository.save(announcement);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Announcement updated successfully',
@@ -175,6 +187,9 @@ export class AnnouncementService {
   async remove(user: RequestWithUser, id: string) {
     const response = await this.findOne(user, id);
     const deleted = await this.announcementRepository.remove(response.data!);
+
+    await this.cacheInvalidator.invalidate(CacheKeys.announcement(id))
+    await this.cacheInvalidator.invalidate(CacheKeys.announcements)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -205,6 +220,8 @@ export class AnnouncementService {
     const deletedItems = await this.announcementRepository.remove(
       announcementsToRemove,
     );
+
+    await this.cacheInvalidator.invalidate(CacheKeys.announcementBaseKey)
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,

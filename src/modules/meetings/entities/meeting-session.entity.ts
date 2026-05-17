@@ -10,8 +10,8 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Meeting } from './meeting.entity';
-import { Organisation } from 'src/modules/organisations/entities/organisation.entity';
-import { User } from 'src/modules/users/entities/user.entity';
+import { Organisation } from '../../organisations/entities/organisation.entity';
+import { User } from '../../users/entities/user.entity';
 import { eMEETING_SESSION_STATUS } from '../../../common/enums/meeting.enum';
 import { MeetingParticipant, MeetingRecording } from './index';
 

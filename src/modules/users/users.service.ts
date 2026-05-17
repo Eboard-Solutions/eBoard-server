@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ExecutionContext,
   ForbiddenException,
   HttpStatus,
   Injectable,
@@ -12,16 +13,18 @@ import { Brackets, DataSource, Repository } from 'typeorm';
 import { CreateUserDto } from './dto/create-user.dto';
 import * as crypto from 'crypto';
 import { hashData } from '../../common/helper/hashdata.helper';
-import { OrgStatus, UserStatus } from 'src/common/enums/status.enum';
+import { OrgStatus, UserStatus } from '../../common/enums/status.enum';
 import { CreateSuperAdminDto } from './dto/create-superAdmin.dto';
-import { eROLE } from 'src/common/enums/role.enums';
+import { eROLE } from '../../common/enums/role.enums';
 import { Organisation } from '../organisations/entities/organisation.entity';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { removeSensitiveData } from 'src/common/helper/user.helper';
+import { removeSensitiveData } from '../../common/helper/user.helper';
 import { CustomRole } from '../custom-roles/entities/custom-role.entity';
 import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
 import { EmailService } from '../email/email.service';
 import { ResponseObject } from '../../common/api-response.model';
+import { CacheInvalidators } from '../../common/helper/cache/cacheInvalidator.helper';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 @Injectable()
 export class UsersService {
@@ -33,11 +36,12 @@ export class UsersService {
     @InjectRepository(CustomRole)
     private customRoleRepository: Repository<CustomRole>,
     private readonly emailService: EmailService,
-  ) {}
+    private cacheInvalidator: CacheInvalidators
+  ) { }
 
-  private generateTempPassword(): string {
-    return crypto.randomBytes(8).toString('hex');
-  }
+  // private generateTempPassword(): string {
+  //   return crypto.randomBytes(8).toString('hex');
+  // }
 
   //create user
   async createUser(organisationId: string, userDto: CreateUserDto) {
@@ -55,41 +59,62 @@ export class UsersService {
     });
 
     if (userExists) {
+      // Friendly, action-oriented message for the admin. Don't leak the
+      // org UUID — the caller already knows their own org. The frontend
+      // surfaces this verbatim, so keep it concise and explain the next step.
       throw new ConflictException(
-        `User with email ${userDto.email} and organisation ID ${organisationId} already exists`,
+        `A member with this email is already in your organisation. Use Invite to resend their activation link.`,
       );
     }
-
-    //generate temporary password
-    const tempPassword = this.generateTempPassword();
-    const hashedPassword = await hashData(tempPassword);
+    const activationToken = crypto.randomBytes(32).toString('hex');
+    const hashedActivationToken = await hashData(activationToken);
+    const activationExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
 
     //create new user
     const newUser = this.userRepository.create({
       ...userDto,
-      organisationId: organisationId,
-      password: hashedPassword,
+      organisationId,
       status: UserStatus.INVITED,
-      mustChangePassword: true,
-      passwordChangeAt: new Date(),
+      mustChangePassword: false,
+      passwordChangeAt: null as any,
+      passwordResetToken: hashedActivationToken,
+      passwordResetTokenExpiry: activationExpiry,
     });
 
-    const savedUser = await this.userRepository.save(newUser);
+    let savedUser: User;
+    try {
+      savedUser = await this.userRepository.save(newUser);
+    } catch (error: unknown) {
+      const errorCode = (error as { code?: string })?.code;
+      if (errorCode === '23505') {
+        // unique_violation
+        throw new ConflictException(
+          'A user with this email already exists. Please use a different email or invite the existing user.',
+        );
+      }
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      throw new BadRequestException('Error creating user: ' + message);
+    }
 
-    //send onboarding email with temp password
+    // Send the onboarding email asynchronously — DO NOT await it. Awaiting
+    // means a slow or 401-ing email provider blocks the response and the
+    // frontend hangs (sometimes long enough to hit the axios timeout, so the
+    // success toast never even fires). The user IS already saved at this
+    // point; the email is best-effort. If it fails we log it server-side
+    // and the admin can use "Invite" to resend.
     this.emailService
-      .userUserOnboarding(
-        { email: userDto.email, name: userDto.firstName },
+      .sendAccountActivation(
+        { email: userDto.email, name: `${userDto.firstName} ${userDto.lastName}` },
         {
           firstName: userDto.firstName,
-          email: userDto.email,
-          tempPassword,
+          activationToken: activationToken,
           orgName: org?.organisationName || 'your organisation',
         },
       )
-      .catch((err) => console.error('Failed to send onboarding email:', err));
+      .catch((err) => console.error('[createUser] activation email failed:', err));
 
-    console.log(`Temporary password for ${userDto.email}: ${tempPassword}`);
+    //invalidating
+    await this.cacheInvalidator.invalidate(CacheKeys.userBaseKey);
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
@@ -140,15 +165,17 @@ export class UsersService {
       const savedSuperAdmin = await queryRunner.manager.save(superAdmin);
       await queryRunner.commitTransaction();
 
+    await this.cacheInvalidator.invalidate(CacheKeys.userBaseKey);
+
       return new ResponseObject({
         statusCode: HttpStatus.CREATED,
         message: 'Super Admin created successfully',
         data: removeSensitiveData(savedSuperAdmin),
       });
-    } catch (error) {
+    } catch (error: unknown) {
       await queryRunner.rollbackTransaction();
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-      if (error?.code === '23505') {
+      const errorCode = (error as { code?: string })?.code;
+      if (errorCode === '23505') {
         throw new ConflictException('User with this email already exists');
       }
       const message = error instanceof Error ? error.message : 'Unknown error';
@@ -205,10 +232,7 @@ export class UsersService {
       queryBuilder.andWhere('user.role = :role', { role });
     }
 
-    queryBuilder
-      .orderBy('user.createdAt', 'DESC')
-      .take(limit)
-      .skip(skip);
+    queryBuilder.orderBy('user.createdAt', 'DESC').take(limit).skip(skip);
 
     const [users, total] = await queryBuilder.getManyAndCount();
     const totalPages = Math.ceil(total / limit);
@@ -304,10 +328,7 @@ export class UsersService {
       queryBuilder.andWhere('user.role = :role', { role });
     }
 
-    queryBuilder
-      .orderBy('user.createdAt', 'DESC')
-      .take(limit)
-      .skip(skip);
+    queryBuilder.orderBy('user.createdAt', 'DESC').take(limit).skip(skip);
 
     const [users, total] = await queryBuilder.getManyAndCount();
     const totalPages = Math.ceil(total / limit);
@@ -326,10 +347,7 @@ export class UsersService {
   }
 
   //update users
-  async updateUser(
-    userId: string,
-    updateDto: UpdateUserDto,
-  ) {
+  async updateUser(userId: string, updateDto: UpdateUserDto) {
     const user = await this.userRepository.findOne({
       where: { userId },
     });
@@ -354,6 +372,8 @@ export class UsersService {
 
     console.log(`User ${userId} updated by admin`);
 
+    await this.cacheInvalidator.invalidate(CacheKeys.userBaseKey);
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: `Updated successfully`,
@@ -362,10 +382,7 @@ export class UsersService {
   }
 
   //activate or deactivate user
-  async toggleUserStatus(
-    userId: string,
-    activate: boolean,
-  ) {
+  async toggleUserStatus(userId: string, activate: boolean) {
     const user = await this.userRepository.findOne({
       where: { userId },
       select: ['userId', 'email', 'status', 'firstName', 'lastName'],
@@ -410,6 +427,8 @@ export class UsersService {
       `User ${user.email} ${activate ? 'activated' : 'deactivated'} successfully`,
     );
 
+    await this.cacheInvalidator.invalidate(CacheKeys.userBaseKey);
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: `User ${activate ? 'activated' : 'deactivated'} successfully`,
@@ -418,10 +437,7 @@ export class UsersService {
   }
 
   //change user role
-  async changeUserRole(
-    userId: string,
-    newRole: eROLE,
-  ) {
+  async changeUserRole(userId: string, newRole: eROLE) {
     const user = await this.userRepository.findOne({
       where: { userId },
       select: ['userId', 'email', 'role', 'firstName', 'lastName', 'status'],
@@ -461,6 +477,8 @@ export class UsersService {
       `User ${user.email} role changed from ${user.role} to ${newRole}`,
     );
 
+    await this.cacheInvalidator.invalidate("users");
+
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: `User role changed to ${newRole} successfully`,
@@ -469,11 +487,7 @@ export class UsersService {
   }
 
   //assign role to user (system or custom)
-  async assignRole(
-    userId: string,
-    dto: AssignRoleDto,
-    assignedBy: string,
-  ) {
+  async assignRole(userId: string, dto: AssignRoleDto, assignedBy: string) {
     const user = await this.userRepository.findOne({
       where: { userId },
       select: [
@@ -561,6 +575,9 @@ export class UsersService {
         relations: ['customRole'],
       });
 
+
+      await this.cacheInvalidator.invalidate(CacheKeys.userBaseKey);
+    
       return new ResponseObject({
         statusCode: HttpStatus.OK,
         message: `Custom role ${customRole.roleName} assigned successfully`,

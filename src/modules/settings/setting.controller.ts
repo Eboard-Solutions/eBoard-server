@@ -1,3 +1,4 @@
+// src/modules/setting/setting.controller.ts
 import {
   Controller,
   Get,
@@ -8,6 +9,7 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 import { SettingService } from './setting.service';
 import { UpdateOrganizationSettingDto } from './dto/update-organization-setting.dto';
@@ -18,45 +20,57 @@ import {
   ApiConsumes,
 } from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ParseJsonPipe } from 'src/common/pipe/parse-json.pipe';
+import { ParseJsonPipe } from '../../common/pipe/parse-json.pipe';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {
   GetUser,
   RequestWithUser,
 } from '../auth/decorators/get-user.decorator';
+import { AtGuard } from '../auth/guards';
+import { CacheInterceptor } from '@nestjs/cache-manager';
+import { Cached } from '../../common/helper/cache/cache.decorator';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 @ApiTags('Settings')
+@ApiBearerAuth('access-token')
+@UseInterceptors(CacheInterceptor)
 @Controller('settings')
+@UseGuards(AtGuard) // FIX: guard was missing — @GetUser() returned nothing without it
 export class SettingController {
   constructor(private readonly settingService: SettingService) {}
 
+  // ── GET /settings/organizations/get-all ───────────────────────────────────
+  // Declared before /:id so it is not swallowed by the param route
   @Get('organizations/get-all')
-  @ApiBearerAuth('access-token')
+  @Cached(CacheKeys.orgSettings)
   @ApiOperation({ summary: 'Get all organization settings' })
   findAll() {
     return this.settingService.findAllOrganizationSettings();
   }
 
+  // ── GET /settings/organizations/get-default ───────────────────────────────
+  // Declared before /:id so it is not swallowed by the param route
   @Get('organizations/get-default')
-  @ApiBearerAuth('access-token')
   @ApiOperation({
-    summary:
-      'Get single default organization settings extracted from access token',
+    summary: 'Get default organization settings extracted from access token',
   })
   findOrganizationDefault(@GetUser() user: RequestWithUser) {
     return this.settingService.findOrganizationDefaultSettings(user);
   }
 
+  // ── GET /settings/organizations/:id ───────────────────────────────────────
+  // FIX: now calls findOrCreateOrganizationSettings so a newly registered org
+  // that has no settings record yet gets defaults back instead of a 404.
   @Get('organizations/:id')
-  @ApiBearerAuth('access-token')
+  @Cached(CacheKeys.orgSetting(':id'))
   @ApiOperation({ summary: 'Get settings for a specific organization' })
   findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.settingService.findOneOrganizationSettings(id);
+    return this.settingService.findOrCreateOrganizationSettings(id);
   }
 
+  // ── PATCH /settings/organizations/update ──────────────────────────────────
   @Patch('organizations/update')
-  @ApiBearerAuth('access-token')
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Update organization application settings' })
   @UseInterceptors(FileInterceptor('file'))
@@ -69,7 +83,6 @@ export class SettingController {
       UpdateOrganizationSettingDto,
       settingsRaw,
     );
-
     const errors = await validate(updateSettingDto);
     if (errors.length > 0) {
       throw new BadRequestException(errors);

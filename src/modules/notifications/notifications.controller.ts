@@ -10,6 +10,7 @@ import {
   ParseUUIDPipe,
   HttpCode,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
@@ -27,15 +28,20 @@ import {
 } from '../auth/decorators/get-user.decorator';
 import { RolesGuard } from '../auth/guards';
 import { Public } from '../auth/decorators/public.decorator';
+import { CacheInterceptor } from '@nestjs/cache-manager';
+import { Cached } from '../../common/helper/cache/cache.decorator';
+import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 @ApiBearerAuth('access-token')
 @UseGuards(RolesGuard) // Apply RolesGuard to the entire controller
 @ApiTags('Notifications')
+@UseInterceptors(CacheInterceptor)
 @Controller('notifications')
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
   @Get('get-all')
+  @Cached(CacheKeys.notifications)
   @ApiOperation({ summary: 'Get all notifications with pagination' })
   @ApiQuery({ name: 'query', required: false, type: String })
   @ApiQuery({ name: 'category', required: false, type: String })
@@ -46,6 +52,7 @@ export class NotificationsController {
     @Query('category') category: string = 'All',
     @Query('page') page: number = 1,
   ) {
+    console.log("In controller")
     return this.notificationsService.findAll(user, query, category, page);
   }
 
@@ -59,6 +66,7 @@ export class NotificationsController {
   }
 
   @Get(':id')
+  @Cached(CacheKeys.notification(':id'))
   @ApiOperation({ summary: 'Get a single notification' })
   findOne(
     @GetUser() user: RequestWithUser,
@@ -85,6 +93,13 @@ export class NotificationsController {
     @Body() bulkDeleteDto: BulkDeleteDto,
   ) {
     return this.notificationsService.bulkUpdateRead(user, bulkDeleteDto.ids);
+  }
+
+  @Patch('mark-all-read')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Mark all notifications as read' })
+  markAllRead(@GetUser() user: RequestWithUser) {
+    return this.notificationsService.markAllRead(user);
   }
 
   @Delete('delete/:id')
