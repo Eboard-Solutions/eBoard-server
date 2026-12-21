@@ -166,6 +166,21 @@ export class DocumentService {
     })
   }
 
+  async getVersionHistory(user: RequestWithUser, id: string) {
+    await this.findDocumentForUser(id, user.organisationId);
+
+    const versions = await this.versionRepo.find({
+      where: { documentId: id },
+      order: { version: 'DESC' },
+    });
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Version history retrieved successfully',
+      data: versions,
+    });
+  }
+
   async findOne(user: RequestWithUser, id: string) {
     const document = await this.documentRepository
       .createQueryBuilder('document')

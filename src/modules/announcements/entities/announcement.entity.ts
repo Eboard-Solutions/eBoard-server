@@ -52,6 +52,9 @@ export class AnnouncementEntity {
   })
   expiresAt: number;
 
+  @Column({ type: 'jsonb', nullable: true, default: [] })
+  readBy: { userId: string; readAt: number }[];
+
   @BeforeInsert()
   setPublishedAt() {
     if (!this.publishedAt) {

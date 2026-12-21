@@ -45,6 +45,22 @@ export class TaskEntity {
   @Column({ nullable: true })
   meetingId: string;
 
+  @Column({ nullable: true })
+  category: string;
+
+  @Column({ type: 'text', nullable: true })
+  notes: string;
+
+  @Column({
+    type: 'bigint',
+    nullable: true,
+    transformer: {
+      to: (value: number | null) => value,
+      from: (value: string | null) => (value ? parseInt(value, 10) : null),
+    },
+  })
+  reminderAt: number;
+
   @Column({ select: false })
   createdBy: string;
 
@@ -73,6 +89,9 @@ export class TaskEntity {
     },
   })
   completedAt: number;
+
+  @Column({ type: 'uuid', nullable: true })
+  completedBy: string;
 
   @Column({ default: 1, select: false })
   version: number;

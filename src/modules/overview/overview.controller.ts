@@ -36,4 +36,14 @@ export class OverviewController {
   getAnalytics(@GetUser() user: RequestWithUser) {
     return this.overviewService.getDashboardStats(user);
   }
+
+  @Roles(eROLE.SUPER_ADMIN, eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER)
+  @Get('counts')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({
+    summary: 'Single source of truth for entity counts — sidebar badges, stat cards, page headers',
+  })
+  getCounts(@GetUser() user: RequestWithUser) {
+    return this.overviewService.getCounts(user);
+  }
 }

@@ -18,6 +18,7 @@ import { NotificationPriority } from '../../common/enums/notification-priority.e
 import { CacheInvalidators } from 'src/common/helper/cache/cacheInvalidator.helper';
 import { CacheKeys } from 'src/common/helper/cache/chacheKeys.helper';
 import { eROLE } from 'src/common/enums/role.enums';
+import { TaskStatus } from 'src/common/enums/task-status.enum';
 
 @Injectable()
 export class TaskService {
@@ -205,10 +206,15 @@ export class TaskService {
     const previousStatus    = existing.status;
     const previousAssignee  = existing.assigneeId;
 
-    // Merge only the provided fields. Object.assign skips no keys, so we let
-    // the DTO's class-validator @IsOptional handling drop empty values before
-    // they reach us. Critically, organisationId / createdBy stay intact.
     Object.assign(existing, updateTaskDto);
+
+    if (existing.status === TaskStatus.COMPLETED && previousStatus !== TaskStatus.COMPLETED) {
+      existing.completedAt = existing.completedAt || Date.now();
+      existing.completedBy = existing.completedBy || user.userId;
+    } else if (existing.status !== TaskStatus.COMPLETED && previousStatus === TaskStatus.COMPLETED) {
+      existing.completedAt = null as any;
+      existing.completedBy = null as any;
+    }
 
     const saved = await this.taskRepository.save(existing);
 

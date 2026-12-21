@@ -11,8 +11,11 @@ import { MeetingAttendees } from '../meetings/entities/meeting-attendees.entity'
 import { TaskEntity } from '../tasks/entities/task.entity';
 import { PollEntity } from '../polls/entities/poll.entity';
 import { DocumentEntity } from '../documents/entities/document.entity';
+import { AnnouncementEntity } from '../announcements/entities/announcement.entity';
+import { User } from '../users/entities/user.entity';
 import { TaskStatus } from '../../common/enums/task-status.enum';
 import { PollStatus } from '../../common/enums/poll-status.enum';
+import { UserStatus } from '../../common/enums/status.enum';
 import {
   eATTENDANCE_STATUS,
   eMEETING_STATUS,
@@ -36,6 +39,10 @@ export class OverviewService {
     private readonly pollRepo: Repository<PollEntity>,
     @InjectRepository(DocumentEntity)
     private readonly documentRepo: Repository<DocumentEntity>,
+    @InjectRepository(AnnouncementEntity)
+    private readonly announcementRepo: Repository<AnnouncementEntity>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
   ) {}
 
   async getFinanceData(_user: RequestWithUser) {
@@ -208,6 +215,205 @@ export class OverviewService {
       const monthIdx = Number(key.split('-')[1]);
       const value = b.invited > 0 ? Math.round((b.attended / b.invited) * 100) : 0;
       return { month: MONTH_LABELS[monthIdx] ?? '', value };
+    });
+  }
+
+  /**
+   * Single source of truth for entity counts used by sidebar badges,
+   * dashboard stat cards, and page headers. Every consumer shares the same
+   * numbers so nothing can get out of sync.
+   *
+   * Sidebar-specific counts are user-scoped:
+   *   - myOpenTasks: tasks assigned to the calling user that are not completed/cancelled
+   *   - myUnvotedPolls: active polls the calling user has not yet voted on
+   */
+  async getCounts(user: RequestWithUser) {
+    const orgId = user.organisationId;
+    const userId = user.userId;
+    const now = new Date();
+    const todayMidnight = new Date(now);
+    todayMidnight.setHours(0, 0, 0, 0);
+
+    const [
+      upcomingMeetings,
+      totalMeetings,
+      myOpenTasks,
+      totalOpenTasks,
+      overdueTasks,
+      activePolls,
+      totalPolls,
+      totalDocuments,
+      totalAnnouncements,
+      totalMembers,
+      votingMembers,
+      pendingInvitations,
+    ] = await Promise.all([
+      // Upcoming meetings: scheduledDate >= today midnight, not cancelled/completed
+      orgId
+        ? this.meetingRepo
+            .createQueryBuilder('m')
+            .where('m.organisationId = :orgId', { orgId })
+            .andWhere('m.scheduledDate >= :todayMidnight', { todayMidnight })
+            .andWhere('m.meetingStatus NOT IN (:...excluded)', {
+              excluded: [eMEETING_STATUS.CANCELLED, eMEETING_STATUS.COMPLETED],
+            })
+            .getCount()
+        : Promise.resolve(0),
+
+      // Total meetings (not cancelled)
+      orgId
+        ? this.meetingRepo
+            .createQueryBuilder('m')
+            .where('m.organisationId = :orgId', { orgId })
+            .andWhere('m.meetingStatus != :cancelled', {
+              cancelled: eMEETING_STATUS.CANCELLED,
+            })
+            .getCount()
+        : Promise.resolve(0),
+
+      // My open tasks (assigned to me, not completed/cancelled)
+      orgId
+        ? this.taskRepo
+            .createQueryBuilder('t')
+            .addSelect('t.organisationId')
+            .where('t.organisationId = :orgId', { orgId })
+            .andWhere('t.assigneeId = :userId', { userId })
+            .andWhere('t.status NOT IN (:...done)', { done: [TaskStatus.COMPLETED, TaskStatus.CANCELLED] })
+            .getCount()
+        : Promise.resolve(0),
+
+      // Total open tasks (org-wide)
+      orgId
+        ? this.taskRepo
+            .createQueryBuilder('t')
+            .addSelect('t.organisationId')
+            .where('t.organisationId = :orgId', { orgId })
+            .andWhere('t.status NOT IN (:...done)', { done: [TaskStatus.COMPLETED, TaskStatus.CANCELLED] })
+            .getCount()
+        : Promise.resolve(0),
+
+      // Overdue tasks: due date in the past AND not completed/cancelled
+      orgId
+        ? this.taskRepo
+            .createQueryBuilder('t')
+            .addSelect('t.organisationId')
+            .where('t.organisationId = :orgId', { orgId })
+            .andWhere('t.status NOT IN (:...done)', { done: [TaskStatus.COMPLETED, TaskStatus.CANCELLED] })
+            .andWhere('t.dueDate < :nowMs', { nowMs: Date.now() })
+            .getCount()
+        : Promise.resolve(0),
+
+      // Active polls (org-wide)
+      orgId
+        ? this.pollRepo
+            .createQueryBuilder('p')
+            .addSelect('p.organisationId')
+            .where('p.organisationId = :orgId', { orgId })
+            .andWhere('p.status = :active', { active: PollStatus.ACTIVE })
+            .getCount()
+        : Promise.resolve(0),
+
+      // Total polls
+      orgId
+        ? this.pollRepo
+            .createQueryBuilder('p')
+            .addSelect('p.organisationId')
+            .where('p.organisationId = :orgId', { orgId })
+            .getCount()
+        : Promise.resolve(0),
+
+      // Total documents
+      orgId
+        ? this.documentRepo
+            .createQueryBuilder('d')
+            .addSelect('d.organisationId')
+            .where('d.organisationId = :orgId', { orgId })
+            .getCount()
+        : Promise.resolve(0),
+
+      // Total announcements
+      orgId
+        ? this.announcementRepo
+            .createQueryBuilder('a')
+            .addSelect('a.organisationId')
+            .where('a.organisationId = :orgId', { orgId })
+            .getCount()
+        : Promise.resolve(0),
+
+      // Total active members
+      orgId
+        ? this.userRepo.count({
+            where: { organisationId: orgId, status: UserStatus.ACTIVE },
+          })
+        : Promise.resolve(0),
+
+      // Voting members (for now, all active non-suspended members count)
+      orgId
+        ? this.userRepo.count({
+            where: { organisationId: orgId, status: UserStatus.ACTIVE },
+          })
+        : Promise.resolve(0),
+
+      // Pending invitations
+      orgId
+        ? this.userRepo.count({
+            where: [
+              { organisationId: orgId, status: UserStatus.INVITED },
+              { organisationId: orgId, status: UserStatus.PENDING },
+            ],
+          })
+        : Promise.resolve(0),
+    ]);
+
+    // Compute myUnvotedPolls: active polls where user hasn't voted yet.
+    // We need to load the JSONB options to check voterIds.
+    let myUnvotedPolls = 0;
+    if (orgId && activePolls > 0) {
+      const activePollRows = await this.pollRepo
+        .createQueryBuilder('p')
+        .addSelect('p.organisationId')
+        .where('p.organisationId = :orgId', { orgId })
+        .andWhere('p.status = :active', { active: PollStatus.ACTIVE })
+        .getMany();
+
+      myUnvotedPolls = activePollRows.filter((poll) => {
+        const hasVoted = (poll.options || []).some(
+          (opt) => Array.isArray(opt.voterIds) && opt.voterIds.includes(userId),
+        );
+        return !hasVoted;
+      }).length;
+    }
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Counts retrieved successfully',
+      data: {
+        meetings: {
+          upcoming: upcomingMeetings,
+          total: totalMeetings,
+        },
+        tasks: {
+          myOpen: myOpenTasks,
+          totalOpen: totalOpenTasks,
+          overdue: overdueTasks,
+        },
+        polls: {
+          active: activePolls,
+          myUnvoted: myUnvotedPolls,
+          total: totalPolls,
+        },
+        documents: {
+          total: totalDocuments,
+        },
+        announcements: {
+          total: totalAnnouncements,
+        },
+        members: {
+          total: totalMembers,
+          voting: votingMembers,
+          pendingInvitations,
+        },
+      },
     });
   }
 }

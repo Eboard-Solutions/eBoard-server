@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsString, Matches, MinLength } from 'class-validator';
 
 export class RegisterOrgAdminDto {
   @IsString()
@@ -19,8 +19,8 @@ export class RegisterOrgAdminDto {
   @ApiProperty({ example: 'TechCorp' })
   organisationName: string;
 
-  @IsString()
-  @ApiProperty({ example: '+1234567890' })
+  @Matches(/^\+[1-9]\d{6,14}$/, { message: 'phoneNumber must be in E.164 format (e.g. +254712345678)' })
+  @ApiProperty({ example: '+254712345678', description: 'E.164 format phone number' })
   phoneNumber: string;
 
   @IsString()

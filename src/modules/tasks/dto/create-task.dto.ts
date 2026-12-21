@@ -56,6 +56,21 @@ export class CreateTaskDto {
   @IsString()
   meetingId?: string;
 
+  @ApiProperty({ example: 'Board Resolution', required: false })
+  @IsOptional()
+  @IsString()
+  category?: string;
+
+  @ApiProperty({ example: 'Follow up with finance team', required: false })
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @ApiProperty({ example: 1715846400000, required: false })
+  @IsOptional()
+  @IsNumber()
+  reminderAt?: number;
+
   // FIX 2: Removed createdBy entirely from the DTO.
   // The TaskService already sets createdBy: user.userId from the JWT via
   // @GetUser() sending it from the frontend is redundant and the

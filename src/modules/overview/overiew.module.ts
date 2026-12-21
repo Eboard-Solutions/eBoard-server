@@ -7,6 +7,8 @@ import { MeetingAttendees } from '../meetings/entities/meeting-attendees.entity'
 import { TaskEntity } from '../tasks/entities/task.entity';
 import { PollEntity } from '../polls/entities/poll.entity';
 import { DocumentEntity } from '../documents/entities/document.entity';
+import { AnnouncementEntity } from '../announcements/entities/announcement.entity';
+import { User } from '../users/entities/user.entity';
 
 @Module({
   imports: [
@@ -16,6 +18,8 @@ import { DocumentEntity } from '../documents/entities/document.entity';
       TaskEntity,
       PollEntity,
       DocumentEntity,
+      AnnouncementEntity,
+      User,
     ]),
   ],
   controllers: [OverviewController],

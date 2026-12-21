@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsOptional, IsString } from 'class-validator';
+import { IsEmail, IsOptional, IsString, Matches } from 'class-validator';
 
 export class UpdateProfileDto {
   @IsString()
@@ -27,8 +27,8 @@ export class UpdateProfileDto {
   @ApiProperty({ example: 'https://example.com/profile.jpg', required: false })
   profilePictureUrl?: string;
 
-  @IsString()
   @IsOptional()
-  @ApiProperty({ example: '+1234567890', required: false })
+  @Matches(/^\+[1-9]\d{6,14}$/, { message: 'phoneNumber must be in E.164 format (e.g. +254712345678)' })
+  @ApiProperty({ example: '+254712345678', required: false, description: 'E.164 format phone number' })
   phoneNumber?: string;
 }

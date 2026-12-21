@@ -44,6 +44,12 @@ export class DocumentEntity {
   @Column({ nullable: true })
   folderId?: string;
 
+  @Column({ nullable: true })
+  meetingId?: string;
+
+  @Column({ nullable: true, default: 'INTERNAL' })
+  confidentiality: string;
+
   @Column({ type: 'simple-array', nullable: true })
   tags: string[];
 

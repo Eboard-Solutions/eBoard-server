@@ -198,6 +198,40 @@ export class AnnouncementService {
     });
   }
 
+  async markAsRead(user: RequestWithUser, id: string) {
+    const existing = await this.announcementRepository
+      .createQueryBuilder('a')
+      .addSelect(['a.organisationId', 'a.publishedBy', 'a.version'])
+      .where('a.id = :id', { id })
+      .andWhere(user.organisationId ? 'a.organisationId = :orgId' : '1=1', {
+        orgId: user.organisationId,
+      })
+      .getOne();
+
+    if (!existing) {
+      throw new NotFoundException(`Announcement with ID ${id} not found`);
+    }
+
+    const readBy = existing.readBy ?? [];
+    if (readBy.some((r) => r.userId === user.userId)) {
+      return new ResponseObject({
+        statusCode: HttpStatus.OK,
+        message: 'Already marked as read',
+        data: existing,
+      });
+    }
+
+    readBy.push({ userId: user.userId, readAt: Date.now() });
+    existing.readBy = readBy;
+    const saved = await this.announcementRepository.save(existing);
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Announcement marked as read',
+      data: saved,
+    });
+  }
+
   async removeMany(user: RequestWithUser, ids: string[]) {
     if (!ids || ids.length === 0) {
       throw new BadRequestException('No IDs provided for deletion');

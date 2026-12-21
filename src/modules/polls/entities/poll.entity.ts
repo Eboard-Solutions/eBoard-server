@@ -53,6 +53,12 @@ export class PollEntity {
   @Column({ select: false })
   createdBy: string;
 
+  @Column({ type: 'bigint', nullable: true, transformer: { to: (v: number) => v, from: (v: string) => v ? parseInt(v, 10) : null } })
+  closedAt: number;
+
+  @Column({ type: 'uuid', nullable: true })
+  closedBy: string;
+
   @Column({
     type: 'bigint',
     transformer: {

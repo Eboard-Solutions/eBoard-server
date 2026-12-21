@@ -121,6 +121,17 @@ export class DocumentController {
   }
 
 
+  @Get(':id/versions')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Get version history for a document' })
+  @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER, eROLE.SECRETARY)
+  async getVersions(
+    @GetUser() user: RequestWithUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.documentService.getVersionHistory(user, id);
+  }
+
   @Get(':id')
   // REMOVED: @Cached(CacheKeys.document(':id')) the cache key was a per-id
   // string, but the user's organisationId was never part of it. Combined with

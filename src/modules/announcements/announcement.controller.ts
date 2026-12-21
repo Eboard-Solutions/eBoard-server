@@ -72,6 +72,16 @@ export class AnnouncementController {
     return this.announcementService.findOne(user, id);
   }
 
+  @Post(':id/read')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Mark an announcement as read' })
+  markAsRead(
+    @GetUser() user: RequestWithUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.announcementService.markAsRead(user, id);
+  }
+
   @Patch('update/:id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Update an announcement' })

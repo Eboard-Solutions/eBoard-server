@@ -167,11 +167,31 @@ export class PollService {
       throw new NotFoundException(`Poll with ID ${id} not found`);
     }
 
+    if (existing.status === PollStatus.CLOSED) {
+      throw new BadRequestException('Cannot modify a closed poll');
+    }
+
+    if (
+      existing.status === PollStatus.ACTIVE &&
+      updatePollDto.options
+    ) {
+      throw new BadRequestException(
+        'Cannot modify options on an active poll — close it first',
+      );
+    }
+
+    const previousStatus = existing.status;
     Object.assign(existing, updatePollDto);
+
+    if (updatePollDto.status === PollStatus.CLOSED) {
+      existing.closedAt = Date.now();
+      existing.closedBy = user.userId;
+    }
+
     const saved = await this.pollRepository.save(existing);
 
     if (
-      existing.status !== PollStatus.ACTIVE &&
+      previousStatus !== PollStatus.ACTIVE &&
       saved.status === PollStatus.ACTIVE
     ) {
       await this.notificationsService.create(user, {
@@ -200,6 +220,11 @@ export class PollService {
 
   async remove(user: RequestWithUser, id: string) {
     const response = await this.findOne(user, id);
+    if (response.data!.status === PollStatus.CLOSED) {
+      throw new BadRequestException(
+        'Cannot delete a closed poll — it is part of the governance record',
+      );
+    }
     const deleted = await this.pollRepository.remove(response.data!);
 
     await this.cacheInvalidator.invalidate(CacheKeys.pollBaseKey)
@@ -225,6 +250,15 @@ export class PollService {
 
     if (pollsToRemove.length === 0) {
       throw new NotFoundException('No polls found with the provided IDs');
+    }
+
+    const closedPolls = pollsToRemove.filter(
+      (p) => p.status === PollStatus.CLOSED,
+    );
+    if (closedPolls.length > 0) {
+      throw new BadRequestException(
+        `Cannot delete ${closedPolls.length} closed poll(s) — they are part of the governance record`,
+      );
     }
 
     const deletedItems = await this.pollRepository.remove(pollsToRemove);

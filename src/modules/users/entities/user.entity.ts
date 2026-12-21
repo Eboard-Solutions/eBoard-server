@@ -68,6 +68,21 @@ export class User {
   title: string;
 
   @Column({ nullable: true })
+  boardPosition: string;
+
+  @Column({ type: 'boolean', default: true })
+  hasVotingRights: boolean;
+
+  @Column({ type: 'simple-json', nullable: true })
+  committees: string[];
+
+  @Column({ type: 'date', nullable: true })
+  termStart: string;
+
+  @Column({ type: 'date', nullable: true })
+  termEnd: string;
+
+  @Column({ nullable: true })
   phoneNumber: string;
 
   @Column({ nullable: true })

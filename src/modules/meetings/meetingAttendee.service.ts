@@ -223,7 +223,7 @@ export class MeetingAttendeeService {
       message: 'success',
       data: await this.attendeeRepo.find({
         where: { organisationId, meetingId },
-        relations: ['users'],
+        relations: ['user'],
         order: { checkedInAt: 'ASC' },
       }),
     });

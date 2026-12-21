@@ -21,6 +21,16 @@ export class CreateDocumentDto {
   @IsOptional()
   folderId?: string;
 
+  @ApiPropertyOptional({ example: 'meeting-uuid' })
+  @IsString()
+  @IsOptional()
+  meetingId?: string;
+
+  @ApiPropertyOptional({ example: 'CONFIDENTIAL', enum: ['PUBLIC', 'INTERNAL', 'CONFIDENTIAL', 'RESTRICTED'] })
+  @IsString()
+  @IsOptional()
+  confidentiality?: string;
+
   @ApiProperty({ example: ['finance', 'urgent', '2026'] })
   @IsArray()
   @IsString({ each: true })
