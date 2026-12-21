@@ -151,7 +151,7 @@ export class PollService {
       findOptions.where.organisationId = user.organisationId;
     }
 
-    // Same `select: false` trap as TaskService.update — organisationId,
+    // Same `select: false` trap as TaskService.update organisationId,
     // createdBy, version are hidden, so a plain findOne()+preload()+save()
     // writes nulls into NOT NULL columns and the request 500s. Hydrate
     // explicitly via query builder, then merge + save.
@@ -239,7 +239,7 @@ export class PollService {
   }
 
   async castVote(user: RequestWithUser, voteDto: VoteDto) {
-    // Hydrate every column we need to save back — `organisationId`, `createdBy`
+    // Hydrate every column we need to save back `organisationId`, `createdBy`
     // and `version` are `select:false`, so a plain findOne()+save() would
     // re-write them as NULL and either FK-fail or silently corrupt the row.
     // This is the same trap the update() method already documents.
@@ -285,7 +285,7 @@ export class PollService {
     } else {
       // Single-choice: clear the user's previous vote (if any) before applying
       // the new one. Skip the no-op case where they're voting for the same
-      // option twice — saves a write and avoids accidentally double-counting.
+      // option twice saves a write and avoids accidentally double-counting.
       if (targetOption.voterIds?.includes(user.userId)) {
         return new ResponseObject({
           statusCode: HttpStatus.OK,

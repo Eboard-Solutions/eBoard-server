@@ -28,11 +28,11 @@ import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 
 // REMOVED: controller-level @UseInterceptors(CacheInterceptor).
 // Two problems with that:
-//   1. Perf — every request to ANY /user/* route did a Redis round-trip
+//   1. Perf every request to ANY /user/* route did a Redis round-trip
 //      (KeyvRedis store) before reaching the handler. On a cold DB or
 //      slow Redis link this stacked with the auth guards and pushed
 //      /user/organisation-users past the frontend's 12s timeout.
-//   2. Correctness — the built-in CacheInterceptor caches by URL only.
+//   2. Correctness the built-in CacheInterceptor caches by URL only.
 //      For /user/organisation-users (a per-org route with the same URL
 //      for everyone), that meant OrgAdmin B could see OrgAdmin A's
 //      member list out of cache.
@@ -48,7 +48,7 @@ export class UsersController {
   ) {}
 
   // ── POST /user ─────────────────────────────────────────────────────────────
-  // organisationId is extracted from the JWT — not the request body.
+  // organisationId is extracted from the JWT not the request body.
   @ApiBearerAuth('access-token')
   @Post()
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)
@@ -90,7 +90,7 @@ export class UsersController {
     @Query('page') page: number = 1,
   ) {
     // Fast-path: if the caller has no organisation linked yet (e.g. JWT was
-    // issued before they registered an org), don't run the DB query — return
+    // issued before they registered an org), don't run the DB query return
     // an empty page instantly. Avoids a needless full-table scan against
     // `organisationId IS NULL`.
     if (!organisationId) {
@@ -120,7 +120,7 @@ export class UsersController {
   }
 
   // ── PATCH /user/:userId/toggle-status ──────────────────────────────────────
-  // FIX: was @Body() activate: boolean — NestJS cannot deserialize
+  // FIX: was @Body() activate: boolean NestJS cannot deserialize
   // { isActive: true } to a raw boolean parameter. Use @Body('isActive') instead.
   @ApiBearerAuth('access-token')
   @Roles(eROLE.ORG_ADMIN, eROLE.SUPER_ADMIN)

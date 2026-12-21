@@ -74,7 +74,7 @@ export class SettingService {
 
   // ── Get or auto-create settings by organisationId ─────────────────────────
   // FIX: This is what GET /settings/organizations/:id now calls.
-  // A newly registered org has no settings row yet — instead of throwing 404
+  // A newly registered org has no settings row yet instead of throwing 404
   // it creates a default record on the fly and returns it.
   async findOrCreateOrganizationSettings(id: string) {
     const setting =

@@ -38,7 +38,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 // REMOVED: controller-level @UseInterceptors(CacheInterceptor).
 // The built-in NestJS CacheInterceptor caches by URL only; for /documents/get-all
 // (a per-org endpoint with the same URL for everyone) that meant
-//   1. cross-org data leak — OrgAdmin B saw OrgAdmin A's doc list
+//   1. cross-org data leak OrgAdmin B saw OrgAdmin A's doc list
 //   2. an empty response from one org poisoned the cache for everyone else
 //      until the TTL expired, which is the "documents in DB but none on the
 //      frontend" symptom we were debugging.
@@ -122,7 +122,7 @@ export class DocumentController {
 
 
   @Get(':id')
-  // REMOVED: @Cached(CacheKeys.document(':id')) — the cache key was a per-id
+  // REMOVED: @Cached(CacheKeys.document(':id')) the cache key was a per-id
   // string, but the user's organisationId was never part of it. Combined with
   // a Redis hit on every request that's both a perf cost and a leak surface.
   // Single-document fetches don't need server caching; the frontend caches.

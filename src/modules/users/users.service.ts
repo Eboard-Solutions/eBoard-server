@@ -60,7 +60,7 @@ export class UsersService {
 
     if (userExists) {
       // Friendly, action-oriented message for the admin. Don't leak the
-      // org UUID — the caller already knows their own org. The frontend
+      // org UUID the caller already knows their own org. The frontend
       // surfaces this verbatim, so keep it concise and explain the next step.
       throw new ConflictException(
         `A member with this email is already in your organisation. Use Invite to resend their activation link.`,
@@ -96,7 +96,7 @@ export class UsersService {
       throw new BadRequestException('Error creating user: ' + message);
     }
 
-    // Send the onboarding email asynchronously — DO NOT await it. Awaiting
+    // Send the onboarding email asynchronously DO NOT await it. Awaiting
     // means a slow or 401-ing email provider blocks the response and the
     // frontend hangs (sometimes long enough to hit the axios timeout, so the
     // success toast never even fires). The user IS already saved at this

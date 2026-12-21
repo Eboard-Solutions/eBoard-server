@@ -60,7 +60,7 @@ export class DocumentService {
       .addSelect('document.version')
       .addSelect('document.createdAt');
 
-    // Scope to the org admin's organisation — every member of the same org
+    // Scope to the org admin's organisation every member of the same org
     // can see all documents belonging to that org.
     if (user.organisationId) {
       qb.where('document.organisationId = :organisationId', {

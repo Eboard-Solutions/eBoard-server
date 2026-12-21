@@ -3,7 +3,7 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Cache } from 'cache-manager';
 
 // Hard ceiling on how long any single cache operation may take. If Redis is
-// slow / unreachable we don't want the HTTP request to inherit that latency —
+// slow / unreachable we don't want the HTTP request to inherit that latency
 // 30s axios timeouts traced to this exact path were the user-visible symptom.
 const CACHE_OP_TIMEOUT_MS = 1500;
 
@@ -11,7 +11,7 @@ function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T | u
   return new Promise<T | undefined>((resolve) => {
     const t = setTimeout(() => {
       // eslint-disable-next-line no-console
-      console.warn(`[cache] ${label} timed out after ${ms}ms — skipping`);
+      console.warn(`[cache] ${label} timed out after ${ms}ms skipping`);
       resolve(undefined);
     }, ms);
     p.then(
@@ -39,7 +39,7 @@ export class CacheInvalidators {
    * background and is bounded by `CACHE_OP_TIMEOUT_MS` per operation.
    */
   async invalidate(baseKey: string, id?: string): Promise<void> {
-    // Kick off the work but don't await it — protect the request path.
+    // Kick off the work but don't await it protect the request path.
     void this.runInvalidation(baseKey, id).catch((e) => {
       this.logger.warn(`Background invalidation failed for ${baseKey}: ${e?.message ?? e}`);
     });
@@ -63,7 +63,7 @@ export class CacheInvalidators {
 
     if (trackedKeys.length) {
       this.logger.debug(`Clearing ${trackedKeys.length} tracked keys for "${baseKey}".`);
-      // Run deletes in parallel — sequential awaits multiplied the latency
+      // Run deletes in parallel sequential awaits multiplied the latency
       // by the number of tracked keys (the original blocker).
       await Promise.all(
         trackedKeys.map((k) =>

@@ -36,7 +36,7 @@ import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 @ApiBearerAuth('access-token')
 @UseInterceptors(CacheInterceptor)
 @Controller('settings')
-@UseGuards(AtGuard) // FIX: guard was missing — @GetUser() returned nothing without it
+@UseGuards(AtGuard) // FIX: guard was missing @GetUser() returned nothing without it
 export class SettingController {
   constructor(private readonly settingService: SettingService) {}
 

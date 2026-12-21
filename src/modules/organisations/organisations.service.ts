@@ -269,7 +269,7 @@ export class OrganisationsService {
   }
 
   // ── Get organisation by ID ─────────────────────────────────────────────────
-  // FIX: Query by organisationId only — do NOT filter by users relation.
+  // FIX: Query by organisationId only do NOT filter by users relation.
   // The old query `where: { organisationId, users: { userId } }` caused TypeORM
   // to INNER JOIN users and return null whenever the join produced no rows,
   // even though the org existed. The caller (controller) already enforces
@@ -327,7 +327,7 @@ export class OrganisationsService {
   }
 
   // ── Update organisation ────────────────────────────────────────────────────
-  // FIX: Same bug as getOrganisation — removed `users: { userId }` from where.
+  // FIX: Same bug as getOrganisation removed `users: { userId }` from where.
   async updateOrganisation(
     organisationId: string,
     updateDto: UpdateOrganisationDto,

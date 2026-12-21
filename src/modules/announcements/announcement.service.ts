@@ -156,7 +156,7 @@ export class AnnouncementService {
       findOptions.where.organisationId = user.organisationId;
     }
 
-    // Same `select: false` trap as TaskService.update — organisationId,
+    // Same `select: false` trap as TaskService.update organisationId,
     // publishedBy, version are hidden from default selects, so a plain
     // findOne()+preload() loses them and save() writes nulls into NOT NULL
     // columns (500). Fully hydrate via query builder, then merge + save.

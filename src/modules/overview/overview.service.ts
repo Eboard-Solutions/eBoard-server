@@ -75,7 +75,7 @@ export class OverviewService {
   async getDashboardStats(user: RequestWithUser) {
     const organisationId = user.organisationId;
 
-    // Run independent queries in parallel — keeps the analytics endpoint
+    // Run independent queries in parallel keeps the analytics endpoint
     // snappy enough that the dashboard's 90s polling cadence doesn't pile up.
     const [
       upcomingMeetings,
@@ -172,7 +172,7 @@ export class OverviewService {
     const start = new Date(now.getFullYear(), now.getMonth() - 5, 1);
 
     // Pull every meeting in the window with its attendees in one query, then
-    // bucket in memory — avoids 6 round-trips and keeps the SQL simple enough
+    // bucket in memory avoids 6 round-trips and keeps the SQL simple enough
     // to work across Postgres + SQLite test setups.
     const meetings = await this.meetingRepo
       .createQueryBuilder('meeting')

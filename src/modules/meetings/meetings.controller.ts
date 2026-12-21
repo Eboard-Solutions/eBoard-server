@@ -108,7 +108,7 @@ export class MeetingsController {
     });
   }
 
-  // FIX: removed @Public() — when @Public() is present, AtGuard skips JWT
+  // FIX: removed @Public() when @Public() is present, AtGuard skips JWT
   // verification entirely, so request.user is never set. RolesGuard then
   // tries to read user.role and finds undefined → 403 Forbidden.
   // These routes must be authenticated so @GetUser() works correctly.
@@ -142,7 +142,7 @@ export class MeetingsController {
     );
   }
 
-  // FIX: removed @Public() — update now requires a valid JWT
+  // FIX: removed @Public() update now requires a valid JWT
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Patch(':meetingId')
   async update(
@@ -159,7 +159,7 @@ export class MeetingsController {
     );
   }
 
-  // FIX: removed @Public() — delete now requires a valid JWT
+  // FIX: removed @Public() delete now requires a valid JWT
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN)
   @Delete(':meetingId')
   async remove(

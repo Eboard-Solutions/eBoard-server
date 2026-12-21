@@ -90,7 +90,7 @@ export class TaskService {
 
     const saved = await this.taskRepository.save(task);
 
-    // Fire-and-forget — same reasoning as in update(): keep the create
+    // Fire-and-forget same reasoning as in update(): keep the create
     // response fast for the user; notifications are non-critical.
     if (saved.assigneeId) {
       void this.notificationsService
@@ -131,7 +131,7 @@ export class TaskService {
       throw new NotFoundException(`Task with ID ${id} not found`);
     }
 
-    // Note: removed the cache invalidation that was here — invalidating on
+    // Note: removed the cache invalidation that was here invalidating on
     // every read is both wrong (reads shouldn't mutate state) and pointless
     // (we no longer cache list/detail responses on the controller).
 
@@ -150,7 +150,7 @@ export class TaskService {
     // BUG FIX: TaskEntity marks organisationId, createdBy and version with
     // `select: false`. A plain findOne() / preload() therefore loads the row
     // WITHOUT those columns, and the subsequent save() writes them back as
-    // null — Postgres then rejects with NOT NULL violation (the 500 the user
+    // null Postgres then rejects with NOT NULL violation (the 500 the user
     // saw on every task update). We use a query builder with addSelect so the
     // entity is fully hydrated, then merge + save normally.
     const qb = this.taskRepository
@@ -180,7 +180,7 @@ export class TaskService {
       throw new ForbiddenException('Your role is not permitted to update tasks');
     }
 
-    // Board members may update a task only if they own a stake in it —
+    // Board members may update a task only if they own a stake in it
     // either as the assignee or the original creator. The previous version
     // only allowed assignees, which 403'd legitimate edits to tasks members
     // had created themselves.
@@ -191,7 +191,7 @@ export class TaskService {
       if (!isAssignee && !isCreator) {
         throw new ForbiddenException('You can only update tasks assigned to you or created by you');
       }
-      // Board members cannot reassign or change who created a task — those
+      // Board members cannot reassign or change who created a task those
       // are admin-only operations. Silently rejecting these instead of
       // dropping them keeps the audit trail honest.
       if (
@@ -251,7 +251,7 @@ export class TaskService {
       }
     }
 
-    // Re-assignment notification — admins moving a task to a new owner.
+    // Re-assignment notification admins moving a task to a new owner.
     // Without this, the new assignee had no idea a task had landed on them
     // until they refreshed the Tasks page.
     const assigneeChanged =

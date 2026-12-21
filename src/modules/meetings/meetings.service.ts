@@ -278,7 +278,7 @@ export class MeetingsService {
     // Validate time ordering when start or end time is being updated
     if (normalisedUpdate.startTime || normalisedUpdate.endTime) {
       // FIX: resolve the date from the DTO first, then fall back to the
-      // stored scheduledDate — never use startTime/endTime as the date source
+      // stored scheduledDate never use startTime/endTime as the date source
       const dateSource = normalisedUpdate.date
         ? normalisedUpdate.date
         : extractDate(new Date(meeting.scheduledDate).toISOString());

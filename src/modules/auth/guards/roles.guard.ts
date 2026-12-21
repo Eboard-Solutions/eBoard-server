@@ -18,7 +18,7 @@ export class RolesGuard implements CanActivate {
       context.getHandler(),
     );
 
-    // No roles required on this route — allow through
+    // No roles required on this route allow through
     if (!requiredRoles) return true;
 
     const { user } = context.switchToHttp().getRequest<RequestWithUser>();

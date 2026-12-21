@@ -1,4 +1,4 @@
-# E-Board MIS — Backend Development Guide
+# E-Board MIS Backend Development Guide
 
 ## 📋 Table of Contents
 
@@ -40,7 +40,7 @@ The E-Board MIS backend is built with **NestJS**, a progressive Node.js framewor
 
 ### Key Features
 
-- **RESTful API** — all routes served under the root path (no `/api/v1` prefix)
+- **RESTful API** all routes served under the root path (no `/api/v1` prefix)
 - **JWT-based authentication** with access + refresh token flow
 - **Role-based access control (RBAC)** with four system roles and custom role support
 - **PostgreSQL database** with TypeORM
@@ -330,10 +330,10 @@ Both guards are registered globally in `app.module.ts` via `APP_GUARD`:
 
 | Guard            | Purpose                                                                      |
 | ---------------- | ---------------------------------------------------------------------------- |
-| **`AtGuard`**    | JWT access-token authentication — applies to every endpoint by default       |
-| **`RolesGuard`** | RBAC enforcement — reads `@Roles()` metadata and rejects unauthorised access |
+| **`AtGuard`**    | JWT access-token authentication applies to every endpoint by default       |
+| **`RolesGuard`** | RBAC enforcement reads `@Roles()` metadata and rejects unauthorised access |
 
-> **Production rule**: Every authenticated endpoint **must** have an explicit `@Roles()` decorator. Endpoints decorated with `@Public()` bypass `AtGuard` (no authentication required) — these should be limited to auth flows only (login, register, password reset, account activation).
+> **Production rule**: Every authenticated endpoint **must** have an explicit `@Roles()` decorator. Endpoints decorated with `@Public()` bypass `AtGuard` (no authentication required) these should be limited to auth flows only (login, register, password reset, account activation).
 
 ### Rate Limiting (Throttler)
 
@@ -475,8 +475,8 @@ The table below defines which roles have access to each functional area. Every a
 >
 > **Auth legend**:
 >
-> - 🔓 **Public** — no authentication required (login, register, password-reset flows only)
-> - 🛡️ **Role** — JWT required + specific roles enforced (listed in Roles column)
+> - 🔓 **Public** no authentication required (login, register, password-reset flows only)
+> - 🛡️ **Role** JWT required + specific roles enforced (listed in Roles column)
 >
 > **Role shorthand used in tables**:
 >
@@ -489,31 +489,31 @@ The table below defines which roles have access to each functional area. Every a
 
 ---
 
-### 1. Authentication Controller — `/auth`
+### 1. Authentication Controller `/auth`
 
 Self-service identity endpoints. Public endpoints are limited to unauthenticated flows (login, registration, password reset, account activation). All other endpoints require a valid access token and apply to the caller's own account regardless of role.
 
 | #   | Method | Endpoint                            | Description                            | Auth | Roles          | Notes                                |
 | --- | ------ | ----------------------------------- | -------------------------------------- | :--: | -------------- | ------------------------------------ |
-| 1   | POST   | `/auth/introspect`                  | Verify token validity                  |  🛡️  | SA, OA, SE, BM | —                                    |
-| 2   | POST   | `/auth/register/org-admin`          | Register new organisation admin        |  🔓  | —              | —                                    |
-| 3   | POST   | `/auth/login`                       | Login (normal user / board member)     |  🔓  | —              | Throttle: 5 req/60s                  |
-| 4   | POST   | `/auth/super-admin/login`           | Login (super admin)                    |  🔓  | —              | Throttle: 5 req/60s                  |
-| 5   | POST   | `/auth/org-admin/login`             | Login (org admin)                      |  🔓  | —              | Throttle: 5 req/60s                  |
-| 6   | GET    | `/auth/me`                          | Get current user profile               |  🛡️  | SA, OA, SE, BM | —                                    |
-| 7   | PATCH  | `/auth/me`                          | Update own profile                     |  🛡️  | SA, OA, SE, BM | —                                    |
-| 8   | POST   | `/auth/logout/:userId`              | Logout user                            |  🛡️  | SA, OA, SE, BM | —                                    |
-| 9   | POST   | `/auth/refresh-tokens`              | Refresh JWT tokens                     |  🔓  | —              | Requires refresh token via `RtGuard` |
-| 10  | POST   | `/auth/forgot-password`             | Forgot password (normal user)          |  🔓  | —              | Throttle: 3 req/60s                  |
-| 11  | POST   | `/auth/forgot-password/super-admin` | Forgot password (super admin)          |  🔓  | —              | Throttle: 3 req/60s                  |
-| 12  | POST   | `/auth/reset-password`              | Reset password with token              |  🔓  | —              | —                                    |
+| 1   | POST   | `/auth/introspect`                  | Verify token validity                  |  🛡️  | SA, OA, SE, BM |                                    |
+| 2   | POST   | `/auth/register/org-admin`          | Register new organisation admin        |  🔓  |              |                                    |
+| 3   | POST   | `/auth/login`                       | Login (normal user / board member)     |  🔓  |              | Throttle: 5 req/60s                  |
+| 4   | POST   | `/auth/super-admin/login`           | Login (super admin)                    |  🔓  |              | Throttle: 5 req/60s                  |
+| 5   | POST   | `/auth/org-admin/login`             | Login (org admin)                      |  🔓  |              | Throttle: 5 req/60s                  |
+| 6   | GET    | `/auth/me`                          | Get current user profile               |  🛡️  | SA, OA, SE, BM |                                    |
+| 7   | PATCH  | `/auth/me`                          | Update own profile                     |  🛡️  | SA, OA, SE, BM |                                    |
+| 8   | POST   | `/auth/logout/:userId`              | Logout user                            |  🛡️  | SA, OA, SE, BM |                                    |
+| 9   | POST   | `/auth/refresh-tokens`              | Refresh JWT tokens                     |  🔓  |              | Requires refresh token via `RtGuard` |
+| 10  | POST   | `/auth/forgot-password`             | Forgot password (normal user)          |  🔓  |              | Throttle: 3 req/60s                  |
+| 11  | POST   | `/auth/forgot-password/super-admin` | Forgot password (super admin)          |  🔓  |              | Throttle: 3 req/60s                  |
+| 12  | POST   | `/auth/reset-password`              | Reset password with token              |  🔓  |              |                                    |
 | 13  | POST   | `/auth/change-password`             | Change password (authenticated)        |  🛡️  | SA, OA, SE, BM | Uses `@GetUser('userId')`            |
-| 14  | POST   | `/auth/activate-account`            | Activate account with invitation token |  🔓  | —              | —                                    |
+| 14  | POST   | `/auth/activate-account`            | Activate account with invitation token |  🔓  |              |                                    |
 | 15  | DELETE | `/auth/delete-account/:id`          | Delete user account                    |  🛡️  | SA, OA         | Admin-managed in production          |
 
 ---
 
-### 2. Users Controller — `/user`
+### 2. Users Controller `/user`
 
 **Class-level guards**: `@UseGuards(AtGuard, RolesGuard)`
 
@@ -524,33 +524,33 @@ User management is an administrative function. Only `SUPER_ADMIN` and `ORG_ADMIN
 | 1   | POST   | `/user`                       | Create a new user                  |  🛡️  | OA, SA | Org admins create users in their org       |
 | 2   | POST   | `/user/super-admin`           | Create super admin account         |  🛡️  | SA     | Production: restricted to existing SA only |
 | 3   | GET    | `/user/:userId`               | Get single user by ID              |  🛡️  | OA, SA | `ParseUUIDPipe`                            |
-| 4   | PATCH  | `/user/:userId/toggle-status` | Activate / deactivate user         |  🛡️  | OA, SA | —                                          |
-| 5   | PATCH  | `/user/:userId/change-role`   | Change user's system role          |  🛡️  | SA, OA | —                                          |
+| 4   | PATCH  | `/user/:userId/toggle-status` | Activate / deactivate user         |  🛡️  | OA, SA |                                          |
+| 5   | PATCH  | `/user/:userId/change-role`   | Change user's system role          |  🛡️  | SA, OA |                                          |
 | 6   | GET    | `/user/user`                  | List all users (platform-wide)     |  🛡️  | SA     | Production: restricted to platform admin   |
 | 7   | GET    | `/user/organisation-users`    | Get users in caller's organisation |  🛡️  | OA, SA | Org-scoped user listing                    |
-| 8   | PATCH  | `/user/:userId`               | Update user details                |  🛡️  | SA, OA | —                                          |
-| 9   | POST   | `/user/:userId/assign-role`   | Assign system or custom role       |  🛡️  | OA, SA | —                                          |
-| 10  | GET    | `/user/:userId/permissions`   | Get user's effective permissions   |  🛡️  | OA, SA | —                                          |
+| 8   | PATCH  | `/user/:userId`               | Update user details                |  🛡️  | SA, OA |                                          |
+| 9   | POST   | `/user/:userId/assign-role`   | Assign system or custom role       |  🛡️  | OA, SA |                                          |
+| 10  | GET    | `/user/:userId/permissions`   | Get user's effective permissions   |  🛡️  | OA, SA |                                          |
 | 11  | DELETE | `/user/:userId`               | Delete user                        |  🛡️  | SA, OA | `ParseUUIDPipe`                            |
 
 ---
 
-### 3. Organisations Controller — `/organisations`
+### 3. Organisations Controller `/organisations`
 
 **Class-level guards**: `@UseGuards(AtGuard, RolesGuard)` • `@ApiBearerAuth`
 
 | #   | Method | Endpoint                  | Description                 | Auth | Roles  | Notes |
 | --- | ------ | ------------------------- | --------------------------- | :--: | ------ | ----- |
-| 1   | POST   | `/organisations/register` | Register a new organisation |  🛡️  | OA     | —     |
-| 2   | GET    | `/organisations/pending`  | Get pending organisations   |  🛡️  | SA     | —     |
-| 3   | GET    | `/organisations/:id`      | Get organisation by ID      |  🛡️  | SA     | —     |
-| 4   | GET    | `/organisations`          | List all organisations      |  🛡️  | SA     | —     |
-| 5   | PATCH  | `/organisations/:id`      | Update organisation         |  🛡️  | SA, OA | —     |
-| 6   | DELETE | `/organisations/:id`      | Delete organisation         |  🛡️  | SA     | —     |
+| 1   | POST   | `/organisations/register` | Register a new organisation |  🛡️  | OA     |     |
+| 2   | GET    | `/organisations/pending`  | Get pending organisations   |  🛡️  | SA     |     |
+| 3   | GET    | `/organisations/:id`      | Get organisation by ID      |  🛡️  | SA     |     |
+| 4   | GET    | `/organisations`          | List all organisations      |  🛡️  | SA     |     |
+| 5   | PATCH  | `/organisations/:id`      | Update organisation         |  🛡️  | SA, OA |     |
+| 6   | DELETE | `/organisations/:id`      | Delete organisation         |  🛡️  | SA     |     |
 
 ---
 
-### 4. Meetings Controller — `/meetings`
+### 4. Meetings Controller `/meetings`
 
 **Class-level**: `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
 
@@ -558,24 +558,24 @@ User management is an administrative function. Only `SUPER_ADMIN` and `ORG_ADMIN
 
 | #   | Method | Endpoint                                 | Description                 | Auth | Roles          | Notes                      |
 | --- | ------ | ---------------------------------------- | --------------------------- | :--: | -------------- | -------------------------- |
-| 1   | POST   | `/meetings`                              | Create a new meeting        |  🛡️  | OA, SE         | —                          |
+| 1   | POST   | `/meetings`                              | Create a new meeting        |  🛡️  | OA, SE         |                          |
 | 2   | GET    | `/meetings`                              | List all meetings           |  🛡️  | SA, OA, SE, BM | Query: `?limit=&page=`     |
-| 3   | GET    | `/meetings/:meetingId`                   | Get single meeting          |  🛡️  | SA, OA, SE, BM | —                          |
-| 4   | POST   | `/meetings/:meetingId/cancel`            | Cancel a meeting            |  🛡️  | OA, SE         | —                          |
-| 5   | POST   | `/meetings/:meetingId/start`             | Start a meeting             |  🛡️  | OA, SE         | —                          |
-| 6   | POST   | `/meetings/:meetingId/complete`          | Complete a meeting          |  🛡️  | OA, SE         | —                          |
-| 7   | PATCH  | `/meetings/:meetingId`                   | Update meeting              |  🛡️  | OA, SE         | —                          |
-| 8   | DELETE | `/meetings/:meetingId`                   | Delete meeting              |  🛡️  | OA, SE         | —                          |
-| 9   | POST   | `/meetings/:meetingId/attendee`          | Add attendees to meeting    |  🛡️  | OA, SE         | —                          |
+| 3   | GET    | `/meetings/:meetingId`                   | Get single meeting          |  🛡️  | SA, OA, SE, BM |                          |
+| 4   | POST   | `/meetings/:meetingId/cancel`            | Cancel a meeting            |  🛡️  | OA, SE         |                          |
+| 5   | POST   | `/meetings/:meetingId/start`             | Start a meeting             |  🛡️  | OA, SE         |                          |
+| 6   | POST   | `/meetings/:meetingId/complete`          | Complete a meeting          |  🛡️  | OA, SE         |                          |
+| 7   | PATCH  | `/meetings/:meetingId`                   | Update meeting              |  🛡️  | OA, SE         |                          |
+| 8   | DELETE | `/meetings/:meetingId`                   | Delete meeting              |  🛡️  | OA, SE         |                          |
+| 9   | POST   | `/meetings/:meetingId/attendee`          | Add attendees to meeting    |  🛡️  | OA, SE         |                          |
 | 10  | GET    | `/meetings/:meetingId/attendees`         | Get meeting attendees       |  🛡️  | SA, OA, SE, BM | `ParseUUIDPipe`            |
 | 11  | GET    | `/meetings/:meetingId/attendee-stats`    | Get attendee statistics     |  🛡️  | OA, SE         | `ParseUUIDPipe`            |
 | 12  | GET    | `/meetings/my-meetings`                  | Get current user's meetings |  🛡️  | SA, OA, SE, BM | Query: `?includeDeclined=` |
 | 13  | PATCH  | `/meetings/:meetingId/rsvp`              | Update RSVP status          |  🛡️  | OA, SE, BM     | `ParseUUIDPipe`            |
-| 14  | DELETE | `/meetings/:meetingId/attendees/:userId` | Remove attendee             |  🛡️  | OA, SE         | —                          |
+| 14  | DELETE | `/meetings/:meetingId/attendees/:userId` | Remove attendee             |  🛡️  | OA, SE         |                          |
 
 ---
 
-### 5. Meeting Sessions Controller — `/meetings`
+### 5. Meeting Sessions Controller `/meetings`
 
 **Class-level**: `@ApiTags('Meeting Sessions')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
 
@@ -583,65 +583,65 @@ User management is an administrative function. Only `SUPER_ADMIN` and `ORG_ADMIN
 
 | #   | Method | Endpoint                                     | Description                       | Auth | Roles          | Notes                      |
 | --- | ------ | -------------------------------------------- | --------------------------------- | :--: | -------------- | -------------------------- |
-| 1   | POST   | `/meetings/sessions`                         | Create session (start video call) |  🛡️  | OA, SE         | —                          |
-| 2   | GET    | `/meetings/sessions/:sessionId`              | Get session details               |  🛡️  | SA, OA, SE, BM | —                          |
-| 3   | GET    | `/meetings/:meetingId/session`               | Get active session for meeting    |  🛡️  | SA, OA, SE, BM | —                          |
-| 4   | POST   | `/meetings/sessions/:sessionId/start`        | Start (activate) session          |  🛡️  | OA, SE         | —                          |
-| 5   | POST   | `/meetings/sessions/:sessionId/end`          | End session                       |  🛡️  | OA, SE         | —                          |
+| 1   | POST   | `/meetings/sessions`                         | Create session (start video call) |  🛡️  | OA, SE         |                          |
+| 2   | GET    | `/meetings/sessions/:sessionId`              | Get session details               |  🛡️  | SA, OA, SE, BM |                          |
+| 3   | GET    | `/meetings/:meetingId/session`               | Get active session for meeting    |  🛡️  | SA, OA, SE, BM |                          |
+| 4   | POST   | `/meetings/sessions/:sessionId/start`        | Start (activate) session          |  🛡️  | OA, SE         |                          |
+| 5   | POST   | `/meetings/sessions/:sessionId/end`          | End session                       |  🛡️  | OA, SE         |                          |
 | 6   | POST   | `/meetings/sessions/:sessionId/join`         | Join session as participant       |  🛡️  | OA, SE, BM     | Body: `{peerId, socketId}` |
-| 7   | POST   | `/meetings/sessions/:sessionId/leave`        | Leave session                     |  🛡️  | OA, SE, BM     | —                          |
-| 8   | GET    | `/meetings/sessions/:sessionId/participants` | Get session participants          |  🛡️  | SA, OA, SE, BM | —                          |
-| 9   | PATCH  | `/meetings/sessions/:sessionId/participant`  | Update participant media state    |  🛡️  | OA, SE, BM     | —                          |
+| 7   | POST   | `/meetings/sessions/:sessionId/leave`        | Leave session                     |  🛡️  | OA, SE, BM     |                          |
+| 8   | GET    | `/meetings/sessions/:sessionId/participants` | Get session participants          |  🛡️  | SA, OA, SE, BM |                          |
+| 9   | PATCH  | `/meetings/sessions/:sessionId/participant`  | Update participant media state    |  🛡️  | OA, SE, BM     |                          |
 
 #### Check-In / Attendance
 
 | #   | Method | Endpoint                                      | Description                | Auth | Roles      | Notes                  |
 | --- | ------ | --------------------------------------------- | -------------------------- | :--: | ---------- | ---------------------- |
-| 10  | POST   | `/meetings/:meetingId/generate-checkin-code`  | Generate check-in code     |  🛡️  | OA, SE     | —                      |
-| 11  | POST   | `/meetings/check-in`                          | Self check-in to meeting   |  🛡️  | OA, SE, BM | —                      |
+| 10  | POST   | `/meetings/:meetingId/generate-checkin-code`  | Generate check-in code     |  🛡️  | OA, SE     |                      |
+| 11  | POST   | `/meetings/check-in`                          | Self check-in to meeting   |  🛡️  | OA, SE, BM |                      |
 | 12  | POST   | `/meetings/:meetingId/manual-checkin/:userId` | Manual check-in for user   |  🛡️  | OA, SE     | Admin / secretary only |
-| 13  | GET    | `/meetings/:meetingId/checkin-stats`          | Get check-in statistics    |  🛡️  | OA, SE     | —                      |
-| 14  | GET    | `/meetings/:meetingId/checked-in-attendees`   | Get checked-in attendees   |  🛡️  | OA, SE     | —                      |
-| 15  | POST   | `/meetings/:meetingId/finalize-attendance`    | Finalize attendance record |  🛡️  | OA, SE     | —                      |
+| 13  | GET    | `/meetings/:meetingId/checkin-stats`          | Get check-in statistics    |  🛡️  | OA, SE     |                      |
+| 14  | GET    | `/meetings/:meetingId/checked-in-attendees`   | Get checked-in attendees   |  🛡️  | OA, SE     |                      |
+| 15  | POST   | `/meetings/:meetingId/finalize-attendance`    | Finalize attendance record |  🛡️  | OA, SE     |                      |
 
 #### Reminders
 
 | #   | Method | Endpoint                                    | Description                 | Auth | Roles          | Notes                 |
 | --- | ------ | ------------------------------------------- | --------------------------- | :--: | -------------- | --------------------- |
-| 16  | POST   | `/meetings/reminders`                       | Create meeting reminders    |  🛡️  | OA, SE         | —                     |
-| 17  | GET    | `/meetings/:meetingId/reminders`            | Get reminders for a meeting |  🛡️  | OA, SE         | —                     |
+| 16  | POST   | `/meetings/reminders`                       | Create meeting reminders    |  🛡️  | OA, SE         |                     |
+| 17  | GET    | `/meetings/:meetingId/reminders`            | Get reminders for a meeting |  🛡️  | OA, SE         |                     |
 | 18  | GET    | `/meetings/reminders/my-reminders`          | Get user's own reminders    |  🛡️  | SA, OA, SE, BM | Query: `?unreadOnly=` |
-| 19  | PATCH  | `/meetings/reminders/:reminderId/mark-read` | Mark reminder as read       |  🛡️  | SA, OA, SE, BM | —                     |
-| 20  | DELETE | `/meetings/reminders/:reminderId`           | Cancel / delete reminder    |  🛡️  | OA, SE         | —                     |
+| 19  | PATCH  | `/meetings/reminders/:reminderId/mark-read` | Mark reminder as read       |  🛡️  | SA, OA, SE, BM |                     |
+| 20  | DELETE | `/meetings/reminders/:reminderId`           | Cancel / delete reminder    |  🛡️  | OA, SE         |                     |
 | 21  | GET    | `/meetings/reminders/stats`                 | Get reminder statistics     |  🛡️  | OA, SE         | Query: `?meetingId=`  |
 
 #### Recordings
 
 | #   | Method | Endpoint                                         | Description                    | Auth | Roles          | Notes                          |
 | --- | ------ | ------------------------------------------------ | ------------------------------ | :--: | -------------- | ------------------------------ |
-| 22  | POST   | `/meetings/sessions/:sessionId/recordings/start` | Start recording                |  🛡️  | OA, SE         | —                              |
-| 23  | POST   | `/meetings/recordings/:recordingId/stop`         | Stop recording                 |  🛡️  | OA, SE         | —                              |
+| 22  | POST   | `/meetings/sessions/:sessionId/recordings/start` | Start recording                |  🛡️  | OA, SE         |                              |
+| 23  | POST   | `/meetings/recordings/:recordingId/stop`         | Stop recording                 |  🛡️  | OA, SE         |                              |
 | 24  | POST   | `/meetings/recordings/:recordingId/upload`       | Upload recorded video          |  🛡️  | SE             | Multipart file upload          |
 | 25  | GET    | `/meetings/meetings/:meetingId/recordings`       | Get all recordings for meeting |  🛡️  | SA, OA, SE, BM | ⚠️ Doubled `/meetings/` prefix |
-| 26  | GET    | `/meetings/recordings/:recordingId`              | Get recording details          |  🛡️  | SA, OA, SE, BM | —                              |
-| 27  | PATCH  | `/meetings/recordings/:recordingId`              | Update recording metadata      |  🛡️  | OA, SE         | —                              |
-| 28  | DELETE | `/meetings/recordings/:recordingId`              | Delete recording               |  🛡️  | OA, SE         | —                              |
+| 26  | GET    | `/meetings/recordings/:recordingId`              | Get recording details          |  🛡️  | SA, OA, SE, BM |                              |
+| 27  | PATCH  | `/meetings/recordings/:recordingId`              | Update recording metadata      |  🛡️  | OA, SE         |                              |
+| 28  | DELETE | `/meetings/recordings/:recordingId`              | Delete recording               |  🛡️  | OA, SE         |                              |
 
 ---
 
-### 6. Transcriptions Controller — `/transcriptions`
+### 6. Transcriptions Controller `/transcriptions`
 
 **Class-level**: `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
 
-Transcription management is primarily a Secretary function. Read-only access (viewing, exporting, searching) is available to all organisation members. In production, export and search endpoints must also require authentication — they should not be public.
+Transcription management is primarily a Secretary function. Read-only access (viewing, exporting, searching) is available to all organisation members. In production, export and search endpoints must also require authentication they should not be public.
 
 | #   | Method | Endpoint                                                | Description                        | Auth | Roles          | Notes                                           |
 | --- | ------ | ------------------------------------------------------- | ---------------------------------- | :--: | -------------- | ----------------------------------------------- |
 | 1   | POST   | `/transcriptions/start/:recordingId`                    | Start transcription for recording  |  🛡️  | SE             | AI-powered                                      |
-| 2   | POST   | `/transcriptions/summary/:transcriptionId`              | Generate AI summary                |  🛡️  | SE             | —                                               |
-| 3   | GET    | `/transcriptions/:transcriptionId`                      | Get transcription by ID            |  🛡️  | SA, OA, SE, BM | —                                               |
-| 4   | GET    | `/transcriptions/meeting/:meetingId`                    | Get all transcriptions for meeting |  🛡️  | SE             | —                                               |
-| 5   | POST   | `/transcriptions/edit/:transcriptId/segment/:segmentId` | Edit transcript segment            |  🛡️  | SE             | —                                               |
+| 2   | POST   | `/transcriptions/summary/:transcriptionId`              | Generate AI summary                |  🛡️  | SE             |                                               |
+| 3   | GET    | `/transcriptions/:transcriptionId`                      | Get transcription by ID            |  🛡️  | SA, OA, SE, BM |                                               |
+| 4   | GET    | `/transcriptions/meeting/:meetingId`                    | Get all transcriptions for meeting |  🛡️  | SE             |                                               |
+| 5   | POST   | `/transcriptions/edit/:transcriptId/segment/:segmentId` | Edit transcript segment            |  🛡️  | SE             |                                               |
 | 6   | GET    | `/transcriptions/export/vtt/:transcriptId`              | Export as WebVTT                   |  🛡️  | SA, OA, SE, BM | Production: must require auth                   |
 | 7   | GET    | `/transcriptions/export/srt/:transcriptId`              | Export as SRT                      |  🛡️  | SA, OA, SE, BM | Production: must require auth                   |
 | 8   | GET    | `/transcriptions/export/json/:transcriptId`             | Export as JSON                     |  🛡️  | SA, OA, SE, BM | Production: must require auth                   |
@@ -650,7 +650,7 @@ Transcription management is primarily a Secretary function. Read-only access (vi
 
 ---
 
-### 7. Agenda Controller — `/agendas`
+### 7. Agenda Controller `/agendas`
 
 **Class-level**: `@ApiTags('Agenda')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
 
@@ -658,24 +658,24 @@ Agenda creation and management is restricted to `ORG_ADMIN` and `SECRETARY`. All
 
 | #   | Method | Endpoint                                    | Description                 | Auth | Roles          | Notes                          |
 | --- | ------ | ------------------------------------------- | --------------------------- | :--: | -------------- | ------------------------------ |
-| 1   | POST   | `/agendas`                                  | Create new agenda           |  🛡️  | OA, SE         | —                              |
+| 1   | POST   | `/agendas`                                  | Create new agenda           |  🛡️  | OA, SE         |                              |
 | 2   | GET    | `/agendas`                                  | List all agendas            |  🛡️  | SA, OA, SE, BM | Query: `?page=&limit=&status=` |
-| 3   | GET    | `/agendas/meeting/:meetingId`               | Get agenda by meeting       |  🛡️  | SA, OA, SE, BM | —                              |
-| 4   | GET    | `/agendas/:agendaId`                        | Get agenda by ID            |  🛡️  | SA, OA, SE, BM | —                              |
-| 5   | PATCH  | `/agendas/:agendaId`                        | Update agenda               |  🛡️  | OA, SE         | —                              |
-| 6   | DELETE | `/agendas/:agendaId`                        | Delete agenda               |  🛡️  | OA, SE         | —                              |
-| 7   | POST   | `/agendas/:agendaId/publish`                | Publish agenda              |  🛡️  | OA, SE         | —                              |
-| 8   | POST   | `/agendas/:agendaId/items`                  | Add item to agenda          |  🛡️  | OA, SE         | —                              |
-| 9   | PATCH  | `/agendas/:agendaId/items/:itemId`          | Update agenda item          |  🛡️  | OA, SE         | —                              |
-| 10  | DELETE | `/agendas/:agendaId/items/:itemId`          | Delete agenda item          |  🛡️  | OA, SE         | —                              |
-| 11  | POST   | `/agendas/:agendaId/items/reorder`          | Reorder agenda items        |  🛡️  | OA, SE         | —                              |
-| 12  | POST   | `/agendas/:agendaId/items/:itemId/start`    | Start agenda item (live)    |  🛡️  | OA, SE         | —                              |
-| 13  | POST   | `/agendas/:agendaId/items/:itemId/complete` | Complete agenda item (live) |  🛡️  | OA, SE         | —                              |
-| 14  | GET    | `/agendas/:agendaId/stats`                  | Get agenda statistics       |  🛡️  | SA, OA, SE, BM | —                              |
+| 3   | GET    | `/agendas/meeting/:meetingId`               | Get agenda by meeting       |  🛡️  | SA, OA, SE, BM |                              |
+| 4   | GET    | `/agendas/:agendaId`                        | Get agenda by ID            |  🛡️  | SA, OA, SE, BM |                              |
+| 5   | PATCH  | `/agendas/:agendaId`                        | Update agenda               |  🛡️  | OA, SE         |                              |
+| 6   | DELETE | `/agendas/:agendaId`                        | Delete agenda               |  🛡️  | OA, SE         |                              |
+| 7   | POST   | `/agendas/:agendaId/publish`                | Publish agenda              |  🛡️  | OA, SE         |                              |
+| 8   | POST   | `/agendas/:agendaId/items`                  | Add item to agenda          |  🛡️  | OA, SE         |                              |
+| 9   | PATCH  | `/agendas/:agendaId/items/:itemId`          | Update agenda item          |  🛡️  | OA, SE         |                              |
+| 10  | DELETE | `/agendas/:agendaId/items/:itemId`          | Delete agenda item          |  🛡️  | OA, SE         |                              |
+| 11  | POST   | `/agendas/:agendaId/items/reorder`          | Reorder agenda items        |  🛡️  | OA, SE         |                              |
+| 12  | POST   | `/agendas/:agendaId/items/:itemId/start`    | Start agenda item (live)    |  🛡️  | OA, SE         |                              |
+| 13  | POST   | `/agendas/:agendaId/items/:itemId/complete` | Complete agenda item (live) |  🛡️  | OA, SE         |                              |
+| 14  | GET    | `/agendas/:agendaId/stats`                  | Get agenda statistics       |  🛡️  | SA, OA, SE, BM |                              |
 
 ---
 
-### 8. Minutes Controller — `/minutes`
+### 8. Minutes Controller `/minutes`
 
 **Class-level**: `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
 
@@ -683,23 +683,23 @@ Minutes management is primarily a `SECRETARY` responsibility. The `ORG_ADMIN` ro
 
 | #   | Method | Endpoint                            | Description               | Auth | Roles          | Notes                          |
 | --- | ------ | ----------------------------------- | ------------------------- | :--: | -------------- | ------------------------------ |
-| 1   | POST   | `/minutes`                          | Create minutes            |  🛡️  | SE             | —                              |
+| 1   | POST   | `/minutes`                          | Create minutes            |  🛡️  | SE             |                              |
 | 2   | GET    | `/minutes`                          | List all minutes          |  🛡️  | SA, OA, SE, BM | Query: `?page=&limit=&status=` |
-| 3   | GET    | `/minutes/meeting/:meetingId`       | Get minutes by meeting    |  🛡️  | SA, OA, SE, BM | —                              |
-| 4   | GET    | `/minutes/:minutesId`               | Get minutes by ID         |  🛡️  | SA, OA, SE, BM | —                              |
-| 5   | PATCH  | `/minutes/:minutesId`               | Update minutes            |  🛡️  | SE             | —                              |
-| 6   | DELETE | `/minutes/:minutesId`               | Delete minutes            |  🛡️  | OA, SE         | —                              |
-| 7   | POST   | `/minutes/:minutesId/items`         | Add minute item           |  🛡️  | SE             | —                              |
-| 8   | PATCH  | `/minutes/:minutesId/items/:itemId` | Update minute item        |  🛡️  | SE             | —                              |
-| 9   | DELETE | `/minutes/:minutesId/items/:itemId` | Delete minute item        |  🛡️  | SE             | —                              |
-| 10  | POST   | `/minutes/:minutesId/items/reorder` | Reorder minute items      |  🛡️  | SE             | —                              |
+| 3   | GET    | `/minutes/meeting/:meetingId`       | Get minutes by meeting    |  🛡️  | SA, OA, SE, BM |                              |
+| 4   | GET    | `/minutes/:minutesId`               | Get minutes by ID         |  🛡️  | SA, OA, SE, BM |                              |
+| 5   | PATCH  | `/minutes/:minutesId`               | Update minutes            |  🛡️  | SE             |                              |
+| 6   | DELETE | `/minutes/:minutesId`               | Delete minutes            |  🛡️  | OA, SE         |                              |
+| 7   | POST   | `/minutes/:minutesId/items`         | Add minute item           |  🛡️  | SE             |                              |
+| 8   | PATCH  | `/minutes/:minutesId/items/:itemId` | Update minute item        |  🛡️  | SE             |                              |
+| 9   | DELETE | `/minutes/:minutesId/items/:itemId` | Delete minute item        |  🛡️  | SE             |                              |
+| 10  | POST   | `/minutes/:minutesId/items/reorder` | Reorder minute items      |  🛡️  | SE             |                              |
 | 11  | POST   | `/minutes/:minutesId/submit-review` | Submit minutes for review |  🛡️  | SE             | Workflow: draft → review       |
 | 12  | POST   | `/minutes/:minutesId/approve`       | Approve or reject minutes |  🛡️  | OA             | Body: `ApproveMinutesDto`      |
 | 13  | POST   | `/minutes/:minutesId/publish`       | Publish approved minutes  |  🛡️  | OA, SE         | Workflow: approved → published |
 
 ---
 
-### 9. Documents Controller — `/documents`
+### 9. Documents Controller `/documents`
 
 **Class-level**: `@ApiTags('Documents')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
 
@@ -716,7 +716,7 @@ All organisation members can view and upload documents. Administrative actions (
 
 ---
 
-### 10. Polls Controller — `/polls`
+### 10. Polls Controller `/polls`
 
 **Class-level**: `@ApiTags('Polls')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
 
@@ -725,7 +725,7 @@ Polls are created by `ORG_ADMIN` or `SECRETARY`. All organisation members can vi
 | #   | Method | Endpoint             | Description               | Auth | Roles          | Notes                          |
 | --- | ------ | -------------------- | ------------------------- | :--: | -------------- | ------------------------------ |
 | 1   | GET    | `/polls/get-all`     | Get all polls (paginated) |  🛡️  | SA, OA, SE, BM | Query: `?query=&status=&page=` |
-| 2   | POST   | `/polls/create`      | Create a new poll         |  🛡️  | OA, SE         | —                              |
+| 2   | POST   | `/polls/create`      | Create a new poll         |  🛡️  | OA, SE         |                              |
 | 3   | GET    | `/polls/:id`         | Get poll by ID            |  🛡️  | SA, OA, SE, BM | `ParseUUIDPipe`                |
 | 4   | PATCH  | `/polls/update/:id`  | Update a poll             |  🛡️  | OA, SE         | `ParseUUIDPipe`                |
 | 5   | DELETE | `/polls/delete/:id`  | Delete a poll             |  🛡️  | OA             | `ParseUUIDPipe`                |
@@ -734,7 +734,7 @@ Polls are created by `ORG_ADMIN` or `SECRETARY`. All organisation members can vi
 
 ---
 
-### 11. Tasks Controller — `/tasks`
+### 11. Tasks Controller `/tasks`
 
 **Class-level**: `@ApiTags('Tasks')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
 
@@ -743,7 +743,7 @@ Tasks are created by `ORG_ADMIN` or `SECRETARY`. Board members can view tasks an
 | #   | Method | Endpoint             | Description               | Auth | Roles          | Notes                          |
 | --- | ------ | -------------------- | ------------------------- | :--: | -------------- | ------------------------------ |
 | 1   | GET    | `/tasks/get-all`     | Get all tasks (paginated) |  🛡️  | SA, OA, SE, BM | Query: `?query=&status=&page=` |
-| 2   | POST   | `/tasks/create`      | Create a new task         |  🛡️  | OA, SE         | —                              |
+| 2   | POST   | `/tasks/create`      | Create a new task         |  🛡️  | OA, SE         |                              |
 | 3   | GET    | `/tasks/:id`         | Get task by ID            |  🛡️  | SA, OA, SE, BM | `ParseUUIDPipe`                |
 | 4   | PATCH  | `/tasks/update/:id`  | Update a task             |  🛡️  | OA, SE, BM     | `ParseUUIDPipe`; BM: own tasks |
 | 5   | DELETE | `/tasks/delete/:id`  | Delete a task             |  🛡️  | OA             | `ParseUUIDPipe`                |
@@ -751,7 +751,7 @@ Tasks are created by `ORG_ADMIN` or `SECRETARY`. Board members can view tasks an
 
 ---
 
-### 12. Announcements Controller — `/announcements`
+### 12. Announcements Controller `/announcements`
 
 **Class-level**: `@ApiTags('Announcements')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
 
@@ -760,7 +760,7 @@ Announcements are created by `ORG_ADMIN` or `SECRETARY`. All organisation member
 | #   | Method | Endpoint                     | Description                       | Auth | Roles          | Notes                            |
 | --- | ------ | ---------------------------- | --------------------------------- | :--: | -------------- | -------------------------------- |
 | 1   | GET    | `/announcements/get-all`     | Get all announcements (paginated) |  🛡️  | SA, OA, SE, BM | Query: `?query=&category=&page=` |
-| 2   | POST   | `/announcements/create`      | Create an announcement            |  🛡️  | OA, SE         | —                                |
+| 2   | POST   | `/announcements/create`      | Create an announcement            |  🛡️  | OA, SE         |                                |
 | 3   | GET    | `/announcements/:id`         | Get announcement by ID            |  🛡️  | SA, OA, SE, BM | `ParseUUIDPipe`                  |
 | 4   | PATCH  | `/announcements/update/:id`  | Update an announcement            |  🛡️  | OA, SE         | `ParseUUIDPipe`                  |
 | 5   | DELETE | `/announcements/delete/:id`  | Delete an announcement            |  🛡️  | OA             | `ParseUUIDPipe`                  |
@@ -768,7 +768,7 @@ Announcements are created by `ORG_ADMIN` or `SECRETARY`. All organisation member
 
 ---
 
-### 13. Notifications Controller — `/notifications`
+### 13. Notifications Controller `/notifications`
 
 **Class-level**: `@ApiTags('Notifications')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
 
@@ -785,7 +785,7 @@ All users can view, update (mark read), and delete their own notifications. Crea
 
 ---
 
-### 14. Custom Roles Controller — `/custom-roles`
+### 14. Custom Roles Controller `/custom-roles`
 
 **Class-level**: `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
 
@@ -793,8 +793,8 @@ Custom role management is an administrative function. Only `ORG_ADMIN` and `SUPE
 
 | #   | Method | Endpoint                              | Description                    | Auth | Roles  | Notes              |
 | --- | ------ | ------------------------------------- | ------------------------------ | :--: | ------ | ------------------ |
-| 1   | POST   | `/custom-roles/custom-role`           | Create a custom role           |  🛡️  | OA, SA | —                  |
-| 2   | GET    | `/custom-roles`                       | Get all roles for organisation |  🛡️  | OA, SA | —                  |
+| 1   | POST   | `/custom-roles/custom-role`           | Create a custom role           |  🛡️  | OA, SA |                  |
+| 2   | GET    | `/custom-roles`                       | Get all roles for organisation |  🛡️  | OA, SA |                  |
 | 3   | GET    | `/custom-roles/:roleId`               | Get role by ID                 |  🛡️  | OA, SA | `ParseUUIDPipe`    |
 | 4   | PATCH  | `/custom-roles/:roleId`               | Update custom role             |  🛡️  | OA, SA | `ParseUUIDPipe`    |
 | 5   | DELETE | `/custom-roles/:roleId`               | Delete custom role             |  🛡️  | OA, SA | `ParseUUIDPipe`    |
@@ -802,7 +802,7 @@ Custom role management is an administrative function. Only `ORG_ADMIN` and `SUPE
 
 ---
 
-### 15. Settings Controller — `/settings`
+### 15. Settings Controller `/settings`
 
 **Class-level**: `@ApiTags('Settings')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
 
@@ -817,7 +817,7 @@ All organisation members can view their own organisation's settings. Modifying s
 
 ---
 
-### 16. Admin Controller — `/admin`
+### 16. Admin Controller `/admin`
 
 **Class-level**: `@ApiBearerAuth` • `@Roles(SUPER_ADMIN)` • `@UseGuards(RolesGuard, AtGuard)`
 
@@ -827,7 +827,7 @@ All organisation members can view their own organisation's settings. Modifying s
 
 ---
 
-### 17. Overview Controller — `/overview`
+### 17. Overview Controller `/overview`
 
 **Class-level**: `@ApiTags('Overview')` • `@ApiBearerAuth` • `@UseGuards(AtGuard, RolesGuard)`
 
@@ -840,16 +840,16 @@ Dashboard data scoped to the caller's organisation.
 
 ---
 
-### 18. Audit Controller — `/audit` (DISABLED)
+### 18. Audit Controller `/audit` (DISABLED)
 
 > ⚠️ **The audit module is currently commented out** in both `app.module.ts` and the controller itself. These endpoints are **not active**. When re-enabled, they should be restricted to `SUPER_ADMIN`.
 
 | #   | Method | Endpoint                     | Description                    | Auth | Roles | Notes        |
 | --- | ------ | ---------------------------- | ------------------------------ | :--: | ----- | ------------ |
-| —   | GET    | `/audit/user/:userId`        | Get audit logs by user         |  🛡️  | SA    | **Disabled** |
-| —   | GET    | `/audit/organisation/:organisationId` | Get audit logs by organisation |  🛡️  | SA    | **Disabled** |
-| —   | GET    | `/audit/event-type/:type`    | Get audit logs by event type   |  🛡️  | SA    | **Disabled** |
-| —   | GET    | `/audit/failures`            | Get failed audit events        |  🛡️  | SA    | **Disabled** |
+|   | GET    | `/audit/user/:userId`        | Get audit logs by user         |  🛡️  | SA    | **Disabled** |
+|   | GET    | `/audit/organisation/:organisationId` | Get audit logs by organisation |  🛡️  | SA    | **Disabled** |
+|   | GET    | `/audit/event-type/:type`    | Get audit logs by event type   |  🛡️  | SA    | **Disabled** |
+|   | GET    | `/audit/failures`            | Get failed audit events        |  🛡️  | SA    | **Disabled** |
 
 ---
 
@@ -865,7 +865,7 @@ Dashboard data scoped to the caller's organisation.
 
 ### Public Endpoints Breakdown (Production)
 
-Only these 9 endpoints should remain public — all are unauthenticated identity flows:
+Only these 9 endpoints should remain public all are unauthenticated identity flows:
 
 | Endpoint                                 | Purpose                |
 | ---------------------------------------- | ---------------------- |
@@ -974,7 +974,7 @@ server/
 - Validate all user inputs with `class-validator`
 - Use parameterised queries (TypeORM handles this)
 - Global JWT guard ensures auth by default
-- **Every authenticated endpoint must have an explicit `@Roles()` decorator — never leave role checks undefined**
+- **Every authenticated endpoint must have an explicit `@Roles()` decorator never leave role checks undefined**
 
 ### 3. Performance
 

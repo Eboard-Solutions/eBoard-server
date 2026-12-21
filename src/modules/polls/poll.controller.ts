@@ -33,12 +33,12 @@ import { eROLE } from '../../common/enums/role.enums';
 export class PollController {
   constructor(private readonly pollService: PollService) {}
 
-  // Every member of the org needs to read polls — this is the list the
+  // Every member of the org needs to read polls this is the list the
   // dashboard and the Voting page use. Restricting to admins meant board
   // members got 403 and the page sat in its loading state forever.
   //
   // NOTE: @Cached is intentionally OFF here. The cache key is built from
-  // params + query only — it doesn't include `organisationId`, which means a
+  // params + query only it doesn't include `organisationId`, which means a
   // cached payload from one tenant could be served to another. It also makes
   // freshly-cast votes invisible until the TTL expires. The frontend already
   // polls every 60s, so the perf cost is negligible.
@@ -69,7 +69,7 @@ export class PollController {
     return this.pollService.create(user, createPollDto);
   }
 
-  // @Cached deliberately disabled — see comment on `findAll`.
+  // @Cached deliberately disabled see comment on `findAll`.
   @Get(':id')
   @ApiBearerAuth('access-token')
   @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER, eROLE.SUPER_ADMIN)
@@ -116,7 +116,7 @@ export class PollController {
     return this.pollService.removeMany(user, bulkDeleteDto.ids);
   }
 
-  // Board members are the primary voters — without this role on the guard
+  // Board members are the primary voters without this role on the guard
   // every cast-vote request 403'd, which is the bug the user was seeing.
   @Post('vote')
   @ApiBearerAuth('access-token')

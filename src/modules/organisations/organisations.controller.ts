@@ -25,7 +25,7 @@ import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
 @ApiTags('Organisations')
 @ApiBearerAuth('access-token')
 // REMOVED: controller-level @UseInterceptors(CacheInterceptor).
-// The built-in CacheInterceptor caches by URL only — for a per-user route
+// The built-in CacheInterceptor caches by URL only for a per-user route
 // like /my-organisation that produced cross-user data leaks (OrgAdmin B
 // would get OrgAdmin A's cached org). The method-level @Cached decorator
 // (CustomCacheInterceptor) is sufficient and uses explicit cache keys.
@@ -53,7 +53,7 @@ export class OrganisationsController {
   //
   // REMOVED: @Cached(CacheKeys.myOrganisation).
   // The cache key was a static string ("organisations:my") with no user/org
-  // discriminator, so every OrgAdmin shared the same cache entry — whoever
+  // discriminator, so every OrgAdmin shared the same cache entry whoever
   // hit it first poisoned the response for everyone else. The frontend
   // already caches this with React Query (5min staleTime), so backend
   // caching here is unnecessary AND unsafe.
@@ -64,7 +64,7 @@ export class OrganisationsController {
     @GetUser('organisationId') organisationId: string | null,
   ) {
     if (!organisationId) {
-      // No org linked yet — return null so the frontend shows the
+      // No org linked yet return null so the frontend shows the
       // "Create Organisation" screen instead of throwing an error.
       return { data: null, message: 'No organisation linked to this account yet.' };
     }
