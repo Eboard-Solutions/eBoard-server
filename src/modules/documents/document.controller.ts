@@ -12,8 +12,12 @@ import {
   UploadedFile,
   BadRequestException,
   HttpCode,
+  Header,
+  Res,
+  StreamableFile,
 } from '@nestjs/common';
 import { DocumentService } from './document.service';
+import { Response } from '@nestjs/common';
 import { CreateDocumentDto } from './dto/create-document.dto';
 import { UpdateDocumentDto } from './dto/update-document.dto';
 import {
@@ -47,7 +51,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 @ApiTags('Documents')
 @Controller('documents')
 export class DocumentController {
-  constructor(private readonly documentService: DocumentService) { }
+  constructor(private readonly documentService: DocumentService) {}
 
   @Post('create')
   @ApiBearerAuth('access-token')
@@ -59,9 +63,9 @@ export class DocumentController {
       type: 'object',
       properties: {
         file: { type: 'string', format: 'binary' },
-        document: { type: 'object', properties: { title: { type: 'string' } } }
-      }
-    }
+        document: { type: 'object', properties: { title: { type: 'string' } } },
+      },
+    },
   })
   async create(
     @GetUser() user: RequestWithUser,
@@ -84,7 +88,7 @@ export class DocumentController {
 
   @Get(':id/download-url')
   @ApiOperation({
-    summary: 'Get a secure, temporary URL to download a document'
+    summary: 'Get a secure, temporary URL to download a document',
   })
   async getDownloadUrl(
     @GetUser() user: RequestWithUser,
@@ -93,6 +97,19 @@ export class DocumentController {
     return this.documentService.getDownLoadUrl(user, id);
   }
 
+  @Get(':id/preview')
+  @Header('X-Content-Type-Options', 'nosniff')
+  async preview(
+    @GetUser() user: RequestWithUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    const preview = await this.documentService.getPreview(user, id);
+
+    return new StreamableFile(preview.stream, {
+      type: preview.contentType,
+      disposition: `inline; filename*=UTF-8''${encodeURIComponent(preview.fileName)}`,
+    });
+  }
 
   @Get('get-all')
   @ApiBearerAuth('access-token')
@@ -119,7 +136,6 @@ export class DocumentController {
   ) {
     return this.documentService.findAll(user, query, level, page);
   }
-
 
   @Get(':id')
   // REMOVED: @Cached(CacheKeys.document(':id')) — the cache key was a per-id
@@ -154,7 +170,9 @@ export class DocumentController {
     @UploadedFile() file?: Express.Multer.File,
   ) {
     if (!file && Object.keys(upddateDto).length === 0) {
-      throw new BadRequestException('No Update data provided. Send ,metadata or a new file');
+      throw new BadRequestException(
+        'No Update data provided. Send ,metadata or a new file',
+      );
     }
     return this.documentService.update(user, id, upddateDto, file);
   }
@@ -170,5 +188,4 @@ export class DocumentController {
   ) {
     return this.documentService.remove(user, id);
   }
-
 }
