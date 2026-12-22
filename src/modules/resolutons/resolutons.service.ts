@@ -17,7 +17,6 @@ import { Repository } from 'typeorm';
 import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 import { ResponseObject } from 'src/common/api-response.model';
 import { ResolutionStatus } from 'src/common/enums/resolutions.enum';
-import { HttpStatusCode } from 'node_modules/axios/index.cjs';
 
 @Injectable()
 export class ResolutonsService {
@@ -61,7 +60,7 @@ export class ResolutonsService {
     });
 
     return new ResponseObject({
-      statusCode: HttpStatusCode.Ok,
+      statusCode: HttpStatus.OK,
       message: 'Resolutions retrieved',
       data: row,
       pageInfo: {
