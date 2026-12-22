@@ -21,7 +21,7 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
-import { BulkDeleteDto } from '../bulk-delete.dto';
+import { BulkDeleteDto } from '../users/dto/bulk-delete.dto';
 import {
   GetUser,
   RequestWithUser,
@@ -52,7 +52,7 @@ export class NotificationsController {
     @Query('category') category: string = 'All',
     @Query('page') page: number = 1,
   ) {
-    console.log("In controller")
+    console.log('In controller');
     return this.notificationsService.findAll(user, query, category, page);
   }
 
@@ -92,7 +92,7 @@ export class NotificationsController {
     @GetUser() user: RequestWithUser,
     @Body() bulkDeleteDto: BulkDeleteDto,
   ) {
-    return this.notificationsService.bulkUpdateRead(user, bulkDeleteDto.ids);
+    return this.notificationsService.bulkUpdateRead(user, bulkDeleteDto.userIds);
   }
 
   @Patch('mark-all-read')
@@ -119,7 +119,7 @@ export class NotificationsController {
     @GetUser() user: RequestWithUser,
     @Body() bulkDeleteDto: BulkDeleteDto,
   ) {
-    return this.notificationsService.removeMany(user, bulkDeleteDto.ids);
+    return this.notificationsService.removeMany(user, bulkDeleteDto.userIds);
   }
 
   @Delete('clear-all')

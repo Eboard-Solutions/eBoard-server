@@ -20,7 +20,7 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
-import { BulkDeleteDto } from '../bulk-delete.dto';
+import { BulkDeleteDto } from '../users/dto/bulk-delete.dto';
 import {
   GetUser,
   RequestWithUser,
@@ -83,7 +83,6 @@ export class AnnouncementController {
     return this.announcementService.update(user, id, updateAnnouncementDto);
   }
 
-  
   @Delete('delete/:id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Delete an announcement' })
@@ -102,6 +101,6 @@ export class AnnouncementController {
     @GetUser() user: RequestWithUser,
     @Body() bulkDeleteDto: BulkDeleteDto,
   ) {
-    return this.announcementService.removeMany(user, bulkDeleteDto.ids);
+    return this.announcementService.removeMany(user, bulkDeleteDto.userIds);
   }
 }

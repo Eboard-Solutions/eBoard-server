@@ -19,7 +19,7 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
-import { BulkDeleteDto } from '../bulk-delete.dto';
+import { BulkDeleteDto } from '../users/dto/bulk-delete.dto';
 import { VoteDto } from './dto/vote.dto';
 import {
   GetUser,
@@ -72,7 +72,12 @@ export class PollController {
   // @Cached deliberately disabled — see comment on `findAll`.
   @Get(':id')
   @ApiBearerAuth('access-token')
-  @Roles(eROLE.SECRETARY, eROLE.ORG_ADMIN, eROLE.BOARD_MEMBER, eROLE.SUPER_ADMIN)
+  @Roles(
+    eROLE.SECRETARY,
+    eROLE.ORG_ADMIN,
+    eROLE.BOARD_MEMBER,
+    eROLE.SUPER_ADMIN,
+  )
   @ApiOperation({ summary: 'Get a single poll' })
   findOne(
     @GetUser() user: RequestWithUser,
@@ -113,7 +118,7 @@ export class PollController {
     @GetUser() user: RequestWithUser,
     @Body() bulkDeleteDto: BulkDeleteDto,
   ) {
-    return this.pollService.removeMany(user, bulkDeleteDto.ids);
+    return this.pollService.removeMany(user, bulkDeleteDto.userIds);
   }
 
   // Board members are the primary voters — without this role on the guard
