@@ -12,7 +12,10 @@ import { UsersService } from './users.service';
 import { Get } from '@nestjs/common';
 import { Post } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
-import { GetUser } from '../auth/decorators/get-user.decorator';
+import {
+  GetUser,
+  RequestWithUser,
+} from '../auth/decorators/get-user.decorator';
 import { AtGuard, RolesGuard } from '../auth/guards';
 import { CreateSuperAdminDto } from './dto/create-superAdmin.dto';
 import { Public } from '../auth/decorators/public.decorator';
@@ -25,6 +28,7 @@ import { ChangeRoleDto } from './dto/change-role.dto';
 import { AssignRoleDto } from '../custom-roles/dto/assign-role.dto';
 import { Cached } from '../../common/helper/cache/cache.decorator';
 import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
+import { BulkDeleteDto } from './dto/bulk-delete.dto';
 
 // REMOVED: controller-level @UseInterceptors(CacheInterceptor).
 // Two problems with that:
@@ -72,9 +76,10 @@ export class UsersController {
   @Roles(eROLE.SUPER_ADMIN)
   @Get()
   @Cached(CacheKeys.users)
-  findAll() {
-    return this.usersService.findAll();
+  async findAll(@Query('query') query: string = '') {
+    return this.usersService.findAll(query);
   }
+
 
   //find users in an organisation
   @ApiBearerAuth('access-token')
@@ -98,7 +103,12 @@ export class UsersController {
         statusCode: 200,
         message: 'Organisation users retrieved successfully',
         data: [],
-        pageInfo: { totalRecords: 0, totalPages: 0, currentPage: 1, isLast: true },
+        pageInfo: {
+          totalRecords: 0,
+          totalPages: 0,
+          currentPage: 1,
+          isLast: true,
+        },
       };
     }
     return this.usersService.findOrganisationUsers(
@@ -187,5 +197,11 @@ export class UsersController {
   @ApiOperation({ summary: 'Delete a user account' })
   async removeUser(@Param('userId', ParseUUIDPipe) userId: string) {
     return this.authService.deleteAccount(userId);
+  }
+
+  @Post('bulk-delete')
+  @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN)
+  bulkDelete(@Body() dto: BulkDeleteDto, @GetUser() user: RequestWithUser) {
+    return this.usersService.bulkDelete(user, dto.userIds);
   }
 }
