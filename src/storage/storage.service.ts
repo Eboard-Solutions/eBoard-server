@@ -13,6 +13,7 @@ import {
   NotFoundException,
   OnModuleInit,
 } from '@nestjs/common';
+import { Readable } from 'node:stream';
 import { ConfigService } from '@nestjs/config';
 import { ResponseObject } from '../common/api-response.model';
 import * as crypto from 'crypto';
@@ -138,18 +139,21 @@ export class StorageService implements OnModuleInit {
     return `${blockBlobClient.url}?${sasToken}`;
   }
 
-  async downloadStream(blobName: string) {
+  async downloadStream(blobName: string): Promise<{ stream: Readable; contentType: string}> {
     this.ensureInitialized();
 
     const blob = this.containerClient.getBlobClient(blobName);
     const response = await blob.download();
+    const stream = response.readableStreamBody;
 
-    if (!response.readableStreamBody) {
+
+
+    if (!stream) {
       throw new InternalServerErrorException('Document stream unavailable');
     }
 
     return {
-      stream: response.readableStreamBody,
+      stream: new Readable().wrap(stream),
       contentType: response.contentType ?? 'application/octet-stream',
     };
   }
