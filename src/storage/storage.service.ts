@@ -1,41 +1,61 @@
-import { BlobSASPermissions, BlobServiceClient, ContainerClient, generateBlobSASQueryParameters, StorageSharedKeyCredential } from '@azure/storage-blob';
-import { HttpStatus, Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
+import {
+  BlobSASPermissions,
+  BlobServiceClient,
+  ContainerClient,
+  generateBlobSASQueryParameters,
+  StorageSharedKeyCredential,
+} from '@azure/storage-blob';
+import {
+  HttpStatus,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+} from '@nestjs/common';
+import { Readable } from 'node:stream';
 import { ConfigService } from '@nestjs/config';
 import { ResponseObject } from '../common/api-response.model';
 import * as crypto from 'crypto';
 import type { Multer } from 'multer';
 // import { blob } from 'stream/consumers';
 
-
 @Injectable()
 export class StorageService implements OnModuleInit {
-
   private readonly logger = new Logger(StorageService.name);
   private containerClient: ContainerClient;
   private isInitialized = false;
 
-  constructor(
-    private readonly configService: ConfigService
-  ) { }
+  constructor(private readonly configService: ConfigService) {}
 
   async onModuleInit() {
     //Defer initialization to ensure env variables are loaded
 
-    const connectionString = this.configService.getOrThrow('AZURE_STORAGE_CONNECTION_STRING')
-    const containerName = this.configService.getOrThrow('AZURE_STORAGE_CONTAINER_NAME');
+    const connectionString = this.configService.getOrThrow(
+      'AZURE_STORAGE_CONNECTION_STRING',
+    );
+    const containerName = this.configService.getOrThrow(
+      'AZURE_STORAGE_CONTAINER_NAME',
+    );
 
     if (!connectionString || !containerName) {
-      this.logger.error('Azure Storage enviroment variables are not set. StorageService wil not be available.');
+      this.logger.error(
+        'Azure Storage enviroment variables are not set. StorageService wil not be available.',
+      );
       return;
     }
 
     try {
-      const blobServiceClient = BlobServiceClient.fromConnectionString(connectionString);
-      this.containerClient = blobServiceClient.getContainerClient(containerName);
+      const blobServiceClient =
+        BlobServiceClient.fromConnectionString(connectionString);
+      this.containerClient =
+        blobServiceClient.getContainerClient(containerName);
 
       await this.containerClient.createIfNotExists();
       this.isInitialized = true;
-      this.logger.log(`StorageService initialized successfully. container: "${containerName}"`);
+      this.logger.log(
+        `StorageService initialized successfully. container: "${containerName}"`,
+      );
     } catch (error) {
       this.logger.error('Failed to initialize Azure StorageService:', error);
     }
@@ -43,7 +63,9 @@ export class StorageService implements OnModuleInit {
 
   private ensureInitialized() {
     if (!this.isInitialized) {
-      throw new Error('StorageService is not initialized. Please check Azure configuration.');
+      throw new Error(
+        'StorageService is not initialized. Please check Azure configuration.',
+      );
     }
   }
 
@@ -60,7 +82,10 @@ export class StorageService implements OnModuleInit {
 
     const blobName = `${organizationId}/documents/${Date.now()}-${file.originalname}`;
     const blockBlobClient = this.containerClient.getBlockBlobClient(blobName);
-    const contentHash = crypto.createHash('sha256').update(file.buffer).digest('hex');
+    const contentHash = crypto
+      .createHash('sha256')
+      .update(file.buffer)
+      .digest('hex');
 
     await blockBlobClient.upload(file.buffer, file.buffer.length, {
       blobHTTPHeaders: { blobContentType: file.mimetype },
@@ -69,15 +94,15 @@ export class StorageService implements OnModuleInit {
 
     return {
       blobName,
-      contentHash
-    }
+      contentHash,
+    };
   }
 
   /**
-  * Generates a short-lived, secure URL to download a file directly from Azure.
-  * This is the "get" operation; we don't serve the file through our server.
-  * @returns A secure SAS URL string.
-  */
+   * Generates a short-lived, secure URL to download a file directly from Azure.
+   * This is the "get" operation; we don't serve the file through our server.
+   * @returns A secure SAS URL string.
+   */
 
   async getDownloadUrl(blobName: string): Promise<string> {
     this.ensureInitialized();
@@ -85,12 +110,17 @@ export class StorageService implements OnModuleInit {
 
     if (!(await blockBlobClient.exists())) {
       //make sure we don't generate a URL for non-existent file
-      throw new NotFoundException('The requested file does not exist in storage.');
+      throw new NotFoundException(
+        'The requested file does not exist in storage.',
+      );
     }
 
-    const credential = this.containerClient.credential as StorageSharedKeyCredential;
+    const credential = this.containerClient
+      .credential as StorageSharedKeyCredential;
     if (!credential?.accountName) {
-      throw new Error('Cannot generate SAS token. Invalid credentials configured.');
+      throw new Error(
+        'Cannot generate SAS token. Invalid credentials configured.',
+      );
     }
 
     const sasOptions = {
@@ -101,9 +131,31 @@ export class StorageService implements OnModuleInit {
       permissions: BlobSASPermissions.parse('r'), // 'r' for read-only access
     };
 
-    const sasToken = generateBlobSASQueryParameters(sasOptions, credential).toString();
+    const sasToken = generateBlobSASQueryParameters(
+      sasOptions,
+      credential,
+    ).toString();
 
     return `${blockBlobClient.url}?${sasToken}`;
+  }
+
+  async downloadStream(blobName: string): Promise<{ stream: Readable; contentType: string}> {
+    this.ensureInitialized();
+
+    const blob = this.containerClient.getBlobClient(blobName);
+    const response = await blob.download();
+    const stream = response.readableStreamBody;
+
+
+
+    if (!stream) {
+      throw new InternalServerErrorException('Document stream unavailable');
+    }
+
+    return {
+      stream: new Readable().wrap(stream),
+      contentType: response.contentType ?? 'application/octet-stream',
+    };
   }
 
   /**
@@ -116,7 +168,7 @@ export class StorageService implements OnModuleInit {
       const blockBlobClient = this.containerClient.getBlockBlobClient(blobName);
       await blockBlobClient.deleteIfExists();
     } catch (error) {
-      this.logger.error(`Failed to delete blob "${blobName}":`, error)
+      this.logger.error(`Failed to delete blob "${blobName}":`, error);
     }
   }
 
@@ -125,15 +177,14 @@ export class StorageService implements OnModuleInit {
    */
 
   /**
-  * Deletes multiple blobs. More efficient than calling delete individually.
-  */
+   * Deletes multiple blobs. More efficient than calling delete individually.
+   */
 
   async deleteMany(blobNames: string[]): Promise<void> {
     this.ensureInitialized();
     if (!blobNames || blobNames.length === 0) return;
 
-    const deletePromises = blobNames.map(name => this.deleteFile(name));
+    const deletePromises = blobNames.map((name) => this.deleteFile(name));
     await Promise.allSettled(deletePromises);
   }
-
 }

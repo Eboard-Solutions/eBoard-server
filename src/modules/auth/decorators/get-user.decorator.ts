@@ -5,6 +5,7 @@ export interface RequestWithUser {
   email: string;
   organisationId: string;
   role: string; // populated from JWT payload by AtStrategy.validate()
+  refreshToken?:string
 }
 
 // Usage: @GetUser() user, @GetUser('email') email

@@ -25,20 +25,36 @@ export class DocumentService {
     @InjectRepository(DocumentVersion)
     private readonly versionRepo: Repository<DocumentVersion>,
     private readonly storageService: StorageService,
-    private cacheInvalidator: CacheInvalidators
-  ) { }
+    private cacheInvalidator: CacheInvalidators,
+  ) {}
 
   //helper function to DRY up statusCode
-  private async findDocumentForUser(id: string, organisationId: string, relations: string[] = []) {
+  private async findDocumentForUser(
+    id: string,
+    organisationId: string,
+    relations: string[] = [],
+  ) {
     const document = await this.documentRepository.findOne({
       where: { id, organisationId },
-      relations
+      relations,
     });
 
     if (!document) {
       throw new NotFoundException(`Document with ID ${id} not found`);
     }
-    return document
+    return document;
+  }
+
+  async getPreview(user: RequestWithUser, id: string) {
+    const document = await this.findDocumentForUser(id, user.organisationId);
+    const file = await this.storageService.downloadStream(
+      document.activeBlobName,
+    );
+
+    return {
+      ...file,
+      fileName: document.fileName,
+    };
   }
 
   async findAll(
@@ -109,7 +125,8 @@ export class DocumentService {
   ) {
     //upload document to Azure Storage
     const { blobName, contentHash } = await this.storageService.uploadFile(
-      file, user.organisationId
+      file,
+      user.organisationId,
     );
 
     //create the main document entity
@@ -139,21 +156,25 @@ export class DocumentService {
 
     const savedDocument = await this.documentRepository.save(document);
 
-    await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
+    await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey);
     //TODO: AUDIT - Log document creation here
-
 
     return new ResponseObject({
       statusCode: HttpStatus.CREATED,
       message: 'Document created successfully',
       data: savedDocument,
-    })
+    });
   }
 
   //get a secure download url
-  async getDownLoadUrl(user: RequestWithUser, id: string): Promise<ResponseObject<{ url: string }>> {
+  async getDownLoadUrl(
+    user: RequestWithUser,
+    id: string,
+  ): Promise<ResponseObject<{ url: string }>> {
     const document = await this.findDocumentForUser(id, user.organisationId);
-    const url = await this.storageService.getDownloadUrl(document.activeBlobName);
+    const url = await this.storageService.getDownloadUrl(
+      document.activeBlobName,
+    );
 
     //TODO: AUDIT- Log document access here
 
@@ -161,9 +182,9 @@ export class DocumentService {
       statusCode: HttpStatus.OK,
       message: 'Download URL generated successfully',
       data: {
-        url
+        url,
       },
-    })
+    });
   }
 
   async findOne(user: RequestWithUser, id: string) {
@@ -196,11 +217,16 @@ export class DocumentService {
     updateDto: UpdateDocumentDto,
     file?: Express.Multer.File,
   ) {
-    const document = await this.findDocumentForUser(id, user.organisationId, ['history']);
+    const document = await this.findDocumentForUser(id, user.organisationId, [
+      'history',
+    ]);
 
     //if a new file is provided, create a new version
     if (file) {
-      const { blobName, contentHash } = await this.storageService.uploadFile(file, user.organisationId);
+      const { blobName, contentHash } = await this.storageService.uploadFile(
+        file,
+        user.organisationId,
+      );
       const newVersionNumber = document.version + 1;
 
       //create and save the new record
@@ -220,10 +246,10 @@ export class DocumentService {
       //update the main document to point to the new active version
 
       document.activeBlobName = blobName;
-      document.fileName = file.originalname,
-        document.fileType = file.mimetype,
-        document.fileSize = file.size,
-        document.version = newVersionNumber
+      ((document.fileName = file.originalname),
+        (document.fileType = file.mimetype),
+        (document.fileSize = file.size),
+        (document.version = newVersionNumber));
     }
 
     //update metadata if provided
@@ -232,7 +258,7 @@ export class DocumentService {
 
     // TODO: AUDIT - Log document update (metadata and/or file) here
 
-    await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
+    await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey);
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -242,25 +268,25 @@ export class DocumentService {
   }
 
   async remove(user: RequestWithUser, id: string) {
-
-    const document = await this.findDocumentForUser(id, user.organisationId, ['history']);
+    const document = await this.findDocumentForUser(id, user.organisationId, [
+      'history',
+    ]);
 
     //Get all blob names from history to delete them from storage
-    const blobsToDelete = document.history.map(v => v.blobName);
+    const blobsToDelete = document.history.map((v) => v.blobName);
 
     //First, delete the database record. if this fails, we don't delete the files.
     await this.documentRepository.remove(document);
-    await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey)
+    await this.cacheInvalidator.invalidate(CacheKeys.documentBaseKey);
 
     //then, delete all associated files from Azure
     await this.storageService.deleteMany(blobsToDelete);
 
     //TODO: AUDIT - Log document deletion here
 
-
     return new ResponseObject({
       statusCode: HttpStatus.OK,
       message: 'Document and all its versions deleted successfully',
-    })
+    });
   }
 }

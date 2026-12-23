@@ -9,6 +9,11 @@ import {
   UseGuards,
   Patch,
   HttpStatus,
+  UseInterceptors,
+  UploadedFiles,
+  ParseFilePipe,
+  MaxFileSizeValidator,
+  FileTypeValidator,
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
@@ -29,6 +34,7 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { ActivateAccountDto } from './dto/activate-account.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { ResponseObject } from '../../common/api-response.model';
+import { FileInterceptor } from '@nestjs/platform-express';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
@@ -78,6 +84,23 @@ export class AuthController {
     return this.authService.getCurrentUser(userId);
   }
 
+  // @Post()
+  // @UseInterceptors(FileInterceptor('file'))
+  // async uploadAvata(
+  //   @GetUser('userId') userId: string,
+  //   @UploadedFiles(
+  //     new ParseFilePipe({
+  //       validators: [
+  //         new MaxFileSizeValidator({ maxSize: 5_000_000 }),
+  //         new FileTypeValidator({ fileType: /^image\/(jpeg|png|webp)$/ }),
+  //       ],
+  //     }),
+  //   )
+  //   file: Express.Multer.File,
+  // ) {
+  //   return this.authService.updateAvatar(userId, file);
+  // }
+
   //update profile
   @Patch('me')
   @ApiBearerAuth('access-token')
@@ -89,8 +112,8 @@ export class AuthController {
   }
 
   //logout
-  @Post('logout/:userId')
-  async logout(@Param('userId') userId: string) {
+  @Post('logout')
+  async logout(@GetUser('userId') userId: string) {
     await this.authService.logoutUser(userId);
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -101,8 +124,11 @@ export class AuthController {
   @Public()
   @UseGuards(RtGuard)
   @Post('refresh-tokens')
-  refreshTokens(@GetUser('userId') userId: string, rt: string) {
-    return this.authService.refreshTokens(userId, rt);
+  refreshTokens(
+    @GetUser('userId') userId: string,
+    @GetUser('refreshToken') refreshToken: string,
+  ) {
+    return this.authService.refreshTokens(userId, refreshToken);
   }
 
   // @Public()

@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { User } from './entities/user.entity';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, DataSource, Repository } from 'typeorm';
+import { Brackets, DataSource, In, Repository } from 'typeorm';
 import { CreateUserDto } from './dto/create-user.dto';
 import * as crypto from 'crypto';
 import { hashData } from '../../common/helper/hashdata.helper';
@@ -25,6 +25,7 @@ import { EmailService } from '../email/email.service';
 import { ResponseObject } from '../../common/api-response.model';
 import { CacheInvalidators } from '../../common/helper/cache/cacheInvalidator.helper';
 import { CacheKeys } from '../../common/helper/cache/chacheKeys.helper';
+import { RequestWithUser } from '../auth/decorators/get-user.decorator';
 
 @Injectable()
 export class UsersService {
@@ -36,8 +37,8 @@ export class UsersService {
     @InjectRepository(CustomRole)
     private customRoleRepository: Repository<CustomRole>,
     private readonly emailService: EmailService,
-    private cacheInvalidator: CacheInvalidators
-  ) { }
+    private cacheInvalidator: CacheInvalidators,
+  ) {}
 
   // private generateTempPassword(): string {
   //   return crypto.randomBytes(8).toString('hex');
@@ -104,14 +105,19 @@ export class UsersService {
     // and the admin can use "Invite" to resend.
     this.emailService
       .sendAccountActivation(
-        { email: userDto.email, name: `${userDto.firstName} ${userDto.lastName}` },
+        {
+          email: userDto.email,
+          name: `${userDto.firstName} ${userDto.lastName}`,
+        },
         {
           firstName: userDto.firstName,
           activationToken: activationToken,
           orgName: org?.organisationName || 'your organisation',
         },
       )
-      .catch((err) => console.error('[createUser] activation email failed:', err));
+      .catch((err) =>
+        console.error('[createUser] activation email failed:', err),
+      );
 
     //invalidating
     await this.cacheInvalidator.invalidate(CacheKeys.userBaseKey);
@@ -165,7 +171,7 @@ export class UsersService {
       const savedSuperAdmin = await queryRunner.manager.save(superAdmin);
       await queryRunner.commitTransaction();
 
-    await this.cacheInvalidator.invalidate(CacheKeys.userBaseKey);
+      await this.cacheInvalidator.invalidate(CacheKeys.userBaseKey);
 
       return new ResponseObject({
         statusCode: HttpStatus.CREATED,
@@ -477,7 +483,7 @@ export class UsersService {
       `User ${user.email} role changed from ${user.role} to ${newRole}`,
     );
 
-    await this.cacheInvalidator.invalidate("users");
+    await this.cacheInvalidator.invalidate('users');
 
     return new ResponseObject({
       statusCode: HttpStatus.OK,
@@ -575,9 +581,8 @@ export class UsersService {
         relations: ['customRole'],
       });
 
-
       await this.cacheInvalidator.invalidate(CacheKeys.userBaseKey);
-    
+
       return new ResponseObject({
         statusCode: HttpStatus.OK,
         message: `Custom role ${customRole.roleName} assigned successfully`,
@@ -661,5 +666,39 @@ export class UsersService {
     };
 
     return permissionsMap[role] || {};
+  }
+
+  async bulkDelete(user: RequestWithUser, userIds: string[]) {
+    const uniqueIds = [...new Set(userIds)];
+    const targets = await this.userRepository.find({
+      where: { userId: In(uniqueIds) },
+      select: ['userId', 'role', 'organisationId'],
+    });
+
+    if (targets.length !== uniqueIds.length) {
+      throw new NotFoundException('One or more users were not found');
+    }
+
+    if (
+      user.role !== eROLE.SUPER_ADMIN &&
+      targets.some((x) => x.organisationId !== user.organisationId)
+    ) {
+      throw new ForbiddenException(
+        'Cannot delete users outside your organisation',
+      );
+    }
+    if (targets.some((x) => x.role === eROLE.SUPER_ADMIN)) {
+      throw new ForbiddenException(
+        'super-admin accounts cannot be bulk deleted',
+      );
+    }
+
+    await this.userRepository.delete({ userId: In(uniqueIds) });
+
+    return new ResponseObject({
+      statusCode: HttpStatus.OK,
+      message: 'Users deleted',
+      data: { deletedIds: uniqueIds },
+    });
   }
 }

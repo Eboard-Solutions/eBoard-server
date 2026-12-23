@@ -32,6 +32,7 @@ import { AppService } from './app.service';
 import { HealthModule } from './modules/health/health.module';
 import { CacheModule } from '@nestjs/cache-manager'
 import { CalenderModule } from './modules/calender/calender.module';
+import { ResolutonsModule } from './modules/resolutons/resolutons.module';
 import  KeyvRedis  from '@keyv/redis'
 
 @Module({
@@ -92,6 +93,7 @@ import  KeyvRedis  from '@keyv/redis'
     LogsModule,
     HealthModule,
     CalenderModule,
+    ResolutonsModule,
     // AuditModule,
   ],
   controllers: [AdminController, AppController],

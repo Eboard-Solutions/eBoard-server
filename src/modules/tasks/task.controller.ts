@@ -19,7 +19,7 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
-import { BulkDeleteDto } from '../bulk-delete.dto';
+import { BulkDeleteDto } from '../users/dto/bulk-delete.dto';
 import {
   GetUser,
   RequestWithUser,
@@ -40,7 +40,12 @@ import { Roles } from '../auth/decorators/roles.decorator';
 export class TaskController {
   constructor(private readonly taskService: TaskService) {}
 
-  @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN, eROLE.SECRETARY, eROLE.BOARD_MEMBER)
+  @Roles(
+    eROLE.SUPER_ADMIN,
+    eROLE.ORG_ADMIN,
+    eROLE.SECRETARY,
+    eROLE.BOARD_MEMBER,
+  )
   @Get('get-all')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get all task with pagination' })
@@ -67,8 +72,12 @@ export class TaskController {
     return this.taskService.create(user, createTaskDto);
   }
 
-
-  @Roles(eROLE.SUPER_ADMIN, eROLE.ORG_ADMIN, eROLE.SECRETARY, eROLE.BOARD_MEMBER)
+  @Roles(
+    eROLE.SUPER_ADMIN,
+    eROLE.ORG_ADMIN,
+    eROLE.SECRETARY,
+    eROLE.BOARD_MEMBER,
+  )
   @Get(':id')
   @ApiBearerAuth('access-token')
   @ApiOperation({ summary: 'Get a single task' })
@@ -111,6 +120,6 @@ export class TaskController {
     @GetUser() user: RequestWithUser,
     @Body() bulkDeleteDto: BulkDeleteDto,
   ) {
-    return this.taskService.removeMany(user, bulkDeleteDto.ids);
+    return this.taskService.removeMany(user, bulkDeleteDto.userIds);
   }
 }
